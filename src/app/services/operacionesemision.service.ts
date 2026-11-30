@@ -1,9 +1,8 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map, catchError, tap, switchMap } from 'rxjs/operators';
 import { environment } from '../environments/environments';
-import { EntidadEmision, EntidadesEmisionService } from './entidades-emision.service';
 //import { AuthService, UserSessionData } from '../services/auth.service';
 
 export interface FiltrosDetalleLiquidacion {
@@ -18,6 +17,13 @@ export interface Cuenta {
   nombre: string;
   numero: string;
   saldo?: number;
+}
+
+export interface CuentaConcentradora {
+  idSirio: string;
+  guidCommerce: string;
+  name: string;
+  levelType?: number;
 }
 
 export interface TipoOperacion {
@@ -39,7 +45,8 @@ export interface FormularioData {
   providedIn: 'root'
 })
 export class OperacionesEmisionService {
-  private readonly entidadesService = inject(EntidadesEmisionService);
+  private readonly cuentasUrl = '/api/reportes/cuentas';
+  private readonly cuentasOptions = { withCredentials: true, headers: { 'X-Portal-Request': '1' } };
   private apiUrl = environment.api.kashpay; // Reemplazar con tu URL base
   private apiV1Url = `${this.apiUrl}api/v1/`;
   private apiUrlCuentas = environment.api.aldebaran;
@@ -76,16 +83,13 @@ export class OperacionesEmisionService {
    * Obtiene la lista de cuentas del API
    */
 
-  obtenerCuentas(): Observable<EntidadEmision[]> {
-    return this.entidadesService.obtenerEntidades([4, 5, 6]);
+  obtenerCuentas(): Observable<{ cuentas: CuentaConcentradora[] }> {
+    return this.http.get<{ cuentas: CuentaConcentradora[] }>(this.cuentasUrl, this.cuentasOptions);
   }
 
 
-obtenerConcentratorAccounts(): Observable<any> {
-  return this.http.get<any>(
-    '/api/operaciones-emision/cuentas-concentradoras',
-    { withCredentials: true }
-  );
+obtenerConcentratorAccounts(): Observable<CuentaConcentradora[]> {
+  return this.obtenerCuentas().pipe(map(response => response.cuentas));
 }
 
   

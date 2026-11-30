@@ -12,9 +12,9 @@ describe('Rutas de entidades y concentradoras de Emisión', () => {
   });
   afterEach(() => http.verify());
 
-  it('ambas pantallas consultan entidades con la sesión del servidor', () => {
+  it('transacciones consulta entidades con la sesión del servidor', () => {
     spyOn(Storage.prototype, 'getItem').and.throwError('No leer IDs ni tokens del almacenamiento');
-    for (const service of [TestBed.inject(OperacionesEmisionService), TestBed.inject(TransaccionesEmisionService)]) {
+    for (const service of [TestBed.inject(TransaccionesEmisionService)]) {
       service.obtenerCuentas().subscribe(value => expect(value.length).toBe(1));
       const request = http.expectOne('/api/transacciones-emision/cuentas');
       expect(request.request.withCredentials).toBeTrue();
@@ -24,14 +24,17 @@ describe('Rutas de entidades y concentradoras de Emisión', () => {
     }
   });
 
-  it('concentradoras usa el prefijo con guion sin enviar sirioId del navegador', () => {
+  it('concentradoras usa las cuentas de reportes sin enviar sirioId del navegador', () => {
     spyOn(Storage.prototype, 'getItem').and.throwError('No leer IDs ni tokens del almacenamiento');
-    TestBed.inject(OperacionesEmisionService).obtenerConcentratorAccounts().subscribe();
-    const request = http.expectOne('/api/operaciones-emision/cuentas-concentradoras');
+    const cuentas = [{ idSirio: 'EMI-1', guidCommerce: 'guid-1', name: 'Cuenta Emisión' }];
+    TestBed.inject(OperacionesEmisionService).obtenerConcentratorAccounts()
+      .subscribe(value => expect(value).toEqual(cuentas));
+    const request = http.expectOne('/api/reportes/cuentas');
     expect(request.request.withCredentials).toBeTrue();
+    expect(request.request.headers.get('X-Portal-Request')).toBe('1');
     expect(request.request.params.keys()).toEqual([]);
     expect(request.request.headers.has('Authorization')).toBeFalse();
-    request.flush({ cuentas: [] });
+    request.flush({ cuentas });
   });
 
   it('rechaza formatos de entidades desconocidos', () => {
