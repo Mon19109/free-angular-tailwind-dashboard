@@ -2311,15 +2311,22 @@ this.mensajeDocumentoPublico = '';
   private manejarErrorAutorizacionPublica(error: unknown): void {
     if (this.modoInterno) return;
     const respuesta = error as { status?: number; error?: { code?: string } };
-    if (respuesta.error?.code === 'SEGUIMIENTO_STATUS_FORBIDDEN') {
+    const code = respuesta.error?.code;
+    if (respuesta.status === 401 || respuesta.status === 403 || code === 'SEGUIMIENTO_STATUS_FORBIDDEN') {
       this.permisosPublicosNodo = '';
       this.liquidacionPermitidaPublica = false;
       this.accesosPermitidosPublicos = false;
     }
-    if (respuesta?.status === 401 || (respuesta?.status === 403
-      && ['SEGUIMIENTO_LINK_REQUIRED', 'SEGUIMIENTO_SCOPE_INVALID'].includes(respuesta.error?.code ?? ''))) {
-      this.mostrarErrorProspecto('La autorización del seguimiento ya no está vigente. Abre nuevamente el enlace para verificar el acceso.');
+    if (code === 'SEGUIMIENTO_STATUS_FORBIDDEN') return;
+    if (respuesta.status === 401 && ['SEGUIMIENTO_SESSION_EXPIRED', 'SEGUIMIENTO_SESSION_REQUIRED'].includes(code ?? '')) {
+      this.mostrarErrorProspecto('La sesión de seguimiento venció o ya no está disponible. Abre nuevamente el enlace para verificar el acceso.');
+    } else if (respuesta.status === 403 && code === 'SEGUIMIENTO_SCOPE_INVALID') {
+      this.mostrarErrorProspecto('No fue posible verificar que el nodo pertenece a este seguimiento. Abre nuevamente el enlace para actualizar el contexto autorizado.');
+    } else if (respuesta.status === 403 && ['SEGUIMIENTO_LINK_REQUIRED', 'SEGUIMIENTO_CONTEXT_INVALID'].includes(code ?? '')) {
+      this.mostrarErrorProspecto('No se pudo validar la autorización de este seguimiento. Abre nuevamente el enlace para verificar el acceso.');
     }
+    // Los errores del proveedor o de una consulta no prueban que el enlace venció.
+    // Los permisos de escritura quedan revocados hasta una consulta autorizada correcta.
   }
 
   consultarCuentaComercio(): void {
@@ -2521,9 +2528,29 @@ this.mensajeDocumentoPublico = '';
         this.consultaDocumentosVersion++;
         this.cargandoDocumentos = false;
 
-        const primerNodo =
-          this.buscarPrimerNodoAccesos(arbol) || arbol[0];
-
+        const primerNodo = this.buscarNodo(arbol, this.nodoSeleccionado)
+          || this.buscarPrimerNodoAccesos(arbol) || arbol[0];
+        // Las referencias son opacas: nunca trasladar datos a una identidad renovada.
+        this.nodeReadsCancelled.next();
+        this.consultaCuentaVersion++;
+        this.permisosPublicosNodo = '';
+        this.liquidacionPermitidaPublica = false;
+        this.accesosPermitidosPublicos = false;
+        for (const ref of Object.keys(this.liquidacionPorNodo)) {
+          if (!this.buscarNodo(arbol, ref)) delete this.liquidacionPorNodo[ref];
+        }
+        for (const ref of Object.keys(this.accesosPorNodo)) {
+          if (!this.buscarNodo(arbol, ref)) delete this.accesosPorNodo[ref];
+        }
+        for (const ref of this.accesosCompletadosPorNodo) {
+          if (!this.buscarNodo(arbol, ref)) this.accesosCompletadosPorNodo.delete(ref);
+        }
+        if (this.nodoSeleccionado !== primerNodo.id) {
+          this.accesosForm.reset();
+          for (const prefijo of Object.keys(this.correosVerificados)) {
+            delete this.correosVerificados[prefijo];
+          }
+        }
         this.nodoSeleccionado = primerNodo.id;
 
         // Aún falta consultar el estado de liquidación

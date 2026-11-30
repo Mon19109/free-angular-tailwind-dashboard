@@ -8,7 +8,7 @@ import { RegistroProspectoClienteComponent } from './registroProspectoCliente.co
 describe('Liquidación pública por nodo, independiente de accesos',()=>{
  let c:any, api:any, confirmed:Record<string,string>;
  beforeEach(()=>{
-  api=jasmine.createSpyObj('Seguimiento',['consultarLiquidacionNodo','guardarLiquidacion','guardarDispersionEnRed','guardarAccesos','consultarDocumentos','finalizarLiquidacion','completar']);
+  api=jasmine.createSpyObj('Seguimiento',['consultarArbol','consultarLiquidacionNodo','guardarLiquidacion','guardarDispersionEnRed','guardarAccesos','consultarDocumentos','finalizarLiquidacion','completar']);
   TestBed.configureTestingModule({providers:[provideHttpClient(),{provide:ActivatedRoute,useValue:{}},{provide:SeguimientoProspectoService,useValue:api}]});
   c=TestBed.runInInjectionContext(()=>new RegistroProspectoClienteComponent());
   c.enlaceAutorizado=true;c.nodoSeleccionado='root';c.liquidacionConsultada=true;c.liquidacionRegistrada=true;
@@ -111,6 +111,38 @@ describe('Liquidación pública por nodo, independiente de accesos',()=>{
   c.cuentaComercio={...c.cuentaComercio,hasPlatformAccess:true};c.modalAccesos='Sucursal 1';
   c.aceptarModalAccesos();expect(c.nodoSeleccionado).toBe('root');expect(c.pasoActivo).toBe('accesos');
   expect(c.enlaceAutorizado).toBeTrue();expect(c.registroFinalizado).toBeFalse();expect(api.completar).not.toHaveBeenCalled();
+ });
+
+ for(const error of [
+  {status:502,error:{code:'SEGUIMIENTO_UPSTREAM_REJECTED'}},
+  {status:409,error:{code:'SEGUIMIENTO_BUSY'}},
+  {status:401,error:{code:'UPSTREAM_UNAUTHORIZED'}}
+ ]) it(`error de consulta ${error.error.code} no declara vencido el enlace ni finaliza`,()=>{
+  const close=spyOn(c,'cerrarPagina');api.consultarLiquidacionNodo.and.returnValue(throwError(()=>error));
+  c.modalLiquidacion='guardada';c.aceptarModalLiquidacion();
+  expect(c.enlaceAutorizado).toBeTrue();expect(c.errorProspecto).toBeFalsy();expect(c.accesosPublicosBloqueados).toBeTrue();
+  expect(c.nodoSeleccionado).toBe('root');expect(close).not.toHaveBeenCalled();expect(api.completar).not.toHaveBeenCalled();expect(c.registroFinalizado).toBeFalse();
+ });
+ for(const code of ['SEGUIMIENTO_SESSION_EXPIRED','SEGUIMIENTO_SESSION_REQUIRED']) it(`sesión realmente inválida ${code} mantiene bloqueo`,()=>{
+  c.manejarErrorAutorizacionPublica({status:401,error:{code}});
+  expect(c.enlaceAutorizado).toBeFalse();expect(c.errorProspecto).toContain('venció');
+ });
+ for(const code of ['SEGUIMIENTO_SCOPE_INVALID','SEGUIMIENTO_CONTEXT_INVALID','SEGUIMIENTO_LINK_REQUIRED']) it(`autorización ${code} sigue bloqueada sin confundirla con expiración`,()=>{
+  c.manejarErrorAutorizacionPublica({status:403,error:{code}});
+  expect(c.enlaceAutorizado).toBeFalse();expect(c.errorProspecto).toBeTruthy();expect(c.errorProspecto).not.toContain('venció');
+ });
+
+ for(const renewed of [false,true]) it(`árbol renovado sincroniza selección y permisos (referencia nueva: ${renewed})`,()=>{
+  c.nodoSeleccionado='s1';c.accesosPorNodo={s1:{adminNombre:'Anterior'}};c.liquidacionPorNodo={s1:{}};
+  c.accesosCompletadosPorNodo.add('s1');
+  const tree=renewed?[{id:'new-root',nivel:'sucursal',levelType:5}]:c.arbol;
+  spyOn(c,'nodosDesdeArbol').and.returnValue(tree);
+  api.consultarArbol.and.returnValue(of({success:true,nodes:[]}));
+  c.consultarArbolPublico();
+  expect(c.nodoSeleccionado).toBe(renewed?'new-root':'s1');
+  expect(api.consultarLiquidacionNodo).toHaveBeenCalledWith(c.nodoSeleccionado);
+  expect(api.guardarLiquidacion).not.toHaveBeenCalled();expect(api.guardarAccesos).not.toHaveBeenCalled();
+  if(renewed){expect(c.accesosPorNodo['s1']).toBeUndefined();expect(c.liquidacionPorNodo['s1']).toBeUndefined();expect(c.accesosCompletadosPorNodo.has('s1')).toBeFalse();}
  });
 
 });
