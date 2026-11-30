@@ -2,7 +2,6 @@ import { ChangeDetectorRef, Component, DestroyRef, OnInit, inject, signal } from
 import { CommonModule } from '@angular/common';
 import { SaldosService } from '../../services/saldos.service';
 import { ReportesService } from '../../services/reportes.service';
-import { TransaccionesEmisionService } from '../../services/transaccionesemision.service';
 import { SelectComponent } from '../../shared/components/form/select/select.component';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { defer, finalize, Observable, Subscription } from 'rxjs';
@@ -25,7 +24,6 @@ export class SaldosComponent implements OnInit {
 
   private saldosService = inject(SaldosService);
   private readonly reportesService = inject(ReportesService);
-  private readonly transaccionesEmisionService = inject(TransaccionesEmisionService);
 
   entidades: any[] = [];
   saldos: any[] = [];
@@ -165,7 +163,7 @@ export class SaldosComponent implements OnInit {
     }
 
     this.entidadesRequest = this.conCarga(
-      this.transaccionesEmisionService.obtenerCuentas()
+      this.saldosService.obtenerEntidades()
     ).subscribe({
       next: resp => {
         this.entidades = resp;

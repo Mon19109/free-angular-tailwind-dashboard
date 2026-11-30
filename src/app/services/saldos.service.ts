@@ -1,10 +1,15 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { EntidadEmision, EntidadesEmisionService } from './entidades-emision.service';
 @Injectable({ providedIn: 'root' })
 export class SaldosService {
+  private readonly entidadesService = inject(EntidadesEmisionService);
   private readonly url = '/api/saldos';
   constructor(private http: HttpClient) {}
+  obtenerEntidades(): Observable<EntidadEmision[]> {
+    return this.entidadesService.obtenerEntidades([4, 5, 6]);
+  }
   getSaldo(idSaldo: string): Observable<any> {
     return this.http.get(`${this.url}/saldo/${encodeURIComponent(idSaldo)}`, { withCredentials: true });
   }

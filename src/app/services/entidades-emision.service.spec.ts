@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { OperacionesEmisionService } from './operacionesemision.service';
 import { TransaccionesEmisionService } from './transaccionesemision.service';
+import { SaldosService } from './saldos.service';
 
 describe('Rutas de entidades y concentradoras de Emisión', () => {
   let http: HttpTestingController;
@@ -12,10 +13,14 @@ describe('Rutas de entidades y concentradoras de Emisión', () => {
   });
   afterEach(() => http.verify());
 
-  it('ambas pantallas consultan entidades con la sesión del servidor', () => {
+  it('operaciones, transacciones y saldos consultan entidades con la sesión del servidor', () => {
     spyOn(Storage.prototype, 'getItem').and.throwError('No leer IDs ni tokens del almacenamiento');
-    for (const service of [TestBed.inject(OperacionesEmisionService), TestBed.inject(TransaccionesEmisionService)]) {
-      service.obtenerCuentas().subscribe(value => expect(value.length).toBe(1));
+    for (const consultar of [
+      () => TestBed.inject(OperacionesEmisionService).obtenerCuentas(),
+      () => TestBed.inject(TransaccionesEmisionService).obtenerCuentas(),
+      () => TestBed.inject(SaldosService).obtenerEntidades()
+    ]) {
+      consultar().subscribe(value => expect(value.length).toBe(1));
       const request = http.expectOne('/api/transacciones-emision/cuentas');
       expect(request.request.withCredentials).toBeTrue();
       expect(request.request.params.keys()).toEqual([]);

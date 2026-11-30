@@ -3,18 +3,16 @@ import { of, Subject } from 'rxjs';
 import { SaldosComponent } from './saldos.component';
 import { SaldosService } from '../../services/saldos.service';
 import { ReportesService } from '../../services/reportes.service';
-import { TransaccionesEmisionService } from '../../services/transaccionesemision.service';
 
 describe('Selección de entidad en Saldos', () => {
   let component: SaldosComponent;
   let response: Subject<any>;
   let saldos: jasmine.SpyObj<SaldosService>;
-  let transacciones: jasmine.SpyObj<TransaccionesEmisionService>;
   let reportes: jasmine.SpyObj<ReportesService>;
 
   beforeEach(() => {
     response = new Subject();
-    saldos = jasmine.createSpyObj('SaldosService', ['getDetalleSaldo']);
+    saldos = jasmine.createSpyObj('SaldosService', ['getDetalleSaldo', 'obtenerEntidades']);
     saldos.getDetalleSaldo.and.returnValue(response);
     reportes = jasmine.createSpyObj('ReportesService', ['obtenerCuentas']);
     reportes.obtenerCuentas.and.returnValue(of({ cuentas: [
@@ -22,8 +20,7 @@ describe('Selección de entidad en Saldos', () => {
       { idSirio: 'EMI', guidCommerce: 'guid-emi', name: 'Emisión', idbusinessModel: 1 },
       { idSirio: 'RES', guidCommerce: 'guid-res', name: ' Cuenta Reserva ', idbusinessModel: 1 }
     ] }));
-    transacciones = jasmine.createSpyObj('TransaccionesEmisionService', ['obtenerCuentas']);
-    transacciones.obtenerCuentas.and.returnValue(of([
+    saldos.obtenerEntidades.and.returnValue(of([
       { bundle: 'EMI.1', bussinesName: 'Entidad', type: 4, active: true },
       { bundle: 'EMI.3', bussinesName: 'Sucursal', type: 5, active: true },
       { account: 'EMI.6', name: 'Caja', type: 6, active: true }
@@ -32,7 +29,6 @@ describe('Selección de entidad en Saldos', () => {
       imports: [SaldosComponent],
       providers: [
         { provide: SaldosService, useValue: saldos },
-        { provide: TransaccionesEmisionService, useValue: transacciones },
         { provide: ReportesService, useValue: reportes }
       ]
     });
@@ -64,10 +60,10 @@ describe('Selección de entidad en Saldos', () => {
     expect(component.cuentasOptions.map(cuenta => cuenta.value)).toEqual(['ADQ', 'EMI']);
   });
 
-  it('carga entidades con el servicio de cuentas de Transacciones Emision', () => {
-    expect(transacciones.obtenerCuentas).not.toHaveBeenCalled();
+  it('carga entidades desde Saldos con el mismo contrato de Transacciones Emision', () => {
+    expect(saldos.obtenerEntidades).not.toHaveBeenCalled();
     component.seleccionarCuenta('EMI');
-    expect(transacciones.obtenerCuentas).toHaveBeenCalledOnceWith();
+    expect(saldos.obtenerEntidades).toHaveBeenCalledOnceWith();
     expect(component.entidadesOptions).toEqual([
       { label: 'EMI.1 - Entidad', value: 'EMI.1' },
       { label: 'EMI.3 - Sucursal', value: 'EMI.3' },
