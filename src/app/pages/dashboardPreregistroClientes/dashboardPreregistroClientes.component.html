@@ -20,8 +20,18 @@
 
   <div class="steps-grid">
 
+    <ng-container *ngFor="let paso of pasosPreregistro">
+      <!-- Paso de presentación: sin estatus, consultas ni filtro asociado. -->
+      <button *ngIf="paso.paso === 6" type="button" class="step-card"
+        style="--step-color: #06b6d4" disabled>
+        <div class="step-top">
+          <span class="step-number">Paso 6</span>
+          <span class="step-dot"></span>
+        </div>
+        <div class="step-name">PENDIENTE ACCESOS A PLATAFORMA</div>
+        <div class="step-bottom"><span class="step-total">0</span></div>
+      </button>
     <button
-      *ngFor="let paso of pasosPreregistro"
       type="button"
       class="step-card"
       [class.selected]="pasoSeleccionado === paso.paso"
@@ -32,7 +42,7 @@
 
       <div class="step-top">
         <span class="step-number">
-          Paso {{ paso.paso }}
+          Paso {{ paso.paso >= 6 ? paso.paso + 1 : paso.paso }}
         </span>
 
         <span class="step-dot"></span>
@@ -49,6 +59,7 @@
       </div>
 
     </button>
+    </ng-container>
 
   </div>
 
