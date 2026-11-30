@@ -187,16 +187,30 @@
       <strong>{{ error }}</strong>
     </section>
     } @else {
-    <div class="registro-layout">
-      <aside class="tree-panel">
+    <div class="registro-layout" [class.tree-collapsed]="arbolMinimizado">
+      <aside class="tree-panel" [class.collapsed]="arbolMinimizado">
         <div class="panel-heading">
           <div>
             <h2>Niveles de Ubicación</h2>
             <h3>Árbol de negocio</h3>
             <p>Selecciona el nodo que vas a consultar.</p>
           </div>
+          <button type="button" class="tree-collapse-btn"
+            (click)="arbolMinimizado = !arbolMinimizado"
+            [attr.aria-expanded]="!arbolMinimizado"
+            [attr.aria-label]="arbolMinimizado ? 'Mostrar árbol' : 'Minimizar árbol'"
+            [title]="arbolMinimizado ? 'Mostrar árbol' : 'Minimizar árbol'">
+            <i class="fa-solid" [ngClass]="arbolMinimizado ? 'fa-chevron-right' : 'fa-chevron-left'" aria-hidden="true"></i>
+          </button>
         </div>
 
+        @if (arbolMinimizado) {
+        <button type="button" class="tree-collapsed-card" (click)="arbolMinimizado = false" title="Mostrar árbol">
+          <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
+          <span>{{ rutaSeleccionada }}</span>
+        </button>
+        }
+        @if (!arbolMinimizado) {
         <div class="tree-list">
           @if (cargandoArbol) { <p class="tree-state">Cargando árbol...</p> }
           @if (errorArbol) { <p class="tree-state error">{{ errorArbol }}</p> }
@@ -208,6 +222,7 @@
           <strong><i class="fa-solid fa-location-dot"></i>{{ rutaSeleccionada }}</strong>
           <small>Municipio: {{ municipioSeleccionado }}</small>
         </section>
+        }
       </aside>
 
       <section class="content-panel">

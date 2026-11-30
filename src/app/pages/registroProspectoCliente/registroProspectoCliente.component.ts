@@ -99,6 +99,7 @@ interface NodoProspecto {
 export class RegistroProspectoClienteComponent implements OnInit, OnChanges {
   private readonly sessionAuth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
+  arbolMinimizado = false;
   @Input() modoInterno = false;
   @Input() soloLiquidacion = false;
   @Output() liquidacionGuardada = new EventEmitter<string>();
