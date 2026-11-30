@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { of, Subject } from 'rxjs';
 import { SaldosComponent } from './saldos.component';
 import { SaldosService } from '../../services/saldos.service';
-import { OperacionesEmisionService } from '../../services/operacionesemision.service';
+import { ReportesService } from '../../services/reportes.service';
 import { TransaccionesEmisionService } from '../../services/transaccionesemision.service';
 
 describe('Selección de entidad en Saldos', () => {
@@ -10,11 +10,18 @@ describe('Selección de entidad en Saldos', () => {
   let response: Subject<any>;
   let saldos: jasmine.SpyObj<SaldosService>;
   let transacciones: jasmine.SpyObj<TransaccionesEmisionService>;
+  let reportes: jasmine.SpyObj<ReportesService>;
 
   beforeEach(() => {
     response = new Subject();
     saldos = jasmine.createSpyObj('SaldosService', ['getDetalleSaldo']);
     saldos.getDetalleSaldo.and.returnValue(response);
+    reportes = jasmine.createSpyObj('ReportesService', ['obtenerCuentas']);
+    reportes.obtenerCuentas.and.returnValue(of({ cuentas: [
+      { idSirio: 'ADQ', guidCommerce: 'guid-adq', name: 'Adquirente', idbusinessModel: '2' },
+      { idSirio: 'EMI', guidCommerce: 'guid-emi', name: 'Emisión', idbusinessModel: 1 },
+      { idSirio: 'RES', guidCommerce: 'guid-res', name: ' Cuenta Reserva ', idbusinessModel: 1 }
+    ] }));
     transacciones = jasmine.createSpyObj('TransaccionesEmisionService', ['obtenerCuentas']);
     transacciones.obtenerCuentas.and.returnValue(of([
       { bundle: 'EMI.1', bussinesName: 'Entidad', type: 4, active: true },
@@ -26,13 +33,7 @@ describe('Selección de entidad en Saldos', () => {
       providers: [
         { provide: SaldosService, useValue: saldos },
         { provide: TransaccionesEmisionService, useValue: transacciones },
-        { provide: OperacionesEmisionService, useValue: {
-          obtenerConcentratorAccounts: () => of([
-            { idSirio: 'ADQ', name: 'Adquirente', idbusinessModel: '2' },
-            { idSirio: 'EMI', name: 'Emisión', idbusinessModel: 1 },
-            { idSirio: 'RES', name: ' Cuenta Reserva ', idbusinessModel: 1 }
-          ])
-        } }
+        { provide: ReportesService, useValue: reportes }
       ]
     });
     component = TestBed.createComponent(SaldosComponent).componentInstance;
@@ -59,6 +60,7 @@ describe('Selección de entidad en Saldos', () => {
   });
 
   it('oculta Cuenta Reserva del listado de cuentas', () => {
+    expect(reportes.obtenerCuentas).toHaveBeenCalledOnceWith();
     expect(component.cuentasOptions.map(cuenta => cuenta.value)).toEqual(['ADQ', 'EMI']);
   });
 

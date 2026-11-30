@@ -1,7 +1,7 @@
 import { ChangeDetectorRef, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { SaldosService } from '../../services/saldos.service';
-import { OperacionesEmisionService } from '../../services/operacionesemision.service';
+import { ReportesService } from '../../services/reportes.service';
 import { TransaccionesEmisionService } from '../../services/transaccionesemision.service';
 import { SelectComponent } from '../../shared/components/form/select/select.component';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -24,7 +24,7 @@ type PaginaVisible = { tipo: 'pagina'; valor: number } | { tipo: 'ellipsis'; val
 export class SaldosComponent implements OnInit {
 
   private saldosService = inject(SaldosService);
-  private operacionesEmisionService = inject(OperacionesEmisionService);
+  private readonly reportesService = inject(ReportesService);
   private readonly transaccionesEmisionService = inject(TransaccionesEmisionService);
 
   entidades: any[] = [];
@@ -129,9 +129,9 @@ export class SaldosComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.conCarga(this.operacionesEmisionService.obtenerConcentratorAccounts()).subscribe({
+    this.conCarga(this.reportesService.obtenerCuentas()).subscribe({
       next: resp => {
-        this.cuentas = resp.filter((cuenta: any) =>
+        this.cuentas = resp.cuentas.filter((cuenta: any) =>
           String(cuenta?.name ?? cuenta?.nombre ?? cuenta?.businessName ?? cuenta?.bussinesName ?? '')
             .trim().toLocaleLowerCase('es-MX') !== 'cuenta reserva'
         );
