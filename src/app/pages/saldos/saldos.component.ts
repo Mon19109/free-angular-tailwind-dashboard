@@ -2,6 +2,7 @@ import { ChangeDetectorRef, Component, DestroyRef, OnInit, inject, signal } from
 import { CommonModule } from '@angular/common';
 import { SaldosService } from '../../services/saldos.service';
 import { OperacionesEmisionService } from '../../services/operacionesemision.service';
+import { TransaccionesEmisionService } from '../../services/transaccionesemision.service';
 import { SelectComponent } from '../../shared/components/form/select/select.component';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { defer, finalize, Observable, Subscription } from 'rxjs';
@@ -24,6 +25,7 @@ export class SaldosComponent implements OnInit {
 
   private saldosService = inject(SaldosService);
   private operacionesEmisionService = inject(OperacionesEmisionService);
+  private readonly transaccionesEmisionService = inject(TransaccionesEmisionService);
 
   entidades: any[] = [];
   saldos: any[] = [];
@@ -91,10 +93,11 @@ export class SaldosComponent implements OnInit {
   }
 
   get entidadesOptions() {
-    return this.entidades.map(entidad => ({
-      label: `${entidad.bundle} - ${entidad.bussinesName}`,
-      value: String(entidad.bundle)
-    }));
+    return this.entidades.map(entidad => {
+      const id = String(entidad.bundle ?? entidad.account ?? entidad.sirioId ?? entidad.sirioID ?? entidad.idSirio ?? '');
+      const nombre = entidad.bussinesName || entidad.businessName || entidad.name || '';
+      return { label: [id, nombre].filter(Boolean).join(' - '), value: id };
+    });
   }
 
   seleccionarCuenta(cuenta: string): void {
@@ -162,10 +165,10 @@ export class SaldosComponent implements OnInit {
     }
 
     this.entidadesRequest = this.conCarga(
-      this.operacionesEmisionService.obtenerEntidades(cuenta)
+      this.transaccionesEmisionService.obtenerCuentas()
     ).subscribe({
       next: resp => {
-        this.entidades = resp.filter((entidad: any) => entidad?.type === 4 && entidad?.active === true);
+        this.entidades = resp;
       },
       error: () => { this.errorCarga = 'No se pudieron cargar las entidades. Vuelve a seleccionar la cuenta.'; }
     });

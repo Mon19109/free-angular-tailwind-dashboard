@@ -3,32 +3,34 @@ import { of, Subject } from 'rxjs';
 import { SaldosComponent } from './saldos.component';
 import { SaldosService } from '../../services/saldos.service';
 import { OperacionesEmisionService } from '../../services/operacionesemision.service';
+import { TransaccionesEmisionService } from '../../services/transaccionesemision.service';
 
 describe('Selección de entidad en Saldos', () => {
   let component: SaldosComponent;
   let response: Subject<any>;
   let saldos: jasmine.SpyObj<SaldosService>;
+  let transacciones: jasmine.SpyObj<TransaccionesEmisionService>;
 
   beforeEach(() => {
     response = new Subject();
     saldos = jasmine.createSpyObj('SaldosService', ['getDetalleSaldo']);
     saldos.getDetalleSaldo.and.returnValue(response);
+    transacciones = jasmine.createSpyObj('TransaccionesEmisionService', ['obtenerCuentas']);
+    transacciones.obtenerCuentas.and.returnValue(of([
+      { bundle: 'EMI.1', bussinesName: 'Entidad', type: 4, active: true },
+      { bundle: 'EMI.3', bussinesName: 'Sucursal', type: 5, active: true },
+      { account: 'EMI.6', name: 'Caja', type: 6, active: true }
+    ]));
     TestBed.configureTestingModule({
       imports: [SaldosComponent],
       providers: [
         { provide: SaldosService, useValue: saldos },
+        { provide: TransaccionesEmisionService, useValue: transacciones },
         { provide: OperacionesEmisionService, useValue: {
           obtenerConcentratorAccounts: () => of([
             { idSirio: 'ADQ', name: 'Adquirente', idbusinessModel: '2' },
             { idSirio: 'EMI', name: 'Emisión', idbusinessModel: 1 },
             { idSirio: 'RES', name: ' Cuenta Reserva ', idbusinessModel: 1 }
-          ]),
-          obtenerEntidades: () => of([
-            { bundle: 'EMI.1', bussinesName: 'Entidad', type: 4, active: true },
-            { bundle: 'EMI.2', bussinesName: 'Inactiva', type: 4, active: false },
-            { bundle: 'EMI.3', bussinesName: 'Sucursal', type: 5, active: true },
-            { bundle: 'EMI.4', bussinesName: 'Sin estado', type: 4 },
-            { bundle: 'EMI.5', bussinesName: 'Estado en texto', type: 4, active: 'true' }
           ])
         } }
       ]
@@ -60,9 +62,15 @@ describe('Selección de entidad en Saldos', () => {
     expect(component.cuentasOptions.map(cuenta => cuenta.value)).toEqual(['ADQ', 'EMI']);
   });
 
-  it('muestra únicamente entidades de tipo 4 activas', () => {
+  it('carga entidades con el servicio de cuentas de Transacciones Emision', () => {
+    expect(transacciones.obtenerCuentas).not.toHaveBeenCalled();
     component.seleccionarCuenta('EMI');
-    expect(component.entidadesOptions).toEqual([{ label: 'EMI.1 - Entidad', value: 'EMI.1' }]);
+    expect(transacciones.obtenerCuentas).toHaveBeenCalledOnceWith();
+    expect(component.entidadesOptions).toEqual([
+      { label: 'EMI.1 - Entidad', value: 'EMI.1' },
+      { label: 'EMI.3 - Sucursal', value: 'EMI.3' },
+      { label: 'EMI.6 - Caja', value: 'EMI.6' }
+    ]);
   });
 
   it('pagina los resultados y conserva todas las filas para exportación', () => {

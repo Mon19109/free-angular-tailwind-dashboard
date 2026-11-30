@@ -148,7 +148,7 @@ onFechaFinChange(event: any) {
    this.errorEntidades = '';
    this.operaEmiService.obtenerCuentas().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
   next: (data) => {
-    this.entidades = data.cuentas;
+    this.entidades = data;
   },
   error: () => {
     this.entidades = [];
@@ -293,6 +293,7 @@ valorEntidad(cuenta: any): string {
       cuenta?.sirioId ??
       cuenta?.sirioID ??
       cuenta?.idSirio ??
+      cuenta?.account ??
       cuenta?.bundle ??
       cuenta?.issueId ??
       cuenta?.entitySonID ??
