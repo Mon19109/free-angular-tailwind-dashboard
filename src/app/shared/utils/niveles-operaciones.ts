@@ -1,5 +1,5 @@
 /** El árbol puede incluir la raíz y descendientes de distintos niveles. */
-export function nodosDelNivel(response: unknown, nivel: number): any[] {
+export function nodosDelNivel(response: unknown, nivel: number, claveNodo?: (nodo: any) => string): any[] {
   const resultado: any[] = [];
   const ids = new Set<string>();
   const visitar = (valor: any): void => {
@@ -15,8 +15,9 @@ export function nodosDelNivel(response: unknown, nivel: number): any[] {
       : texto.includes('ENTIDAD') ? 4 : texto.includes('SUCURSAL') ? 5
       : texto.includes('CAJA') ? 6 : 0);
     // Las respuestas planas antiguas ya vienen filtradas por el endpoint.
-    if (id != null && (nivelNodo === nivel || (!nivelNodo && !hijos.length)) && !ids.has(String(id))) {
-      ids.add(String(id));
+    const clave = claveNodo ? claveNodo(valor) : String(id);
+    if (id != null && (nivelNodo === nivel || (!nivelNodo && !hijos.length)) && !ids.has(clave)) {
+      ids.add(clave);
       resultado.push(valor);
     }
     hijos.forEach(visitar);
@@ -26,6 +27,6 @@ export function nodosDelNivel(response: unknown, nivel: number): any[] {
 }
 
 /** Adquirencia exige levelType explícito para no mezclar niveles del árbol. */
-export function nodosDelNivelEstricto(response: unknown, nivel: number): any[] {
-  return nodosDelNivel(response, nivel).filter(nodo => Number(nodo.levelType) === nivel);
+export function nodosDelNivelEstricto(response: unknown, nivel: number, claveNodo?: (nodo: any) => string): any[] {
+  return nodosDelNivel(response, nivel, claveNodo).filter(nodo => Number(nodo.levelType) === nivel);
 }

@@ -245,7 +245,7 @@ export class TransaccionesAdquirenciaComponent implements OnInit, AfterViewInit 
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ({ subafiliados, sesion }) => {
         const respuesta = usarSesion ? sesion : (subafiliados ?? sesion);
-        const lista = nodosDelNivelEstricto(respuesta, 3);
+        const lista = nodosDelNivelEstricto(respuesta, 3, item => this.valorNodo(item));
         this.subafiliados.set(lista);
         this.seleccionarSubafiliadoSesion(lista);
       },
@@ -271,10 +271,13 @@ export class TransaccionesAdquirenciaComponent implements OnInit, AfterViewInit 
       : this.transaccionesAdquirenciaService.getCajas(nodeID);
     this.solicitudesNiveles[nivel] = request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: response => {
-        const lista = nodosDelNivelEstricto(response, nivel);
+        const lista = nodosDelNivelEstricto(response, nivel, item => this.valorNodo(item));
         opciones.set(lista);
         const campo = nivel === 4 ? 'entidad' : nivel === 5 ? 'sucursal' : 'caja';
-        if (!lista.some(item => this.obtenerNodeId(item) === this.filtros[campo])) this.filtros[campo] = '';
+        const actual = this.filtros[campo] || '';
+        const seleccion = lista.find(item => this.valorNodo(item) === actual)
+          ?? (!actual.includes('|') ? lista.find(item => this.obtenerNodeId(item) === actual) : undefined);
+        this.filtros[campo] = seleccion ? this.valorNodo(seleccion) : '';
         if (nivel === 4) this.seleccionarEntidadSesion(lista);
         if (nivel === 5) this.seleccionarSucursalSesion(lista);
         if (nivel === 6) this.seleccionarCajaSesion(lista);
@@ -422,7 +425,7 @@ export class TransaccionesAdquirenciaComponent implements OnInit, AfterViewInit 
   }
 
   private coincideSeleccion(filtro: string | undefined, transaccion: Transaccion, opciones: any[], campos: string[]): boolean {
-    const valor = this.normalizarFiltro(filtro);
+    const valor = this.normalizarFiltro(this.nodeIDSeleccionado(filtro));
     if (!valor) return true;
 
     const opcion = opciones.find(item => this.normalizarFiltro(item.idNode ?? item.nodeID) === valor);
@@ -539,7 +542,17 @@ export class TransaccionesAdquirenciaComponent implements OnInit, AfterViewInit 
   }
 
   private getSelectedNodeID(value?: string): string {
-    return value || obtenerNodoSesion(this.sessionAuth);
+    return this.nodeIDSeleccionado(value) || obtenerNodoSesion(this.sessionAuth);
+  }
+
+  private nodeIDSeleccionado(value?: string): string {
+    return String(value ?? '').split('|').pop()?.trim() || '';
+  }
+
+  valorNodo(item: any): string {
+    const idSirio = String(item?.idSirio ?? '').trim();
+    const idNode = this.obtenerNodeId(item);
+    return idSirio && idNode ? `${idSirio}|${idNode}` : idNode;
   }
 
   private seleccionarSubafiliadoSesion(subafiliados: any[]): void {
@@ -552,7 +565,7 @@ export class TransaccionesAdquirenciaComponent implements OnInit, AfterViewInit 
     ) || (subafiliados.length === 1 ? subafiliados[0] : null);
 
     if (subafiliadoSesion) {
-      this.filtros.subafiliado = this.obtenerNodeId(subafiliadoSesion);
+      this.filtros.subafiliado = this.valorNodo(subafiliadoSesion);
     }
   }
 
@@ -566,7 +579,7 @@ export class TransaccionesAdquirenciaComponent implements OnInit, AfterViewInit 
     ) || (entidades.length === 1 ? entidades[0] : null);
 
     if (entidadSesion) {
-      this.filtros.entidad = this.obtenerNodeId(entidadSesion);
+      this.filtros.entidad = this.valorNodo(entidadSesion);
     }
   }
 
@@ -580,7 +593,7 @@ export class TransaccionesAdquirenciaComponent implements OnInit, AfterViewInit 
     ) || (sucursales.length === 1 ? sucursales[0] : null);
 
     if (sucursalSesion) {
-      this.filtros.sucursal = this.obtenerNodeId(sucursalSesion);
+      this.filtros.sucursal = this.valorNodo(sucursalSesion);
     }
   }
 
@@ -594,7 +607,7 @@ export class TransaccionesAdquirenciaComponent implements OnInit, AfterViewInit 
     ) || (cajas.length === 1 ? cajas[0] : null);
 
     if (cajaSesion) {
-      this.filtros.caja = this.obtenerNodeId(cajaSesion);
+      this.filtros.caja = this.valorNodo(cajaSesion);
     }
   }
 

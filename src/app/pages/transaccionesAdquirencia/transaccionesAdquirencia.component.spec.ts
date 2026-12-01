@@ -30,7 +30,7 @@ describe('Filtros de Transacciones Adquirencia', () => {
       ({ idRol: '3', idContext: '83', nodeID: 'sub-sesion' } as Record<string, string>)[key] ?? null
     );
     service.getSubafiliados.and.returnValue(of([{ idNode: 'otro', levelType: 3 }]));
-    service.getSubafiliadoById.and.returnValue(of([{ idNode: 'sub-sesion', levelType: 3 }]));
+    service.getSubafiliadoById.and.returnValue(of([{ idSirio: '55', idNode: 'sub-sesion', levelType: 3 }]));
 
     component.ngOnInit();
 
@@ -39,8 +39,26 @@ describe('Filtros de Transacciones Adquirencia', () => {
     expect(service.getEntidades).toHaveBeenCalledOnceWith('sub-sesion');
     expect(service.getSucursales).toHaveBeenCalledOnceWith('sub-sesion');
     expect(service.getCajas).toHaveBeenCalledOnceWith('sub-sesion');
-    expect(component.filtros.subafiliado).toBe('sub-sesion');
+    expect(component.filtros.subafiliado).toBe('55|sub-sesion');
     expect(service.buscarTransacciones).toHaveBeenCalledTimes(1);
+  });
+
+  it('forma idSirio|idNode con los valores del catalogo, incluido el nodo cero', () => {
+    for (const idSirio of [55, 1457, 3451, 4111]) {
+      expect(component.valorNodo({ idSirio, idNode: 646 })).toBe(`${idSirio}|646`);
+    }
+    expect(component.valorNodo({ idSirio: 55, idNode: 0 })).toBe('55|0');
+    expect(component.valorNodo({ idNode: 646 })).toBe('646');
+  });
+
+  it('conserva la seleccion completa cuando dos cuentas comparten idNode', () => {
+    service.getEntidades.and.returnValue(of([
+      { idSirio: 1000, idNode: 646, levelType: 4 },
+      { idSirio: 1457, idNode: 646, levelType: 4 }
+    ]));
+    component.filtros.entidad = '1457|646';
+    component.cargarEntidades('root');
+    expect(component.filtros.entidad).toBe('1457|646');
   });
 
   it('conserva el catalogo general aunque falle la consulta del subafiliado de sesion', () => {
@@ -104,13 +122,13 @@ describe('Filtros de Transacciones Adquirencia', () => {
   });
 
   it('consulta sucursales y cajas de la entidad y después solo cajas de la sucursal', () => {
-    component.filtros = { subafiliado: 'sub', entidad: 'entidad', sucursal: 'anterior', caja: 'anterior' };
+    component.filtros = { subafiliado: '55|sub', entidad: '1457|entidad', sucursal: 'anterior', caja: 'anterior' };
     component.onEntidadChange();
     expect(component.filtros.sucursal).toBe('');
     expect(component.filtros.caja).toBe('');
     expect(service.getSucursales).toHaveBeenCalledOnceWith('entidad');
     expect(service.getCajas).toHaveBeenCalledOnceWith('entidad');
-    component.filtros.sucursal = 'sucursal';
+    component.filtros.sucursal = '3451|sucursal';
     component.onSucursalChange();
     expect(service.getCajas.calls.mostRecent().args).toEqual(['sucursal']);
     component.filtros.sucursal = '';
