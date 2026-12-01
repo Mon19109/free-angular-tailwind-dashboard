@@ -167,7 +167,7 @@ obtenerEntidades(cuenta: string): Observable<any> {
       .set('page', page).set('size', 10)
       .set('dateInit', formData.fechaInicio || '')
       .set('dateFinish', formData.fechaFin || '');
-    return this.http.get<any>(`/api/operaciones-emision/${encodeURIComponent(cuenta)}/operaciones`, {
+    return this.http.get<any>(`entities/api/operaciones-emision/cuentas/${encodeURIComponent(cuenta)}/operaciones`, {
       headers: this.getBearerHeaders(), params
     });
   }
