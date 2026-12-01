@@ -8,6 +8,19 @@ export interface Afiliacion {
   businessLine: string;
   processor: 'AMEX' | 'PROSA';
 }
+export interface NodoAfiliacion {
+  ref: string;
+  name: string | null;
+  levelType: number;
+  depth: number;
+  status: number | null;
+}
+export interface ArbolAfiliacion {
+  success: boolean;
+  commerce: { ref: string };
+  tree: NodoAfiliacion[];
+  selectedIndex: number;
+}
 export interface AfiliacionesResponse {
   success: boolean;
   name: string;
@@ -31,14 +44,31 @@ export class AfiliacionesService {
     }
     return response;
   }
-  consultar(ref: string) {
-    return this.http.get<AfiliacionesResponse>(this.url(ref), { withCredentials: true })
+  consultarArbol(ref: string) {
+    return this.http.get<ArbolAfiliacion>(`/api/comercios/${encodeURIComponent(ref)}/arbol`, {
+      params: { contexto: 'afiliaciones' }, withCredentials: true
+    }).pipe(map(response => {
+      if (response?.success !== true || typeof response.commerce?.ref !== 'string' || !response.commerce.ref
+        || !Array.isArray(response.tree) || !response.tree.length || response.tree.length > 1000
+        || response.tree[0].ref !== response.commerce.ref
+        || new Set(response.tree.map(n => n.ref)).size !== response.tree.length
+        || !Number.isInteger(response.selectedIndex) || response.selectedIndex < 0 || response.selectedIndex >= response.tree.length) throw new Error('Árbol no confirmado');
+      response.tree.forEach((node, index) => {
+        if (typeof node.ref !== 'string' || !node.ref || (node.name !== null && typeof node.name !== 'string')
+          || ![3,4,5,6,7].includes(node.levelType) || !Number.isInteger(node.depth) || node.depth < 0
+          || (index === 0 ? node.depth !== 0 : node.depth === 0 || node.depth > response.tree[index-1].depth + 1)) throw new Error('Árbol no confirmado');
+      });
+      return response;
+    }));
+  }
+  consultar(ref: string, nodeRef?: string) {
+    return this.http.get<AfiliacionesResponse>(this.url(ref), { withCredentials: true, params: nodeRef ? { nodeRef } : {} })
       .pipe(map(response => this.checked(response)));
   }
-  guardar(ref: string, method: 'POST' | 'PUT', affiliations: Afiliacion[], revision: string) {
+  guardar(ref: string, method: 'POST' | 'PUT', affiliations: Afiliacion[], revision: string, nodeRef?: string) {
     // The BFF keeps the operation open through its verification GET.
     return this.http.request<AfiliacionesResponse>(method, this.url(ref), {
-      body: { affiliations, revision }, withCredentials: true, headers: { 'X-Portal-Request': '1' }
+      body: { affiliations, revision }, params: nodeRef ? { nodeRef } : {}, withCredentials: true, headers: { 'X-Portal-Request': '1' }
     }).pipe(map(response => {
       const result = this.checked(response);
       if (result.writeBlocked || result.affiliations.length !== 2 || affiliations.some(expected => {

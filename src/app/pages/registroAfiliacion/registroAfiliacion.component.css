@@ -5,6 +5,7 @@
   --af-card: rgba(9, 13, 20, 0.94);
   --af-card-2: rgba(13, 18, 27, 0.96);
   --af-panel: rgba(255, 255, 255, 0.03);
+  --af-border-strong: rgba(241, 178, 61, 0.52);
   --af-border: rgba(241, 178, 61, 0.16);
   --af-line: rgba(255, 255, 255, 0.08);
   --af-text: #f6f7fb;
@@ -218,3 +219,388 @@
 .resultado-icono.exito { color: #16a34a; }
 .resultado-icono.error { color: #dc2626; }
 .campo input:disabled { opacity: .65; }
+
+/* Árbol de RegistroCliente: misma implementación visual, acotada a esta pantalla. */
+.registro-layout {
+  display: grid;
+  grid-template-columns: minmax(340px, 32%) minmax(0, 1fr);
+  gap: 24px;
+  padding: 0 clamp(22px, 3vw, 34px) clamp(22px, 3vw, 34px);
+}
+
+.registro-layout.tree-collapsed {
+  grid-template-columns: minmax(72px, 96px) minmax(0, 1fr);
+}
+
+.registro-layout.without-tree {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.tree-panel {
+  border: 1px solid var(--af-line);
+  border-radius: 18px;
+  background: var(--af-panel);
+}
+
+:host-context(html:not(.dark)) .tree-panel {
+  border-color: rgba(209, 219, 233, 0.95);
+  background: rgba(248, 250, 253, 0.96);
+  box-shadow: none;
+}
+
+.tree-panel {
+  align-self: start;
+  padding: 18px;
+  border-color: var(--af-border);
+  border-radius: 22px;
+  background: linear-gradient(180deg, rgba(10, 14, 21, 0.96), rgba(7, 10, 15, 0.96));
+  box-shadow: var(--af-shadow-soft);
+}
+
+:host-context(html:not(.dark)) .tree-panel {
+  border-color: rgba(209, 219, 233, 0.95);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(246, 250, 255, 0.96));
+  box-shadow: 0 24px 50px rgba(35, 50, 77, 0.08);
+}
+
+.tree-panel.collapsed {
+  position: sticky;
+  top: 18px;
+  padding: 12px;
+}
+
+.panel-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tree-collapse-btn {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid rgba(241, 178, 61, 0.34);
+  border-radius: 10px;
+  color: var(--af-gold);
+  background: rgba(241, 178, 61, 0.08);
+  cursor: pointer;
+}
+
+:host-context(html:not(.dark)) .tree-collapse-btn {
+  border-color: rgba(241, 178, 61, 0.34);
+  color: var(--af-gold);
+  background: rgba(241, 178, 61, 0.08);
+}
+
+.tree-collapse-btn:hover {
+  border-color: rgba(241, 178, 61, 0.54);
+  background: rgba(241, 178, 61, 0.14);
+}
+
+.tree-panel.collapsed .panel-heading > div {
+  display: none;
+}
+
+.tree-panel.collapsed .panel-heading {
+  justify-content: center;
+}
+
+.tree-collapsed-card {
+  width: 100%;
+  min-height: 260px;
+  margin-top: 12px;
+  padding: 12px 8px;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  place-items: center;
+  gap: 12px;
+  border: 1px solid rgba(241, 178, 61, 0.32);
+  border-radius: 14px;
+  color: var(--af-text);
+  background: rgba(241, 178, 61, 0.08);
+  cursor: pointer;
+}
+
+:host-context(html:not(.dark)) .tree-collapsed-card {
+  border-color: rgba(241, 178, 61, 0.32);
+  background: rgba(241, 178, 61, 0.08);
+}
+
+.tree-collapsed-card i {
+  color: var(--af-gold);
+  font-size: 20px;
+}
+
+.tree-collapsed-card span {
+  max-height: 210px;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--af-muted);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.panel-heading h2 {
+  margin: 0;
+  color: var(--af-gold);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.panel-heading h3 {
+  margin: 6px 0 0;
+  color: var(--af-text);
+  font-size: 20px;
+  line-height: 1.2;
+  font-weight: 600;
+}
+
+.panel-heading p {
+  margin: 8px 0 14px;
+  color: var(--af-muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.tree-toggle {
+  position: relative;
+  z-index: 3;
+  width: 28px;
+  height: 28px;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid rgba(241, 178, 61, 0.22);
+  border-radius: 999px;
+  color: var(--af-gold);
+  background: rgba(241, 178, 61, 0.08);
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.tree-toggle {
+  width: 22px;
+  height: 28px;
+  border: 0;
+  color: var(--af-muted);
+  background: transparent;
+  border-radius: 0;
+}
+
+.tree-toggle:hover,
+.tree-toggle:focus-visible {
+  color: var(--af-gold);
+}
+
+.tree-list {
+  max-height: 620px;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+:host-context(html:not(.dark)) .tree-list {
+  border-color: rgba(209, 219, 233, 0.92);
+  background: rgba(255, 255, 255, 0.86);
+}
+
+.tree-list > .tree-level {
+  width: max-content;
+  min-width: 100%;
+}
+
+.tree-state {
+  margin: 0 0 10px;
+  color: #b8c0cf;
+  font-weight: 800;
+}
+
+.tree-state.error {
+  color: #ef5b7f;
+}
+
+.tree-level {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tree-level .tree-level {
+  margin-left: 24px;
+  padding-left: 12px;
+}
+
+.tree-level .tree-level::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.09);
+}
+
+:host-context(html:not(.dark)) .tree-level .tree-level::before {
+  background: rgba(209, 219, 233, 0.95);
+}
+
+.tree-level li + li {
+  margin-top: 8px;
+}
+
+.tree-row {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 22px max-content;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  min-width: max-content;
+}
+
+.tree-row.leaf-row {
+  grid-template-columns: minmax(0, 1fr);
+  padding-left: 30px;
+}
+
+
+.tree-node {
+  width: max-content;
+  max-width: none;
+  min-width: max-content;
+  min-height: 36px;
+
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 8px 10px;
+
+  color: var(--af-text);
+  background: transparent;
+  cursor: pointer;
+
+  font-size: 13px;
+  font-weight: 800;
+  text-align: left;
+  box-sizing: border-box;
+}
+
+.tree-node span {
+  display: block;
+  min-width: 0;
+ overflow: visible;
+text-overflow: clip;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+  line-height: 1.4;
+}
+.tree-node {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+.tree-node > i {
+  flex: 0 0 auto;
+}
+
+.tree-row.leaf-row {
+  min-width: max-content;
+}
+
+.tree-level li {
+  min-width: max-content;
+}
+
+.tree-node.leaf {
+  min-width: 120px;
+}
+
+.tree-row:hover .tree-node {
+  background: rgba(241, 178, 61, 0.08);
+}
+
+.tree-node i {
+  color: var(--af-gold);
+}
+
+.tree-node.leaf {
+  color: var(--af-muted);
+}
+
+.tree-node.selected {
+  color: var(--af-text);
+  border: 1px solid var(--af-border-strong);
+  background: rgba(241, 178, 61, 0.12);
+}
+
+:host-context(html:not(.dark)) .tree-node.selected {
+  color: var(--af-text);
+  border-color: var(--af-border-strong);
+  background: rgba(241, 178, 61, 0.12);
+}
+
+.tree-node.selected i {
+  color: var(--af-gold);
+}
+
+.selected-box {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--af-border);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+:host-context(html:not(.dark)) .selected-box {
+  border-color: rgba(209, 219, 233, 0.92);
+  background: rgba(255, 255, 255, 0.86);
+}
+
+.selected-box span {
+  display: block;
+  color: var(--af-gold);
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.selected-box strong {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+  color: var(--af-text);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+
+.registro-layout { padding-top: 24px; }
+.afiliacion-section { min-width: 0; align-self: start; }
+.tree-node:disabled { opacity: .65; cursor: wait; }
+.afiliacion-actions { gap: 12px; flex-wrap: wrap; }
+@media (max-width: 1100px) {
+  .registro-layout { grid-template-columns: minmax(0, 1fr); }
+  .registro-layout.tree-collapsed { grid-template-columns: minmax(72px, 96px) minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .registro-layout { gap: 12px; padding: 16px 12px; }
+  .registro-layout.tree-collapsed { grid-template-columns: 64px minmax(0, 1fr); }
+  .afiliacion-shell { padding: 12px; }
+  .afiliacion-section { padding: 12px; }
+}

@@ -9,7 +9,25 @@
       </div>
     </header>
 
-    <div class="afiliacion-card-body">
+    <div class="afiliacion-card-body registro-layout" [class.tree-collapsed]="arbolMinimizado">
+      <aside class="tree-panel" [class.collapsed]="arbolMinimizado">
+        <div class="panel-heading">
+          <div><h2>Niveles de Ubicación</h2><h3>Árbol de negocio</h3><p>Selecciona el nodo que vas a consultar.</p></div>
+          <button type="button" class="tree-collapse-btn" (click)="arbolMinimizado = !arbolMinimizado"
+            [attr.aria-label]="arbolMinimizado ? 'Mostrar árbol' : 'Minimizar árbol'" [attr.aria-expanded]="!arbolMinimizado">
+            <i class="fa-solid" [ngClass]="arbolMinimizado ? 'fa-chevron-right' : 'fa-chevron-left'"></i>
+          </button>
+        </div>
+        <button type="button" class="tree-collapsed-card" *ngIf="arbolMinimizado" (click)="arbolMinimizado = false" title="Mostrar árbol">
+          <i class="fa-solid fa-location-dot"></i><span>{{ nombreComercio }}</span>
+        </button>
+        <div class="tree-list" *ngIf="!arbolMinimizado">
+          <ng-container *ngTemplateOutlet="treeTemplate; context: { nodos: arbol }"></ng-container>
+        </div>
+        <section class="selected-box" *ngIf="!arbolMinimizado">
+          <span>Ubicación seleccionada</span><strong><i class="fa-solid fa-location-dot"></i>{{ nombreComercio }}</strong>
+        </section>
+      </aside>
       <section class="afiliacion-section">
 
         <div class="section-heading">
@@ -76,5 +94,37 @@
     <h3 id="afiliacion-resultado-titulo">{{ resultado.titulo }}</h3>
     <p>{{ resultado.mensaje }}</p>
     <button type="button" class="btn-actualizar" (click)="resultado = null">Aceptar</button>
+  </div>
+</app-modal>
+
+<ng-template #treeTemplate let-nodos="nodos">
+  <ul class="tree-level">
+    <li *ngFor="let nodo of nodos">
+      <div class="tree-row" [class.leaf-row]="!nodo.hijos.length">
+        <button type="button" class="tree-toggle" *ngIf="nodo.hijos.length" (click)="alternarNodo(nodo.ref)"
+          [attr.aria-expanded]="!nodosColapsados.has(nodo.ref)" [attr.aria-label]="'Expandir o contraer ' + nodo.name">
+          <i class="fa-solid" [ngClass]="nodosColapsados.has(nodo.ref) ? 'fa-chevron-right' : 'fa-chevron-down'"></i>
+        </button>
+        <button type="button" class="tree-node" [class.selected]="nodoSeleccionado === nodo.ref" [class.leaf]="!nodo.hijos.length"
+          [attr.aria-current]="nodoSeleccionado === nodo.ref ? 'true' : null" [disabled]="guardando" (click)="seleccionarNodo(nodo)">
+          <i class="fa-solid" [ngClass]="nodo.levelType === 6 ? 'fa-cash-register' : 'fa-folder'"></i>
+          <span>{{ nivelNodo(nodo) }} - {{ nodo.name || 'Nombre no disponible' }}</span>
+        </button>
+      </div>
+      <ng-container *ngIf="nodo.hijos.length && !nodosColapsados.has(nodo.ref)">
+        <ng-container *ngTemplateOutlet="treeTemplate; context: { nodos: nodo.hijos }"></ng-container>
+      </ng-container>
+    </li>
+  </ul>
+</ng-template>
+
+<app-modal [isOpen]="!!nodoPendiente" (close)="nodoPendiente = null" className="max-w-md p-8">
+  <div class="afiliacion-resultado" role="alertdialog" aria-modal="true" aria-labelledby="afiliacion-cambios-titulo">
+    <h3 id="afiliacion-cambios-titulo">Cambios sin guardar</h3>
+    <p>Los cambios capturados no se han guardado. ¿Deseas descartarlos y consultar el otro nodo?</p>
+    <div class="afiliacion-actions">
+      <button type="button" class="btn-actualizar" (click)="nodoPendiente = null">Seguir editando</button>
+      <button type="button" class="btn-actualizar" (click)="confirmarCambioNodo()">Descartar y continuar</button>
+    </div>
   </div>
 </app-modal>

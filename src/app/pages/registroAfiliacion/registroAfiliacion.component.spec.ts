@@ -9,7 +9,7 @@ describe('RegistroAfiliacionComponent integrado con HTTP BFF', () => {
   let fixture: ComponentFixture<RegistroAfiliacionComponent>;
   let component: RegistroAfiliacionComponent;
   let http: HttpTestingController;
-  const url = '/api/comercios/referencia-opaca/afiliaciones';
+  const url = '/api/comercios/referencia-opaca/afiliaciones?nodeRef=referencia-opaca';
   const empty: AfiliacionesResponse = { success: true, name: 'Entidad raíz', affiliations: [], revision: 'revision', writeBlocked: false, message: '' };
   const existing: AfiliacionesResponse = { ...empty, affiliations: [
     { id: 20, processor: 'PROSA', number: '0012', businessLine: '0070' },
@@ -23,6 +23,12 @@ describe('RegistroAfiliacionComponent integrado con HTTP BFF', () => {
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(RegistroAfiliacionComponent);
     component = fixture.componentInstance;
+    fixture.detectChanges();
+    http.expectOne('/api/comercios/referencia-opaca/arbol?contexto=afiliaciones').flush({success:true,commerce:{ref:'referencia-opaca'},selectedIndex:0,tree:[
+      {ref:'referencia-opaca',name:'Entidad raíz',levelType:4,depth:0,status:34},
+      {ref:'sucursal',name:'Sucursal',levelType:5,depth:1,status:34},
+      {ref:'caja',name:'Caja',levelType:6,depth:2,status:34}
+    ]});
     fixture.detectChanges();
   });
   afterEach(() => { http.verify(); fixture.destroy(); });
@@ -107,4 +113,60 @@ describe('RegistroAfiliacionComponent integrado con HTTP BFF', () => {
     http.expectOne(url).flush({ ...empty, affiliations: [{ processor: 'OTRO' }] });
     expect(component.verificado).toBeFalse(); expect(component.procesando).toBeFalse();
   });
+  it('consulta caja de forma independiente y guarda su referencia, sin usar la sucursal', () => {
+    initial(existing);const caja=component.arbol[0].hijos[0].hijos[0];
+    component.seleccionarNodo(caja);expect(component.afiliacionAmex).toBe('');expect(component.nombreComercio).toBe('Caja');
+    const nodeUrl='/api/comercios/referencia-opaca/afiliaciones?nodeRef=caja';
+    http.expectOne(nodeUrl).flush({...empty,name:'Caja'});fill();component.guardar();
+    const req=http.expectOne(nodeUrl);expect(req.request.method).toBe('POST');expect(req.request.body.affiliations[0].id).toBeUndefined();
+    req.flush({...existing,name:'Caja'});component.resultado=null;
+    component.seleccionarNodo(component.arbol[0]);http.expectOne(url).flush(existing);
+    expect(component.nombreComercio).toBe('Entidad raíz');expect(component.afiliacionAmex).toBe('0034');
+  });
+  it('cancela la consulta anterior al cambiar de nodo y no conserva IDs ni valores del padre', () => {
+    const old=http.expectOne(url);
+    component.seleccionarNodo(component.arbol[0].hijos[0]);expect(old.cancelled).toBeTrue();
+    http.expectOne('/api/comercios/referencia-opaca/afiliaciones?nodeRef=sucursal').flush({...empty,name:'Sucursal'});
+    expect(component.nombreComercio).toBe('Sucursal');expect(component.afiliacionAmex).toBe('');expect(component.verificado).toBeTrue();
+  });
+  it('advierte cambios pendientes, permite cancelar y descartar sin enviar escrituras', () => {
+    initial(existing);component.afiliacionAmex='cambio';component.seleccionarNodo(component.arbol[0].hijos[0]);
+    expect(component.nodoPendiente?.ref).toBe('sucursal');expect(component.nodoSeleccionado).toBe('referencia-opaca');http.expectNone(r=>true);
+    component.nodoPendiente=null;expect(component.afiliacionAmex).toBe('cambio');
+    component.seleccionarNodo(component.arbol[0].hijos[0]);component.confirmarCambioNodo();
+    http.expectOne('/api/comercios/referencia-opaca/afiliaciones?nodeRef=sucursal').flush({...empty,name:'Sucursal'});
+    expect(component.afiliacionAmex).toBe('');
+  });
+  it('minimiza panel y ramas conservando formulario y selección, sin consultas; estilos claro y oscuro', () => {
+    initial(existing);component.afiliacionAmex='sin guardar';
+    const dark=document.documentElement.classList.contains('dark');
+    try {
+      document.documentElement.classList.remove('dark');fixture.detectChanges();
+      const light=getComputedStyle(fixture.nativeElement.querySelector('.tree-panel')).backgroundImage;
+      document.documentElement.classList.add('dark');fixture.detectChanges();
+      expect(getComputedStyle(fixture.nativeElement.querySelector('.tree-panel')).backgroundImage).not.toBe(light);
+      expect(fixture.nativeElement.querySelectorAll('.tree-node').length).toBe(3);
+      component.alternarNodo('sucursal');fixture.detectChanges();expect(fixture.nativeElement.querySelectorAll('.tree-node').length).toBe(2);
+      fixture.nativeElement.querySelector('.tree-collapse-btn').click();fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.tree-list')).toBeNull();expect(fixture.nativeElement.querySelector('.tree-collapsed-card').textContent).toContain('Entidad raíz');
+      fixture.nativeElement.querySelector('.tree-collapse-btn').click();fixture.detectChanges();
+      expect(component.afiliacionAmex).toBe('sin guardar');expect(component.nodoSeleccionado).toBe('referencia-opaca');http.expectNone(r=>true);
+    } finally {document.documentElement.classList.toggle('dark',dark);}
+  });
+
+  for(const level of [5,4,3]) it(`representa el paquete con raíz ${level}, ramas y cajas; selecciona el nodo de entrada`,()=>{
+    initial();const tree:any[]=[];
+    const add=(level:number,depth:number)=>{
+      tree.push({ref:'nodo-'+tree.length,name:'Nodo '+tree.length,levelType:level,depth,status:34});
+      if(level<6){add(level+1,depth+1);if(level===3||level===4)add(level+1,depth+1);}
+    };
+    add(level,0);component.cargarArbol();
+    http.expectOne('/api/comercios/referencia-opaca/arbol?contexto=afiliaciones').flush({success:true,commerce:{ref:tree[0].ref},tree,selectedIndex:tree.length-1});
+    expect(component.nodoSeleccionado).toBe(tree.at(-1).ref);expect(component.afiliacionAmex).toBe('');
+    http.expectOne('/api/comercios/nodo-0/afiliaciones?nodeRef='+tree.at(-1).ref).flush({...empty,name:tree.at(-1).name});
+    fixture.detectChanges();expect(fixture.nativeElement.querySelectorAll('.tree-node').length).toBe(tree.length);
+    expect(fixture.nativeElement.querySelectorAll('.fa-cash-register').length).toBe(tree.filter(n=>n.levelType===6).length);
+    expect(component.arbol[0].levelType).toBe(level);
+  });
+
 });

@@ -2,11 +2,13 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, DestroyRef, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
-import { finalize } from 'rxjs';
+import { finalize, Subscription } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { AfiliacionesService, AfiliacionesResponse, Afiliacion } from '../../services/afiliaciones.service';
+import { AfiliacionesService, AfiliacionesResponse, Afiliacion, NodoAfiliacion } from '../../services/afiliaciones.service';
 import { ProcessingOverlayComponent } from '../../shared/components/processing-overlay/processing-overlay.component';
 import { ModalComponent } from '../../shared/components/ui/modal/modal.component';
+
+interface NodoArbolAfiliacion extends NodoAfiliacion { hijos: NodoArbolAfiliacion[]; }
 
 @Component({
   selector: 'app-registro-afiliacion',
@@ -31,12 +33,67 @@ export class RegistroAfiliacionComponent implements OnInit {
   resultado: { exito: boolean; titulo: string; mensaje: string } | null = null;
   private registros: Afiliacion[] = [];
   private revision = '';
+  arbol: NodoArbolAfiliacion[] = [];
+  nodoSeleccionado = '';
+  arbolMinimizado = false;
+  nodosColapsados = new Set<string>();
+  nodoPendiente: NodoArbolAfiliacion | null = null;
+  guardando = false;
+  private consulta?: Subscription;
+  private version = 0;
+  private capturaConfirmada = '';
+
+  private captura(): string {
+    return JSON.stringify([this.afiliacionProsa, this.giroProsa, this.afiliacionAmex, this.giroAmex]);
+  }
+  get cambiosPendientes(): boolean { return !!this.capturaConfirmada && this.captura() !== this.capturaConfirmada; }
+  nivelNodo(nodo: NodoAfiliacion): string { return ({3:'Subafiliado',4:'Entidad',5:'Sucursal',6:'Caja',7:'Terminal'} as Record<number,string>)[nodo.levelType]; }
+  alternarNodo(ref: string): void { this.nodosColapsados.has(ref) ? this.nodosColapsados.delete(ref) : this.nodosColapsados.add(ref); }
+  seleccionarNodo(nodo: NodoArbolAfiliacion): void {
+    if (this.guardando || this.resultado || nodo.ref === this.nodoSeleccionado) return;
+    if (this.cambiosPendientes) { this.nodoPendiente = nodo; return; }
+    this.cambiarNodo(nodo);
+  }
+  confirmarCambioNodo(): void {
+    const nodo = this.nodoPendiente;
+    this.nodoPendiente = null;
+    if (nodo && !this.guardando) this.cambiarNodo(nodo);
+  }
+  private cambiarNodo(nodo: NodoArbolAfiliacion): void {
+    this.nodoSeleccionado = nodo.ref;
+    this.nombreComercio = nodo.name || 'Nombre no disponible';
+    this.afiliacionProsa = this.giroProsa = this.afiliacionAmex = this.giroAmex = '';
+    this.registros = []; this.revision = ''; this.capturaConfirmada = '';
+    this.verificado = false; this.bloqueado = true; this.aviso = '';
+    this.consultar();
+  }
+  cargarArbol(): void {
+    if (!this.referenciaComercio) { this.error('Falta la referencia del comercio. Vuelve a seleccionarlo en el Dashboard.'); return; }
+    this.procesando = true; this.textoCarga = 'Consultando árbol de negocio...';
+    this.afiliaciones.consultarArbol(this.referenciaComercio).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: response => {
+        const niveles: NodoArbolAfiliacion[] = [];
+        this.arbol = [];
+        let seleccionado: NodoArbolAfiliacion | undefined;
+        for (const row of response.tree) {
+          const nodo = { ...row, hijos: [] } as NodoArbolAfiliacion;
+          if (row.depth === 0) this.arbol.push(nodo); else niveles[row.depth - 1].hijos.push(nodo);
+          niveles.length = row.depth; niveles[row.depth] = nodo;
+          if (row.ref === response.tree[response.selectedIndex].ref) seleccionado = nodo;
+        }
+        this.referenciaComercio = response.commerce.ref;
+        this.procesando = false;
+        this.cambiarNodo(seleccionado!);
+      },
+      error: error => { this.procesando = false; this.error(this.mensajeError(error)); }
+    });
+  }
 
   constructor(private route: ActivatedRoute, private afiliaciones: AfiliacionesService) {}
 
   ngOnInit(): void {
     this.referenciaComercio = this.route.snapshot.queryParamMap.get('ref') ?? '';
-    this.consultar();
+    this.cargarArbol();
   }
 
   get puedeGuardar(): boolean {
@@ -45,17 +102,20 @@ export class RegistroAfiliacionComponent implements OnInit {
   }
 
   consultar(): void {
-    if (this.procesando) return;
-    if (!this.referenciaComercio) {
-      this.error('Falta la referencia del comercio. Vuelve a seleccionarlo en el Dashboard.');
-      return;
-    }
+    if (this.guardando) return;
+    if (!this.nodoSeleccionado) { this.resultado = null; this.cargarArbol(); return; }
+    const version = ++this.version;
+    this.consulta?.unsubscribe();
     this.procesando = true;
+    this.verificado = false;
     this.resultado = null;
     this.textoCarga = 'Consultando afiliaciones...';
-    this.afiliaciones.consultar(this.referenciaComercio).pipe(
-      takeUntilDestroyed(this.destroyRef), finalize(() => this.procesando = false)
-    ).subscribe({ next: response => this.aplicar(response), error: error => this.error(this.mensajeError(error)) });
+    this.consulta = this.afiliaciones.consultar(this.referenciaComercio, this.nodoSeleccionado).pipe(
+      takeUntilDestroyed(this.destroyRef), finalize(() => { if (version === this.version) this.procesando = false; })
+    ).subscribe({
+      next: response => { if (version === this.version) this.aplicar(response); },
+      error: error => { if (version === this.version) this.error(this.mensajeError(error)); }
+    });
   }
 
   guardar(): void {
@@ -67,9 +127,10 @@ export class RegistroAfiliacionComponent implements OnInit {
     ].map(row => method === 'PUT' ? { ...row, id: this.registros.find(item => item.processor === row.processor)?.id } : row) as Afiliacion[];
     this.procesando = true;
     this.resultado = null;
+    this.guardando = true;
     this.textoCarga = method === 'POST' ? 'Guardando afiliaciones...' : 'Actualizando afiliaciones...';
-    this.afiliaciones.guardar(this.referenciaComercio, method, payload, this.revision).pipe(
-      takeUntilDestroyed(this.destroyRef), finalize(() => this.procesando = false)
+    this.afiliaciones.guardar(this.referenciaComercio, method, payload, this.revision, this.nodoSeleccionado).pipe(
+      takeUntilDestroyed(this.destroyRef), finalize(() => { this.procesando = false; this.guardando = false; })
     ).subscribe({
       next: response => {
         this.aplicar(response);
@@ -85,7 +146,7 @@ export class RegistroAfiliacionComponent implements OnInit {
   }
 
   private aplicar(response: AfiliacionesResponse): void {
-    this.nombreComercio = response.name;
+    this.nombreComercio = response.name || this.nombreComercio;
     this.registros = response.affiliations;
     this.revision = response.revision;
     const prosa = this.registros.find(row => row.processor === 'PROSA');
@@ -97,6 +158,7 @@ export class RegistroAfiliacionComponent implements OnInit {
     this.verificado = true;
     this.bloqueado = response.writeBlocked || this.registros.length === 1;
     this.aviso = response.message;
+    this.capturaConfirmada = this.captura();
   }
 
   private error(mensaje: string): void {
