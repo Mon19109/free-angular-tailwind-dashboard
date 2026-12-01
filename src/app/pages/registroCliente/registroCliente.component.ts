@@ -719,6 +719,7 @@ enviarCredenciales(): void {
     this.editandoDatosNodo = false;
     this.contextoSeleccionado.idSirio = '';
     this.datosForm.disable({ emitEvent: false });
+    this.liquidacionConfirmadaCatalogo = null;
     const consulta = ++this.consultaCuentaActual;
     this.cargandoCuentaComercio = true;
     this.errorCuentaComercio = '';
@@ -743,6 +744,7 @@ enviarCredenciales(): void {
           this.errorCuentaComercio = 'No hay información general disponible para este nodo.';
           return;
         }
+        this.liquidacionConfirmadaCatalogo = { nodo: this.claveActa, tipo: cuenta['dispersionAccount'] };
         this.cuentaNodoActual = cuenta;
         this.edicionAutorizadaBff = respuesta.permissions?.editInformation === true;
         this.codigoEdicionBff = this.codigoBffSeguro(respuesta.permissions?.editUnavailableCode);
@@ -3050,6 +3052,31 @@ if (this.modoContextoBff) {
         this.refrescarEstadoDocumentalBff();
       }
     });
+  }
+
+  // Evidencia del GET autorizado, independiente de cambios locales del formulario.
+  private liquidacionConfirmadaCatalogo: { nodo: string; tipo: unknown } | null = null;
+  private fechasCatalogoPorNodo: Record<string, Record<string, string>> = {};
+
+  get catalogosConFecha(): string[] {
+    if (!this.modoContextoBff || this.actaNodo !== this.claveActa || this.actaStatus !== 33
+      || this.liquidacionConfirmadaCatalogo?.nodo !== this.claveActa
+      || !['OTHER_BANK', 'OTHER_BANK_AND_NETWORK'].includes(String(this.liquidacionConfirmadaCatalogo.tipo))
+      || !this.documentosBffConsultados || this.cargandoDocumentosProspecto) return [];
+    return this.documentosProspecto.filter(documento =>
+      documento.documentType === 'CAT_COSTOS' || String(documento.documentType) === '17'
+      || this.normalizarTexto(String(documento['name'] ?? '')) === this.normalizarTexto('CATÁLOGO DE COSTOS')
+    ).map(documento => String(documento['ref'] || '')).filter(Boolean);
+  }
+
+  get fechasCatalogo(): Record<string, string> {
+    return this.fechasCatalogoPorNodo[this.claveActa] ?? {};
+  }
+
+  capturarFechaCatalogo({ ref, fecha }: { ref: string; fecha: string }): void {
+    if (this.documentacionSoloConsulta || !this.puedeRevisarDocumentosBff || !this.catalogosConFecha.includes(ref)) return;
+    // Captura local: no existe contrato de persistencia de esta fecha en el BFF.
+    this.fechasCatalogoPorNodo[this.claveActa] = { ...this.fechasCatalogo, [ref]: fecha };
   }
 
   private actaStatus: number | null = null;

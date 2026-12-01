@@ -1,18 +1,22 @@
 import { documentoAdicional } from '../../../../shared/utils/documentos-adicionales';
 import { Component, EventEmitter, Input, Output, OnChanges, SimpleChanges } from '@angular/core';
+import { DatePickerComponent } from '../../../../shared/components/form/date-picker/date-picker.component';
 import { CommonModule } from '@angular/common';
 import { DocumentoRequerido } from '../../models/preregistro.models';
 import { SipreladResultado } from '../../../../services/siprelad.service';
 @Component({
   selector: 'app-step-documentos',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, DatePickerComponent],
   templateUrl: './step-documentos.component.html',
     styleUrls: ['../../preRegistro.component.css', './step-documentos.component.css']
 })
 export class StepDocumentosComponent implements OnChanges {
  @Input() estadoConsultaDocumentos: 'idle' | 'loading' | 'error' | 'empty' | 'ready' | null = null;
  @Input() documentos: DocumentoRequerido[] = [];
+ @Input() catalogosConFecha: string[] = [];
+ @Input() fechasCatalogo: Record<string, string> = {};
+ @Output() fechaCatalogoChange = new EventEmitter<{ ref: string; fecha: string }>();
  @Input() soloTablaDocumentos = false;
  @Input() cargaPublica = false;
   @Input() documentosCargados = 0;

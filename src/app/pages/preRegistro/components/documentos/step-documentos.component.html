@@ -120,6 +120,19 @@
           </div>
           }
         </div>
+        @if (!cargaPublica && documento.archivoId && catalogosConFecha.includes(documento.archivoId)) {
+          <div class="px-4 py-3 border-b border-gray-200 dark:border-gray-700">
+            <div class="max-w-sm">
+              <app-date-picker [id]="'fecha-catalogo-' + i"
+                label="Fecha de carga del Catálogo de Costos" placeholder="DD/MM/AAAA"
+                locale="es" [enableTime]="false" dateFormat="d/m/Y"
+                [disabled]="soloConsulta || !permitirRevision"
+                [defaultDate]="fechasCatalogo[documento.archivoId]"
+                (dateChange)="fechaCatalogoChange.emit({ref: documento.archivoId, fecha: $event.dateStr})" />
+            </div>
+            <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">La fecha se conserva únicamente durante esta consulta. Su guardado definitivo está pendiente de integración.</p>
+          </div>
+        }
       } @empty {
         <p>No hay documentos cargados para este comercio.</p>
       }
