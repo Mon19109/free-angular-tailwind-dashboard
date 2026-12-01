@@ -59,8 +59,8 @@ export class DashboardPreregistroClientesComponent {
   { paso: 5, nombre: 'EN VALIDACIÓN CARTA Y CARÁTULA EDC', status: '33', color: '#f43f5e' },
   { paso: 6, nombre: 'PENDIENTE ACCESOS A PLATAFORMA', status: '36', color: '#06b6d4' },
   { paso: 7, nombre: 'PENDIENTE DE AFILIACIÓN', status: '34', color: '#f97316' },
-  { paso: 8, nombre: 'PENDIENTE FIRMA DE CONTRATO', status: 'PENDIENTE_FIRMA_CONTRATO', color: '#eab308' },
-  { paso: 9, nombre: 'PENDIENTE AUTORIZACIÓN CORE', status: '19', color: '#10b981' }
+  { paso: 8, nombre: 'ACCESO A CLIENTE', status: '19', color: '#eab308' },
+  { paso: 9, nombre: 'PENDIENTE FIRMA DE CONTRATO', status: 'PENDIENTE_FIRMA_CONTRATO', color: '#10b981' }
 ];
 
   pasoSeleccionado: number | null = 1;
@@ -144,7 +144,7 @@ totalesPorPaso: Record<number, number | null> = {};
   }
 
  private esPendienteAutorizacionCore(status: unknown): boolean {
-  return this.obtenerPasoPorEstatus(status) === 9;
+  return this.obtenerPasoPorEstatus(status) === 8;
 }
   private obtenerPasoPorEstatus(status: unknown): number | null {
   const valor = this.normalizarTexto(String(status ?? ''))
@@ -175,14 +175,14 @@ totalesPorPaso: Record<number, number | null> = {};
     '36': 6,
     'PENDIENTE_ACCESOS_A_PLATAFORMA': 6,
     '34': 7,
-    'PENDIENTE_DE_AFILIACION': 7,
+'PENDIENTE_DE_AFILIACION': 7,
 
-    'PENDIENTE_FIRMA_CONTRATO': 8,
-    'PENDIENTE_FIRMA_DE_CONTRATO': 8,
+'19': 8,
+'ACCESO_A_CLIENTE': 8,
+'PENDIENTE_AUTORIZACION_CORE': 8,
 
-    '19': 9,
-    'PENDIENTE_AUTORIZACION_CORE': 9
-
+'PENDIENTE_FIRMA_CONTRATO': 9,
+'PENDIENTE_FIRMA_DE_CONTRATO': 9
   };
 
   return equivalencias[valor] ?? null;
@@ -511,12 +511,12 @@ if (paso !== null) {
   }
 
   if (this.esPendienteRevision(status)) {
-    return 'Pendiente de revisión';
+    return 'PENDIENTE REVISIÓN';
   }
 
   if (this.esPendienteAutorizacionCore(status)) {
-    return 'PENDIENTE AUTORIZACIÓN CORE';
-  }
+  return 'ACCESO A CLIENTE';
+}
 
   if (status === 'ACTIVO' || status === 'ACTIVE') {
     return 'Activo';

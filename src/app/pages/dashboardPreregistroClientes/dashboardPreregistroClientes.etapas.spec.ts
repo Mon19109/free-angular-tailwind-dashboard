@@ -9,7 +9,7 @@ describe('Dashboard: nueve etapas con accesos 36',()=>{
   c.comercios=statuses.map((status,i)=>({idComercio:String(i),nivel:'Sucursal',nombreComercial:'Fixture',statusOriginal:status}));
   c.cargarTotalesPasos();
   expect(c.pasosPreregistro.length).toBe(9);
-  const expected=[1,2,3,4,5,6,6,7,8,9,9,null];
+  const expected=[1,2,3,4,5,6,6,7,9,8,8,null];
   statuses.forEach((s,i)=>expect(c.obtenerPasoPorEstatus(s)).toBe(expected[i]));
   for(const step of c.pasosPreregistro){
    c.seleccionarPaso(step.paso);
@@ -17,8 +17,8 @@ describe('Dashboard: nueve etapas con accesos 36',()=>{
    expect(c.totalPaso(step.paso)).toBe(c.resultados.length);
   }
   expect(c.estatusDesdeComercioApi({status:'36'})).toBe('PENDIENTE ACCESOS A PLATAFORMA');
-  expect(c.pasosPreregistro[7].status).toBe('PENDIENTE_FIRMA_CONTRATO');
-  expect(c.pasosPreregistro[8].status).toBe('19');
+ expect(c.pasosPreregistro[7].status).toBe('19');
+expect(c.pasosPreregistro[8].status).toBe('PENDIENTE_FIRMA_CONTRATO');
   expect(api.buscarComercios).toHaveBeenCalledTimes(1);
  });
 });
