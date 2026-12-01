@@ -31,6 +31,7 @@ export class StepLiquidacionComponent implements OnInit {
   private readonly beneficiariosService = inject(BeneficiariosService);
   private readonly destroyRef = inject(DestroyRef);
 
+  @Input() opcionesPermitidas: string[] | null = null;
   @Input() preregistroPublico = false;
   // Seguimiento migra giros sin cambiar los contratos de los demás catálogos.
   @Input() girosPublicos = false;

@@ -169,10 +169,12 @@
         <span>{{ liquidacionCompleta ? '✓' : '4' }}</span>
         <strong>Cuenta de Liquidación</strong>
       </div>
+      @if (mostrarAccesosPublicos) {
       <div class="flow-step" [class.active]="pasoActivo === 'accesos'" [class.done]="accesosCompletos">
         <span>{{ accesosCompletos ? '✓' : '5' }}</span>
         <strong>Acceso a Plataforma</strong>
       </div>
+      }
       }
     </nav>
 
@@ -404,6 +406,8 @@
         }
         @if (!modoInterno && liquidacionConsultada && pasosFinalesBloqueadosPorEstatus) {
           <p class="registration-message" role="status">Cuenta de liquidación y Accesos a plataforma no están habilitados para el estatus actual del comercio.</p>
+        } @else if (!modoInterno && liquidacionConsultada && estatusPublico === 31 && tiposLiquidacionPermitidos.length === 0) {
+          <p class="registration-message" role="status">Completa primero la liquidación del nodo raíz para habilitar la modalidad correspondiente en este nodo.</p>
         } @else if (!modoInterno && liquidacionConsultada && liquidacionPublicaBloqueada && !liquidacionCompleta) {
           <p class="registration-message" role="status">La captura de la cuenta de liquidación está bloqueada. Consulta al administrador antes de volver a enviar información.</p>
         }
@@ -440,6 +444,7 @@
             }
             <app-step-liquidacion
               [form]="liquidacionForm"
+              [opcionesPermitidas]="modoInterno ? null : tiposLiquidacionPermitidos"
               [mostrarDatosScotiabank]="cuentaScotiabank"
               [asignacionEnRed]="true"
               [permitirVacio]="true"
@@ -542,7 +547,7 @@
           }
         </article>
 
-        @if (!soloLiquidacion) {
+        @if (!soloLiquidacion && mostrarAccesosPublicos) {
         <article class="section-card" [class.open]="seccionFinalAbierta === 'accesos' && !accesosPublicosBloqueados" [class.done]="accesosCompletos">
           <button type="button" class="section-trigger" (click)="alternarSeccionFinal('accesos')" [attr.aria-expanded]="seccionFinalAbierta === 'accesos' && !accesosPublicosBloqueados"[disabled]="accesosPublicosBloqueados || (!modoInterno && (!liquidacionCompleta || cargandoCuenta))">
             <span class="section-icon"><i class="fa-solid fa-lock"></i></span>
@@ -565,7 +570,7 @@
   [mostrarResumenUsuarios]="true"
   [usuarioActivo]="usuarioActivo"
   (usuarioActivoChange)="usuarioActivo = $event"
-  textoContinuar="Enviar información"
+  [textoContinuar]="modoInterno ? 'Enviar información' : 'Guardar y continuar'"
   [validarCorreosDisponibilidad]="!modoInterno"
   [estadosCorreos]="estadosCorreos"
   (volver)="volverLiquidacion()"

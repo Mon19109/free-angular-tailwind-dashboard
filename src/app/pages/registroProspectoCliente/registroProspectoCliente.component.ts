@@ -363,6 +363,11 @@ private readonly correosVerificados: Record<string, {
   private liquidacionPermitidaPublica = false;
   private accesosPermitidosPublicos = false;
   estatusPublico: number | null = null;
+  tiposLiquidacionPermitidos: string[] = [];
+  private reanudarEtapasPublicas = false;
+  get mostrarAccesosPublicos(): boolean {
+    return this.modoInterno || [33, 34, 36].includes(this.estatusPublico ?? 0);
+  }
 
   get liquidacionPublicaBloqueada(): boolean {
     return !this.modoInterno && (!this.liquidacionConsultada || this.permisosPublicosNodo !== this.nodoSeleccionado
@@ -370,7 +375,7 @@ private readonly correosVerificados: Record<string, {
   }
   get accesosPublicosBloqueados(): boolean {
     return !this.modoInterno && (!this.liquidacionConsultada || this.permisosPublicosNodo !== this.nodoSeleccionado
-      || !this.accesosPermitidosPublicos || this.pasosFinalesBloqueadosPorEstatus);
+      || !this.mostrarAccesosPublicos || !this.accesosPermitidosPublicos || this.pasosFinalesBloqueadosPorEstatus);
   }
   liquidacionConsultada = false;
   liquidacionExistente = false;
@@ -702,11 +707,14 @@ this.link = params.get('link') || pathLink;
     const aplicable = this.modoInterno ? this.nodoRequiereAccesos : !!nodoLiquidacion && this.nodoRequiereLiquidacion(nodoLiquidacion);
     if (!aplicable || this.errorProspecto || this.guardando || this.buscandoLiquidacionPendiente || !this.liquidacionConsultada || this.cargandoCuenta || this.guardandoLiquidacion) return;
     if (this.liquidacionCompleta) {
-      if (!this.modoInterno) { this.consultarLiquidacionNodo(); return; }
+      if (!this.modoInterno) { void this.continuarSiguienteLiquidacion(); return; }
       this.abrirAccesos();
       return;
     }
     if (this.liquidacionPublicaBloqueada) return;
+    if (!this.modoInterno && !this.tiposLiquidacionPermitidos.includes(this.liquidacionForm.controls.cuentaFueraRed.value)) {
+      this.error = 'Selecciona el tipo de liquidación autorizado por el nodo raíz.'; return;
+    }
     if (this.liquidacionForm.controls.cuentaFueraRed.value === 'en-red') {
       this.modalLiquidacion = 'en-red';
       return;
@@ -840,19 +848,22 @@ const formData = new FormData();
     if (resultado?.success !== true) {
       this.liquidacionPermitidaPublica = false;
       this.error = 'El BFF no confirmó el registro de liquidación.';
+      this.errorLiquidacion = this.error;
       return;
     }
 
     this.liquidacionPermitidaPublica = false;
     this.liquidacionRegistrada = true;
-    this.modalLiquidacion = 'guardada';
+    this.guardandoLiquidacion = false;
+    void this.continuarSiguienteLiquidacion();
   },
           error: error => {
             if (this.nodoSeleccionado !== nodeRef || this.consultaCuentaVersion !== version) return;
             this.liquidacionPermitidaPublica = false;
             this.manejarErrorAutorizacionPublica(error);
             this.error =
-              'No fue posible completar la liquidación. Ocurrió un problema al procesar la información. Por favor, contacta al administrador para verificar el estado de tu solicitud antes de volver a intentarlo.';
+              'No fue posible confirmar toda la operación. Reintenta la consulta: si la cuenta quedó guardada podrás continuar sin reenviarla.';
+            this.errorLiquidacion = this.error;
           }
         });
 
@@ -904,13 +915,13 @@ const formData = new FormData();
   }
 
   this.modalLiquidacion = null;
-  this.consultarLiquidacionNodo();
+  void this.continuarSiguienteLiquidacion();
   return;
 }
     if (!this.nodoRequiereAccesos || !this.modalLiquidacion || this.guardandoLiquidacion) return;
     if (!this.modoInterno && this.liquidacionCompleta) {
       this.modalLiquidacion = null;
-      this.consultarLiquidacionNodo();
+      void this.continuarSiguienteLiquidacion();
       return;
     }
     if (this.modalLiquidacion === 'en-red') {
@@ -937,6 +948,7 @@ const formData = new FormData();
       if (resultado?.success !== true) {
         this.liquidacionPermitidaPublica = false;
         this.error = 'El BFF no confirmó la configuración de dispersión.';
+        this.errorLiquidacion = this.error;
         return;
       }
 
@@ -944,14 +956,15 @@ const formData = new FormData();
       this.liquidacionRegistrada = true;
       this.modalLiquidacion = null;
       this.guardandoLiquidacion = false;
-      this.consultarLiquidacionNodo();
+      void this.continuarSiguienteLiquidacion();
     },
       error: error => {
         if (this.nodoSeleccionado !== nodeRef || this.consultaCuentaVersion !== version) return;
         this.liquidacionPermitidaPublica = false;
         this.manejarErrorAutorizacionPublica(error);
         this.error =
-          'No fue posible confirmar la dispersión. Contacta al administrador antes de volver a intentarlo.';
+          'No fue posible confirmar toda la operación. Reintenta la consulta para recuperar la dispersión y completar la transición pendiente.';
+        this.errorLiquidacion = this.error;
       }
     });
 
@@ -1178,7 +1191,7 @@ const formData = new FormData();
         this.cuentaComercio = { ...this.cuentaComercio, hasPlatformAccess: true };
         this.registroFinalizado = completed;
         if (completed) this.enlaceAutorizado = false;
-        if (!completed) this.modalAccesos = this.buscarNodo(this.arbol, nodeRef)?.nombre ?? 'Comercio';
+        if (!completed) { this.guardando = false; void this.continuarSiguienteAccesoPublico(); }
       },
       error: error => {
         if (this.nodoSeleccionado !== nodeRef || this.consultaCuentaVersion !== version) return;
@@ -1254,9 +1267,40 @@ const formData = new FormData();
     });
   }
 
+  private async continuarSiguienteAccesoPublico(): Promise<void> {
+    if (this.modoInterno || this.buscandoLiquidacionPendiente || this.accesosPublicosBloqueados) return;
+    const current = this.nodoSeleccionado, version = this.seguimientoVersion;
+    this.buscandoLiquidacionPendiente = true;
+    try {
+      const flatten = (nodes: NodoProspecto[]): NodoProspecto[] => nodes.flatMap(n => [n, ...flatten(n.hijos || [])]);
+      const nodes = flatten(this.arbol).filter(n => n.levelType
+        ? [3, 4, 5].includes(n.levelType) : ['SUB AFILIADO', 'ENTIDAD', 'SUCURSAL'].includes(this.normalizar(n.nivel)));
+      const index = nodes.findIndex(n => n.id === current);
+      for (const node of [...nodes.slice(index + 1), ...nodes.slice(0, index)]) {
+        const result = await firstValueFrom<unknown>(this.seguimientoProspectoService.consultarLiquidacionNodo(node.id).pipe(takeUntilDestroyed(this.destroyRef))) as {
+          success?: boolean; hasPlatformAccess?: boolean; permissions?: {editAccess?: boolean};
+        };
+        if (current !== this.nodoSeleccionado || version !== this.seguimientoVersion || !this.enlaceAutorizado) return;
+        if (result.success !== true || typeof result.hasPlatformAccess !== 'boolean') throw new Error('Progreso no confirmado');
+        if (!result.hasPlatformAccess) {
+          if (result.permissions?.editAccess !== true) throw new Error('Accesos no autorizados');
+          this.buscandoLiquidacionPendiente = false;
+          this.seleccionarNodo(node.id);
+          return;
+        }
+      }
+      this.pasoActivo = 'accesos';
+    } catch (error) {
+      if (current !== this.nodoSeleccionado || version !== this.seguimientoVersion) return;
+      this.manejarErrorAutorizacionPublica(error);
+      this.error = 'No fue posible consultar los accesos pendientes. Reintenta la consulta sin volver a registrar usuarios.';
+    } finally { this.buscandoLiquidacionPendiente = false; }
+  }
+
   aceptarModalAccesos(): void {
     if (this.modalAccesos === null) return;
     this.modalAccesos = null;
+    if (!this.modoInterno) { void this.continuarSiguienteAccesoPublico(); return; }
     const siguiente = this.siguienteNodoPendiente();
     if (siguiente) {
       if (this.modoInterno) this.nodoInternoChange.emit(siguiente.id);
@@ -1318,7 +1362,11 @@ const formData = new FormData();
           if (version !== this.seguimientoVersion || node !== this.nodoSeleccionado) return;
           if (result.success !== true || !result.complete) throw new Error('Hay liquidaciones pendientes de confirmación');
         }
-        this.consultarLiquidacionNodo();
+        this.buscandoLiquidacionPendiente = false;
+        const root = this.arbol[0];
+        if (!root) throw new Error('Raíz no disponible');
+        if (root.id !== this.nodoSeleccionado) this.seleccionarNodo(root.id);
+        else this.consultarLiquidacionNodo();
       }
     } catch (error) {
       if (node !== this.nodoSeleccionado || version !== this.seguimientoVersion) return;
@@ -2010,6 +2058,7 @@ this.mensajeDocumentoPublico = '';
 
   reintentarLiquidacion(): void {
     if (this.cargandoCuenta || this.errorProspecto) return;
+    if (!this.modoInterno) this.error = '';
     if (this.modoInterno || !this.documentosDelNodoDisponibles) this.consultarCuentaComercio();
     else this.consultarCuentaNodoPublico();
   }
@@ -2048,6 +2097,7 @@ this.mensajeDocumentoPublico = '';
           success?: boolean;
           dispersionAccount?: string | null;
           cuentaCLConfirmada?: boolean | null;
+          allowedLiquidationTypes?: string[];
           status?: number | null;
           permissions?: { editLiquidation?: boolean; editAccess?: boolean };
           hasPlatformAccess?: boolean | null;
@@ -2070,6 +2120,7 @@ this.mensajeDocumentoPublico = '';
           OTHER_BANK_AND_NETWORK: 'otros-bancos-en-red'
         };
 
+        this.tiposLiquidacionPermitidos = (datos.allowedLiquidationTypes || []).map(mode => opciones[mode]).filter(Boolean);
         const dispersion = datos.dispersionAccount ?? '';
         const opcion = Object.prototype.hasOwnProperty.call(opciones, dispersion)
           ? opciones[dispersion]
@@ -2081,6 +2132,9 @@ this.mensajeDocumentoPublico = '';
           || (!!opcion && datos.cuentaCLConfirmada === true);
         this.liquidacionRegistrada = false;
 
+        if (!opcion && !this.liquidacionForm.controls.cuentaFueraRed.dirty && !this.liquidacionPorNodo[nodeRef]?.datos) {
+          this.liquidacionForm.controls.cuentaFueraRed.setValue('', { emitEvent: false });
+        }
         if (opcion) {
           this.liquidacionForm.controls.cuentaFueraRed.setValue(
             opcion,
@@ -2092,6 +2146,15 @@ this.mensajeDocumentoPublico = '';
         this.actualizarEstadoLiquidacion();
         this.actualizarValidadoresAccesos();
         this.pasoActivo = this.liquidacionCompleta && !this.accesosPublicosBloqueados ? 'accesos' : 'liquidacion';
+        const reanudar = this.reanudarEtapasPublicas;
+        this.reanudarEtapasPublicas = false;
+        if (reanudar && this.estatusPublico === 31 && this.liquidacionCompleta) {
+          this.cargandoCuenta = false;
+          void this.continuarSiguienteLiquidacion();
+        }
+        if (this.mostrarAccesosPublicos && !this.accesosPublicosBloqueados && datos.hasPlatformAccess === true) {
+          void this.continuarSiguienteAccesoPublico();
+        }
       },
       error: error => {
         if (this.consultaCuentaVersion !== version || this.nodoSeleccionado !== nodeRef || !this.enlaceAutorizado || this.errorProspecto) return;
@@ -2525,6 +2588,7 @@ this.mensajeDocumentoPublico = '';
         this.arbol = arbol;
         this.arbolRealCargado = true;
         this.nodoRaizPublico = arbol[0].id;
+        this.reanudarEtapasPublicas = true;
         this.documentosProspecto = [];
         this.consultaDocumentosVersion++;
         this.cargandoDocumentos = false;

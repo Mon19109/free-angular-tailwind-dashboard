@@ -6,10 +6,12 @@
       <strong>Deseo recibir el total de las transacciones realizadas en las terminales en:</strong>
       <div class="radio-choice inline-options">
         @for (opcion of opcionesRecepcionRegistro; track opcion.valor) {
+        @if (opcionesPermitidas === null || opcionesPermitidas.includes(opcion.valor)) {
         <label [class.active]="form.get('cuentaFueraRed')?.value === opcion.valor">
           <input type="radio" [value]="opcion.valor" formControlName="cuentaFueraRed">
           <span>{{ opcion.etiqueta }}</span>
         </label>
+        }
         }
       </div>
       } @else {
