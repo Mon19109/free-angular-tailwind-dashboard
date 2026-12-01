@@ -3322,13 +3322,13 @@ private consultarInformacionActa(): void {
           this.documentosConfirmadosBffPorNodo[nodeRef] = Object.fromEntries(documents.map(doc => [doc.ref, doc.status]));
           return;
         }
-        if (response.statusChanged === true && response.idStatus === 34) {
-  this.actaStatus = 34;
+        if (response.statusChanged === true && response.idStatus === 36) {
+  this.actaStatus = 36;
 
   this.mostrarModalRegistro(
     'success',
     'Estatus actualizado',
-    'El comercio pasó a PENDIENTE DE AFILIACIÓN.'
+    'El comercio pasó a PENDIENTE ACCESOS A PLATAFORMA.'
   );
 
   this.refrescarEstadoDocumentalBff();

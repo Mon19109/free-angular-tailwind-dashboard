@@ -125,4 +125,24 @@ describe('Popups de operaciones documentales internas', () => {
     expect(fixture.nativeElement.textContent).not.toContain('ALMACENES KON: documentos');
     expect(fixture.nativeElement.textContent).not.toContain('IMPALA: documentos');
   });
+  it('Guardar revisión en 33 envía finalizarRevision y refleja 36 confirmado', () => {
+    internal.actaStatus=33;
+    const result=new Subject<any>();
+    const request=spyOn(internal.contextoService,'guardarRevisionNodo').and.returnValue(result);
+    const registrationGetter=Object.getOwnPropertyDescriptor(c,'mostrarRegistrarClienteDocumentos')!.get as jasmine.Spy;
+    registrationGetter.and.returnValue(false);
+    c.continuarDesdeDocumentos();
+    expect(request.calls.mostRecent().args[4]).toBeTrue();
+    result.next({success:true,statusChanged:true,idStatus:36});result.complete();
+    expect(internal.actaStatus).toBe(36);expect(c.modalRegistro.tipo).toBe('success');
+    expect(refresh).toHaveBeenCalled();
+  });
+  it('Guardar Borrador en 33 no solicita transición', () => {
+    internal.actaStatus=33;
+    const result=new Subject<any>();
+    const request=spyOn(internal.contextoService,'guardarRevisionNodo').and.returnValue(result);
+    c.guardarRevisionDocumentos();expect(request.calls.mostRecent().args[4]).toBeFalse();
+    result.next({success:true});result.complete();expect(internal.actaStatus).toBe(33);
+  });
+
 });

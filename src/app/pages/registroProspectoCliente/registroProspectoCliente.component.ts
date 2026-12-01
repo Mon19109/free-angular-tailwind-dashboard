@@ -366,7 +366,7 @@ private readonly correosVerificados: Record<string, {
   tiposLiquidacionPermitidos: string[] = [];
   private reanudarEtapasPublicas = false;
   get mostrarAccesosPublicos(): boolean {
-    return this.modoInterno || [33, 34, 36].includes(this.estatusPublico ?? 0);
+    return this.modoInterno || this.estatusPublico === 36;
   }
 
   get liquidacionPublicaBloqueada(): boolean {

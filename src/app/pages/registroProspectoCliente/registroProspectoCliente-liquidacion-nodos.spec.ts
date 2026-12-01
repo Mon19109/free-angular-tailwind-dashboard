@@ -77,7 +77,7 @@ describe('Liquidación pública por nodo, independiente de accesos',()=>{
   c.consultarLiquidacionNodo();expect(c.accesosCompletos).toBeFalse();
   c.seleccionarNodo('s2');expect(c.liquidacionPublicaBloqueada).toBeFalse();expect(c.pasoActivo).toBe('liquidacion');expect(api.guardarAccesos).not.toHaveBeenCalled();
  });
- for(const status of [33,34,36]) it(`individual: accesos siguen disponibles en ${status} después de última liquidación`,async()=>{
+ for(const status of [36]) it(`individual: accesos siguen disponibles en ${status} después de última liquidación`,async()=>{
   confirmed['root']=status===34?'NETWORK':'OTHER_BANK';
   c.arbol=[{id:'root',nombre:'Sucursal',nivel:'sucursal',levelType:5,hijos:[{id:'box',nivel:'caja',levelType:6}]}];
   api.consultarLiquidacionNodo.and.returnValue(of(permisos(status,'root')));
@@ -97,7 +97,7 @@ describe('Liquidación pública por nodo, independiente de accesos',()=>{
   expect(c.nodoSeleccionado).toBe('root');expect(c.accesosPublicosBloqueados).toBeTrue();expect(api.guardarAccesos).not.toHaveBeenCalled();
  });
 
- for(const status of [33,34,36]) it(`tras accesos de última sucursal en ${status} vuelve al padre con accesos pendientes`,async()=>{
+ for(const status of [36]) it(`tras accesos de última sucursal en ${status} vuelve al padre con accesos pendientes`,async()=>{
   c.arbol[0].hijos=c.arbol[0].hijos.slice(0,1);confirmed={root:'NETWORK',s1:'NETWORK'};
   api.consultarLiquidacionNodo.and.callFake((id:string)=>of(permisos(status,id)));
   c.consultarLiquidacionNodo();c.seleccionarNodo('s1');
@@ -156,7 +156,7 @@ describe('Liquidación pública por nodo, independiente de accesos',()=>{
    await c.continuarSiguienteLiquidacion();
    if(i<nodes.length-1){expect(status).toBe(31);expect(c.pasoActivo).toBe('liquidacion');expect(c.accesosPublicosBloqueados).toBeTrue();}
   }
-  expect(c.nodoSeleccionado).toBe('root');expect(c.pasoActivo).toBe('accesos');expect(c.accesosPublicosBloqueados).toBeFalse();
+  expect(c.nodoSeleccionado).toBe('root');expect(c.pasoActivo).toBe(mode==='NETWORK'?'accesos':'liquidacion');expect(c.accesosPublicosBloqueados).toBe(mode!=='NETWORK');
   expect(api.finalizarLiquidacion).toHaveBeenCalledTimes(1);expect(api.completar).not.toHaveBeenCalled();
   expect(api.consultarLiquidacionNodo.calls.allArgs().every((args:any[])=>nodes.some(n=>n.id===args[0]))).toBeTrue();
  });
@@ -180,7 +180,7 @@ describe('Liquidación pública por nodo, independiente de accesos',()=>{
   await c.continuarSiguienteLiquidacion();expect(api.finalizarLiquidacion).toHaveBeenCalledTimes(2);
   expect(api.guardarLiquidacion).not.toHaveBeenCalled();expect(api.guardarDispersionEnRed).not.toHaveBeenCalled();
  });
- for(const status of [33,36]) it(`accesos ${status}: omite nodos ya completos sin copiar usuarios`,async()=>{
+ for(const status of [36]) it(`accesos ${status}: omite nodos ya completos sin copiar usuarios`,async()=>{
   confirmed={root:'NETWORK',s1:'NETWORK',s2:'NETWORK',s3:'NETWORK'};
   api.consultarLiquidacionNodo.and.callFake((id:string)=>of({...permisos(status,id),hasPlatformAccess:['root','s1'].includes(id)}));
   c.estatusPublico=status;c.permisosPublicosNodo='root';c.accesosPermitidosPublicos=true;
@@ -195,6 +195,17 @@ describe('Liquidación pública por nodo, independiente de accesos',()=>{
   c.consultarArbolPublico();await Promise.resolve();await Promise.resolve();
   expect(c.nodoSeleccionado).toBe('s1');expect(c.pasoActivo).toBe('liquidacion');
   expect(api.guardarLiquidacion).not.toHaveBeenCalled();expect(api.guardarAccesos).not.toHaveBeenCalled();
+ });
+
+ for(const status of [31,33,34]) it(`estatus ${status}: no concede accesos aunque llegue permiso anterior; el mismo link reanuda con 36`,()=>{
+  confirmed={root:'NETWORK'};
+  api.consultarLiquidacionNodo.and.returnValue(of(permisos(status,'root',true)));
+  c.consultarLiquidacionNodo();expect(c.mostrarAccesosPublicos).toBeFalse();expect(c.accesosPublicosBloqueados).toBeTrue();
+  expect(c.pasoActivo).toBe('liquidacion');expect(c.enlaceAutorizado).toBeTrue();
+  c.abrirAccesos();expect(c.pasoActivo).toBe('liquidacion');expect(api.guardarAccesos).not.toHaveBeenCalled();
+  api.consultarLiquidacionNodo.and.returnValue(of(permisos(36,'root',true)));
+  c.consultarLiquidacionNodo();expect(c.accesosPublicosBloqueados).toBeFalse();expect(c.pasoActivo).toBe('accesos');
+  expect(c.enlaceAutorizado).toBeTrue();expect(api.completar).not.toHaveBeenCalled();
  });
 
 });
