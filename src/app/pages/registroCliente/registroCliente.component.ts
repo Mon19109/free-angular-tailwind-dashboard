@@ -1250,6 +1250,21 @@ get puedeFinalizarDocumentosBff(): boolean {
     }).filter((documento): documento is DocumentoRequerido => !!documento);
   }
 
+  // Solo presentación: partición estable sin alterar documentos ni sus referencias.
+  get documentosOrdenados(): DocumentoRequerido[] {
+    const documentos = this.documentosVisibles;
+    const catalogos = new Set(this.documentosProspecto.filter(documento => this.esCatalogoCostos(documento))
+      .map(documento => String(documento['ref'] || '')));
+    const esCatalogo = (documento: DocumentoRequerido) => documento.numero === 17
+      || (!!documento.archivoId && catalogos.has(documento.archivoId));
+    return [...documentos.filter(documento => !esCatalogo(documento)), ...documentos.filter(esCatalogo)];
+  }
+
+  private esCatalogoCostos(documento: DocumentoProspectoApi): boolean {
+    return documento.documentType === 'CAT_COSTOS' || String(documento.documentType) === '17'
+      || this.normalizarTexto(String(documento['name'] ?? '')) === this.normalizarTexto('CATÁLOGO DE COSTOS');
+  }
+
   get documentosCargados(): number { return this.documentosVisibles.filter(documento => !!(documento.archivo || documento.archivoNombre)).length; }
   get documentosPendientes(): number { return this.documentosVisibles.filter(documento => documento.obligatorio && !(documento.archivo || documento.archivoNombre)).length; }
   get esNodoExistente(): boolean { return !this.nodosNuevos.has(this.nodoSeleccionado); }
@@ -2841,7 +2856,7 @@ if (this.modoContextoBff) {
 
   subirDocumentoFaltante({ archivo, documento }: { archivo: File; documento: DocumentoRequerido }): void {
     if (this.modoContextoBff ? !this.puedeSubirDocumentoBff : !this.esMesaDigitalSesion) return;
-    if (this.subiendoDocumento || this.cargandoDocumentosProspecto || this.cargandoCuentaComercio) return;
+    if (this.procesandoRevisionDocumental || this.subiendoDocumento || this.cargandoDocumentosProspecto || this.cargandoCuentaComercio) return;
     this.mensajeCargaDocumento = '';
     const guid = this.commerceID?.trim();
     if (!this.modoContextoBff && (!guid || guid === 'ND')) {
@@ -2865,22 +2880,26 @@ if (this.modoContextoBff) {
       const generation = this.consultaCuentaActual;
       const vigente = () => ref === this.contextoBff?.commerce.ref && nodeRef === this.nodoSeleccionado && generation === this.consultaCuentaActual;
       this.subiendoDocumento = true;
-      this.contextoService.subirDocumentoNodo(ref, nodeRef, archivo, documento.numero).pipe(
-        takeUntilDestroyed(this.destroyRef), finalize(() => { if (vigente()) this.subiendoDocumento = false; })
+      this.operacionDocumental(() => this.contextoService.subirDocumentoNodo(ref, nodeRef, archivo, documento.numero),
+        () => { if (vigente()) this.subiendoDocumento = false; }).pipe(
+        takeUntilDestroyed(this.destroyRef)
       ).subscribe({
         next: respuesta => {
           if (!vigente()) return;
           if (respuesta?.success !== true || respuesta.uploaded !== 1) {
             this.mensajeCargaDocumento = 'La carga del documento no fue confirmada.';
+            this.mostrarModalRegistro('error', 'No se pudo completar la operación', this.mensajeCargaDocumento);
             return;
           }
           this.mensajeCargaDocumento = 'Documento subido correctamente.';
+          this.mostrarModalRegistro('success', 'Documento cargado correctamente', 'El documento se subió correctamente y será revisado por el área correspondiente');
           this.consultarDocumentosProspecto();
         },
         error: error => {
           if (!vigente()) return;
           this.mensajeCargaDocumento = error.status === 403 ? 'No tienes autorización para subir documentos a este nodo.'
             : 'No fue posible subir el documento. Intenta nuevamente.';
+          this.mostrarModalRegistro('error', 'No se pudo completar la operación', this.mensajeCargaDocumento);
         }
       });
       return;
@@ -2896,23 +2915,24 @@ if (this.modoContextoBff) {
     const nodoId = this.nodoSeleccionado;
     const token = this.sesionPortal.getToken() || '';
     this.subiendoDocumento = true;
-    this.preregistroDocumentosService.subirDocumentos([
+    this.operacionDocumental(() => this.preregistroDocumentosService.subirDocumentos([
       { guid, fileName: `${guid}_${sufijo}.${extension}`, file: archivo },
-    ], token, { crearDirectorio: this.documentosProspecto.length === 0 }).pipe(
-      finalize(() => this.subiendoDocumento = false)
-    ).subscribe({
+    ], token, { crearDirectorio: this.documentosProspecto.length === 0 }), () => this.subiendoDocumento = false).subscribe({
       next: respuestas => {
         if (nodoId !== this.nodoSeleccionado || guid !== this.commerceID) return;
         if (respuestas.some(respuesta => (respuesta as { success?: boolean } | null)?.success === false)) {
           this.mensajeCargaDocumento = 'No fue posible subir el documento. Intenta nuevamente.';
+          this.mostrarModalRegistro('error', 'No se pudo completar la operación', this.mensajeCargaDocumento);
           return;
         }
         this.mensajeCargaDocumento = 'Documento subido correctamente.';
+          this.mostrarModalRegistro('success', 'Documento cargado correctamente', 'El documento se subió correctamente y será revisado por el área correspondiente');
         this.consultarDocumentosProspecto();
       },
       error: () => {
         if (nodoId === this.nodoSeleccionado && guid === this.commerceID) {
           this.mensajeCargaDocumento = 'No fue posible subir el documento. Intenta nuevamente.';
+          this.mostrarModalRegistro('error', 'No se pudo completar la operación', this.mensajeCargaDocumento);
         }
       },
     });
@@ -3063,10 +3083,7 @@ if (this.modoContextoBff) {
       || this.liquidacionConfirmadaCatalogo?.nodo !== this.claveActa
       || !['OTHER_BANK', 'OTHER_BANK_AND_NETWORK'].includes(String(this.liquidacionConfirmadaCatalogo.tipo))
       || !this.documentosBffConsultados || this.cargandoDocumentosProspecto) return [];
-    return this.documentosProspecto.filter(documento =>
-      documento.documentType === 'CAT_COSTOS' || String(documento.documentType) === '17'
-      || this.normalizarTexto(String(documento['name'] ?? '')) === this.normalizarTexto('CATÁLOGO DE COSTOS')
-    ).map(documento => String(documento['ref'] || '')).filter(Boolean);
+    return this.documentosProspecto.filter(documento => this.esCatalogoCostos(documento)).map(documento => String(documento['ref'] || '')).filter(Boolean);
   }
 
   get fechasCatalogo(): Record<string, string> {

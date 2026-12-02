@@ -1,5 +1,5 @@
 <app-processing-overlay *ngIf="procesandoRevisionDocumental"
-  texto="Procesando información, por favor espera…" descripcion="" />
+  [texto]="subiendoDocumento ? 'Subiendo documento, por favor espera…' : 'Procesando información, por favor espera…'" descripcion="" />
 <div class="registro-shell" [attr.inert]="procesandoRevisionDocumental ? '' : null">
   <app-processing-overlay *ngIf="registrandoCliente && !procesandoRevisionDocumental" />
   <app-processing-overlay
@@ -369,7 +369,7 @@
               [permitirNotificacion]="!modoContextoBff || puedeNotificarBff"
               [emailSoloLectura]="modoContextoBff && !puedeNotificarBff"
               [emailMaxLength]="modoContextoBff ? 254 : 100"
-              [documentos]="documentosVisibles"
+              [documentos]="documentosOrdenados"
               [catalogosConFecha]="catalogosConFecha"
               [fechasCatalogo]="fechasCatalogo"
               (fechaCatalogoChange)="capturarFechaCatalogo($event)"
