@@ -75,6 +75,80 @@ async function authorize(f) {
   assert.equal((await f.request('POST', '/validar-token', { token: '123456' })).data.success, true);
 }
 
+for (const key of ['PAYARA_ALDEBARAN_BASE_URL', 'SPRING_ENTITIES_BASE']) {
+  for (const invalid of [false, true]) {
+    test(`saldo identifica ${key} ${invalid ? 'invalida' : 'ausente'} sin divulgar su valor`, async t => {
+      const f = await fixture(t, { user: { idUser: 11, guid: 'fixture-guid', sirioId: 'SUB5514573451' } });
+      f.setReply(() => Response.json({ accounts: [{ idSirio: 'SUB5514573451',
+        name: key === 'SPRING_ENTITIES_BASE' ? 'Cuenta Adquirente' : 'Cuenta Emisión' }] }));
+      if (invalid) process.env[key] = 'https://user:fixture-secret@example.invalid/';
+      else delete process.env[key];
+      const result = await f.request('GET', '/saldo/SUB5514573451');
+      assert.equal(result.status, 503);
+      assert.deepEqual(result.data, {
+        success: false, code: invalid ? 'PROVIDER_CONFIG_INVALID' : 'PROVIDER_CONFIG_MISSING',
+        configurationKey: key, message: 'Servicio no configurado'
+      });
+      assert.equal(f.calls.length, 1); // Solo el catalogo; no se llama al proveedor mal configurado.
+    });
+  }
+}
+
+for (const tipo of ['emision', 'adquirencia']) {
+  test(`saldo ${tipo} usa solo su proveedor para la cuenta seleccionada`, async t => {
+    const f = await fixture(t);
+    const id = tipo === 'emision' ? 'EMI.SUB5514573451' : 'SUB5514573451';
+    const name = tipo === 'emision' ? 'Cuenta Emisión' : 'Cuenta Adquirente';
+    // La configuracion del otro proveedor no debe bloquear esta consulta.
+    delete process.env[tipo === 'emision' ? 'SPRING_ENTITIES_BASE' : 'PAYARA_ALDEBARAN_BASE_URL'];
+    f.setReply(url => new URL(url).pathname.endsWith('/getConcentratorAccounts')
+      ? Response.json({ accounts: [{ idSirio: id, name }] })
+      : Response.json(tipo === 'emision' ? { onsignaEntity: { balance: '125.50' } } : { balance: '250.75' }));
+    const result = await f.request('GET', `/saldo/${id}?tipoCuenta=otro`);
+    assert.equal(result.status, 200);
+    assert.deepEqual(result.data, { balance: tipo === 'emision' ? 125.5 : 250.75 });
+    assert.equal(f.calls.length, 2);
+    const call = f.calls[1];
+    assert.equal(call.url.pathname, tipo === 'emision' ? `/getBalance/${id}` : '/getBalance');
+    assert.equal(call.options.headers.Authorization, 'Bearer fixture-access');
+    assert.equal(call.options.headers.versionApp, '3');
+    if (tipo === 'adquirencia') {
+      assert.equal(call.options.headers['Entity-i'], 'com.onsigna');
+      assert.equal(call.options.headers['SonEntity-i'], id);
+    }
+  });
+}
+
+test('saldo rechaza cuentas ajenas, reserva y tipo desconocido sin consultar saldo', async t => {
+  const f = await fixture(t);
+  f.setReply(() => Response.json({ accounts: [
+    { idSirio: 'RESERVA', name: 'Cuenta Reserva' }, { idSirio: 'OTRA', name: 'Cuenta desconocida' }
+  ] }));
+  for (const [id, status] of [['AJENA', 403], ['RESERVA', 403], ['OTRA', 502]]) {
+    assert.equal((await f.request('GET', `/saldo/${id}`)).status, status);
+  }
+  assert.equal(f.calls.length, 3);
+  assert.ok(f.calls.every(call => call.url.pathname.endsWith('/getConcentratorAccounts')));
+});
+
+test('saldo conserva cero y rechaza respuestas incompletas o fallidas de ambos proveedores', async t => {
+  const f = await fixture(t);
+  for (const tipo of ['emision', 'adquirencia']) {
+    for (const value of [0, null, '', 'incorrecto', undefined]) {
+      f.setReply(url => new URL(url).pathname.endsWith('/getConcentratorAccounts')
+        ? Response.json({ cuentas: [{ idSirio: 'ORIGEN-1', name: tipo === 'emision' ? 'Cuenta Emision' : 'Cuenta Adquirente' }] })
+        : Response.json(tipo === 'emision' ? { onsignaEntity: { balance: value } } : { balance: value }));
+      const result = await f.request('GET', '/saldo/ORIGEN-1');
+      assert.equal(result.status, value === 0 ? 200 : 502);
+      if (value === 0) assert.deepEqual(result.data, { balance: 0 });
+    }
+    f.setReply(url => new URL(url).pathname.endsWith('/getConcentratorAccounts')
+      ? Response.json({ accounts: [{ idSirio: 'ORIGEN-1', name: tipo === 'emision' ? 'Cuenta Emision' : 'Cuenta Adquirente' }] })
+      : Response.json({ success: false, balance: 100, onsignaEntity: { balance: 100 } }));
+    assert.equal((await f.request('GET', '/saldo/ORIGEN-1')).status, 502);
+  }
+});
+
 test('cuentas y contactos usan identidad y token de la sesion', async t => {
   const f = await fixture(t);
   assert.equal((await f.request('GET', '/cuentas')).status, 200);
