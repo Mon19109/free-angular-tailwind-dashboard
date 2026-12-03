@@ -39,19 +39,41 @@ describe('Fecha de Catálogo de Costos',()=>{
   preparar('NETWORK');(c as any).cuentaNodoActual={dispersionAccount:'OTHER_BANK'};
   expect(c.catalogosConFecha).toEqual([]);
  });
- it('captura y modifica fechas por documento y nodo sin solicitudes ni cambios de estatus',()=>{
+ for (const result of ['success','http','business','unconfirmed']) it(`guarda fecha con overlay y confirmación: ${result}`,()=>{
   preparar();spyOnProperty(c,'documentacionSoloConsulta','get').and.returnValue(false);
   spyOnProperty(c,'puedeRevisarDocumentosBff','get').and.returnValue(true);
-  // Terminar solicitudes iniciales antes de observar la captura puramente local.
   for(const r of http.match(()=>true)) if(!r.cancelled) r.flush({});
-  expect(c.fechasCatalogo).toEqual({});
-  c.capturarFechaCatalogo({ref:'documento',fecha:'12/10/2026'});
-  c.capturarFechaCatalogo({ref:'documento',fecha:'13/10/2026'});
-  expect(c.fechasCatalogo['documento']).toBe('13/10/2026');
+  jasmine.clock().install();jasmine.clock().mockDate(new Date(2026,11,3,9,12,34));
+  try {
+   c.capturarFechaCatalogo({ref:'documento',fecha:'12/10/2026'});
+   c.capturarFechaCatalogo({ref:'documento',fecha:'12/10/2026'});
+   expect(c.procesandoRevisionDocumental).toBeTrue();expect(c.fechasCatalogo['documento']).toBeUndefined();
+   const request=http.expectOne(req=>req.method==='PUT' && req.url.endsWith('/fecha-catalogo'));
+   expect(request.request.body).toEqual({costCatalogUploadDate:'2026-10-12T09:12:34'});
+   if(result==='http')request.flush({}, {status:502,statusText:'Provider error'});
+   else request.flush({success:result!=='business',costCatalogUploadDate:result==='unconfirmed'?null:request.request.body.costCatalogUploadDate});
+   expect(c.procesandoRevisionDocumental).toBeFalse();
+   expect((c as any).modalRegistro.tipo).toBe(result==='success'?'success':'error');
+   if(result==='success') expect(c.fechasCatalogo['documento']).toBe('12/10/2026');
+   else expect(c.fechasCatalogo['documento']).toBeUndefined();
+   c.nodoSeleccionado='sucursal';expect(c.fechasCatalogo).toEqual({});
+   expect((c as any).actaStatus).toBe(33);
+  } finally {jasmine.clock().uninstall();}
+ });
+ it('recupera fecha del proveedor al recargar y no hereda entre nodos',()=>{
+  preparar();(c as any).consultarFechaCatalogo();
+  http.expectOne(req=>req.url.endsWith('/fecha-catalogo')).flush({success:true,costCatalogUploadDate:'2026-12-02T17:51:00'});
+  expect(c.fechasCatalogo['documento']).toBe('02/12/2026');
   c.nodoSeleccionado='sucursal';expect(c.fechasCatalogo).toEqual({});
-  c.nodoSeleccionado=ref;expect(c.fechasCatalogo['documento']).toBe('13/10/2026');
-  expect(c.fechasCatalogo['otro-documento']).toBeUndefined();
-  expect((c as any).actaStatus).toBe(33);http.expectNone(()=>true);
+  c.nodoSeleccionado=ref;(c as any).consultarFechaCatalogo();
+  http.expectOne(req=>req.url.endsWith('/fecha-catalogo')).flush({success:true,costCatalogUploadDate:null});
+  expect(c.fechasCatalogo['documento']).toBe('');
+ });
+ it('rechaza fecha imposible sin escribir',()=>{
+  preparar();spyOnProperty(c,'documentacionSoloConsulta','get').and.returnValue(false);
+  spyOnProperty(c,'puedeRevisarDocumentosBff','get').and.returnValue(true);
+  c.capturarFechaCatalogo({ref:'documento',fecha:'31/02/2026'});
+  http.expectNone(req=>req.method==='PUT');expect((c as any).modalRegistro.tipo).toBe('error');
  });
  it('una carga XLSM fallida no agrega el documento ni muestra calendario ni cambia estatus',()=>{
   preparar();c.documentosProspecto=[];c.cargandoCuentaComercio=false;
@@ -73,7 +95,7 @@ describe('Fecha de Catálogo de Costos',()=>{
   Object.assign(f.componentInstance,{mostrarMesaDigital:true,documentos:c.documentosVisibles,catalogosConFecha:c.catalogosConFecha});
   f.detectChanges();const input=f.nativeElement.querySelector('#fecha-catalogo-0');
   expect(input).not.toBeNull();expect(input.value).toBe('');
-  input._flatpickr.setDate('12/10/2026',true);expect(input.value).toBe('12/10/2026');
+  input._flatpickr.setDate('12/10/2026',true);expect(input.value).toBe(''); // No confirmada por BFF.
   expect(input._flatpickr.config.dateFormat).toBe('d/m/Y');
   f.componentInstance.cargaPublica=true;f.detectChanges();expect(f.nativeElement.querySelector('#fecha-catalogo-0')).toBeNull();f.destroy();
  });

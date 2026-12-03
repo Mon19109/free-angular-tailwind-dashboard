@@ -745,6 +745,7 @@ enviarCredenciales(): void {
           return;
         }
         this.liquidacionConfirmadaCatalogo = { nodo: this.claveActa, tipo: cuenta['dispersionAccount'] };
+        this.consultarFechaCatalogo();
         this.cuentaNodoActual = cuenta;
         this.edicionAutorizadaBff = respuesta.permissions?.editInformation === true;
         this.codigoEdicionBff = this.codigoBffSeguro(respuesta.permissions?.editUnavailableCode);
@@ -897,6 +898,7 @@ this.actaConsultada = '';
             || (respuesta.permissions?.sendObservations === false ? 'El BFF no ha autorizado el envío de observaciones para este nodo.' : '');
           this.documentosProspectoPorNodo[nodeRef] = this.documentosProspecto;
           this.cargandoDocumentosProspecto = false;
+          this.consultarFechaCatalogo();
         }, error: fallo
       });
     }
@@ -3090,10 +3092,57 @@ if (this.modoContextoBff) {
     return this.fechasCatalogoPorNodo[this.claveActa] ?? {};
   }
 
+  private consultandoFechaCatalogo = '';
+  private consultarFechaCatalogo(): void {
+    const key = this.claveActa;
+    if (!this.catalogosConFecha.length || this.consultandoFechaCatalogo === key) return;
+    this.consultandoFechaCatalogo = key;
+    delete this.fechasCatalogoPorNodo[key];
+    const refs = [...this.catalogosConFecha];
+    this.consultaDuranteOperacion(() => this.contextoService.consultarFechaCatalogo(this.contextoBff!.commerce.ref, this.nodoSeleccionado))
+      .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => { if (this.consultandoFechaCatalogo === key) this.consultandoFechaCatalogo = ''; }))
+      .subscribe({ next: result => {
+        if (this.claveActa !== key) return;
+        const fecha = result.costCatalogUploadDate;
+        if (result.success !== true || (fecha != null && !this.fechaCatalogoConfirmadaValida(fecha))) {
+          this.mostrarModalRegistro('error', 'Fecha no confirmada', 'No fue posible recuperar la fecha de aprobación del Catálogo de Costos.'); return;
+        }
+        this.fechasCatalogoPorNodo[key] = Object.fromEntries(refs.map(ref => [ref, fecha ? this.fechaCatalogoVisible(fecha) : '']));
+      }, error: () => {
+        if (this.claveActa === key) this.mostrarModalRegistro('error', 'Fecha no confirmada', 'No fue posible recuperar la fecha de aprobación del Catálogo de Costos.');
+      } });
+  }
+  private fechaCatalogoConfirmadaValida(fecha: string): boolean {
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(fecha)) return false;
+    const date = new Date(fecha + 'Z');
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 19) === fecha;
+  }
+  private fechaCatalogoVisible(fecha: string): string {
+    const [year, month, day] = fecha.slice(0, 10).split('-');
+    return `${day}/${month}/${year}`;
+  }
   capturarFechaCatalogo({ ref, fecha }: { ref: string; fecha: string }): void {
-    if (this.documentacionSoloConsulta || !this.puedeRevisarDocumentosBff || !this.catalogosConFecha.includes(ref)) return;
-    // Captura local: no existe contrato de persistencia de esta fecha en el BFF.
-    this.fechasCatalogoPorNodo[this.claveActa] = { ...this.fechasCatalogo, [ref]: fecha };
+    if (this.procesandoRevisionDocumental || this.consultandoFechaCatalogo === this.claveActa
+      || this.documentacionSoloConsulta || !this.puedeRevisarDocumentosBff || !this.catalogosConFecha.includes(ref)) return;
+    const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(fecha);
+    const now = new Date();
+    const time = [now.getHours(), now.getMinutes(), now.getSeconds()].map(value => String(value).padStart(2, '0')).join(':');
+    const timestamp = match ? `${match[3]}-${match[2]}-${match[1]}T${time}` : '';
+    if (!this.fechaCatalogoConfirmadaValida(timestamp)) {
+      this.mostrarModalRegistro('error', 'Fecha inválida', 'Selecciona una fecha de aprobación válida para el Catálogo de Costos.'); return;
+    }
+    const key = this.claveActa;
+    this.operacionDocumental(() => this.contextoService.guardarFechaCatalogo(this.contextoBff!.commerce.ref, this.nodoSeleccionado, timestamp), () => {})
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: result => {
+        if (this.claveActa !== key) return;
+        if (result.success !== true || result.costCatalogUploadDate !== timestamp) {
+          this.mostrarModalRegistro('error', 'Fecha no confirmada', 'No se confirmó la persistencia de la fecha de aprobación.'); return;
+        }
+        this.fechasCatalogoPorNodo[key] = { ...this.fechasCatalogo, [ref]: fecha };
+        this.mostrarModalRegistro('success', 'Fecha guardada correctamente', 'La fecha de aprobación del Catálogo de Costos quedó confirmada.');
+      }, error: () => {
+        if (this.claveActa === key) this.mostrarModalRegistro('error', 'Fecha no guardada', 'No se confirmó la fecha de aprobación del Catálogo de Costos. Consulta nuevamente antes de reintentar.');
+      } });
   }
 
   private actaStatus: number | null = null;
@@ -3352,7 +3401,7 @@ private consultarInformacionActa(): void {
   return;
 }
         if (alGuardar) { alGuardar(); return; }
-        this.mostrarModalRegistro('success', 'Operación exitosa', 'Revisión guardada correctamente.');
+        this.mostrarModalRegistro('success', 'Operación exitosa', response.message || 'Revisión guardada correctamente.');
         this.refrescarEstadoDocumentalBff(avanzar);
       },
       error: error => {

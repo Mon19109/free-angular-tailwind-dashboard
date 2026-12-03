@@ -214,13 +214,15 @@ export class ConsultaComerciosService {
 ): Observable<{
   success: boolean;
   reviewProgress?: ProgresoRevisionMD;
+  message?: string;
   statusChanged?: boolean;
   idStatus?: number;
 }> {
   return this.http.put<{
     success: boolean;
     reviewProgress?: ProgresoRevisionMD;
-    statusChanged?: boolean;
+    message?: string;
+  statusChanged?: boolean;
     idStatus?: number;
   }>(
     `/api/comercios/${encodeURIComponent(ref)}/nodos/${encodeURIComponent(nodeRef)}/documentos/revision`,
@@ -231,6 +233,16 @@ export class ConsultaComerciosService {
     }
   );
 }
+
+ consultarFechaCatalogo(ref: string, nodeRef: string): Observable<{ success: boolean; costCatalogUploadDate: string | null }> {
+  return this.http.get<{ success: boolean; costCatalogUploadDate: string | null }>(
+    `/api/comercios/${encodeURIComponent(ref)}/nodos/${encodeURIComponent(nodeRef)}/documentos/fecha-catalogo`, { withCredentials: true });
+ }
+ guardarFechaCatalogo(ref: string, nodeRef: string, costCatalogUploadDate: string): Observable<{ success: boolean; costCatalogUploadDate: string }> {
+  return this.http.put<{ success: boolean; costCatalogUploadDate: string }>(
+    `/api/comercios/${encodeURIComponent(ref)}/nodos/${encodeURIComponent(nodeRef)}/documentos/fecha-catalogo`, { costCatalogUploadDate },
+    { withCredentials: true, headers: new HttpHeaders({ 'X-Portal-Request': '1' }) });
+ }
 
  consultarInformacionActa(
   ref: string,

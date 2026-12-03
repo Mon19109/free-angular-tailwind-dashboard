@@ -17,6 +17,12 @@ export class StepDocumentosComponent implements OnChanges {
  @Input() catalogosConFecha: string[] = [];
  @Input() fechasCatalogo: Record<string, string> = {};
  @Output() fechaCatalogoChange = new EventEmitter<{ ref: string; fecha: string }>();
+ capturarFechaCatalogo(ref: string, event: { dateStr: string; instance: { setDate: (date: string | never[], trigger: boolean) => void } }): void {
+   this.fechaCatalogoChange.emit({ ref, fecha: event.dateStr });
+   // Mantener en pantalla únicamente la fecha confirmada mientras responde el BFF.
+   event.instance.setDate(this.fechasCatalogo[ref] || [], false);
+ }
+
  @Input() soloTablaDocumentos = false;
  @Input() cargaPublica = false;
   @Input() documentosCargados = 0;

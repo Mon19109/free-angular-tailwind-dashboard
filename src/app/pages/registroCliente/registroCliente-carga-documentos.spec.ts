@@ -72,7 +72,7 @@ describe('Carga administrativa y orden visual de documentos',()=>{
   Object.assign(f.componentInstance,{mostrarMesaDigital:true,documentos:c.documentosOrdenados,catalogosConFecha:c.catalogosConFecha,fechasCatalogo:{costos:'02/12/2026'}});
   f.detectChanges();const rows=f.nativeElement.querySelectorAll('.mesa-row');
   expect(rows[rows.length-1].textContent).toContain('CATÁLOGO DE COSTOS');
-  expect(rows[rows.length-1].nextElementSibling.textContent).toContain('Fecha de carga del Catálogo de Costos');
+  expect(rows[rows.length-1].nextElementSibling.textContent).toContain('Fecha de aprobación del Catálogo de Costos');
   expect(rows[rows.length-1].nextElementSibling.querySelector('input').value).toBe('02/12/2026');
   c.nodoSeleccionado='otro';c.documentosProspecto=[docs[2],docs[0],docs[1]];
   expect(c.documentosOrdenados.map(d=>d.archivoId)).toEqual(['pld','carta','costos']);
