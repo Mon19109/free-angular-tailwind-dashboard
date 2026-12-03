@@ -5,6 +5,7 @@ import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { of, Subject, throwError } from 'rxjs';
 import { PreRegistroComponent } from './preRegistro.component';
+import { StepDatosComponent } from './components/datos-generales/step-datos.component';
 import { TiposNegocioComponent } from './components/tipos-negocio/tipos-negocio.component';
 import { PreregistroAvanceService } from '../../services/preregistro-avance.service';
 import { RegimenFiscalService } from '../../services/regimen-fiscal.service';
@@ -32,6 +33,7 @@ describe('Preregistro: alta inicial y continuación aislada', () => {
     component.arbolNegocioForm.controls.nodoSeleccionado.setValue(root.id, { emitEvent: false });
     component.comercioForm.patchValue({ nivel, tipoComercio, tipoComercioId: c.typeOfBusinessPorTipoComercio[tipoComercio] }, { emitEvent: false });
     component.datosForm.controls.nombreComercial.setValue('Raíz capturada', { emitEvent: false });
+    if (id === 'empresa-holding') component.datosForm.patchValue({ giroId: '6', mcc: '1731', descripcionGiro: 'CONTRATISTAS ELECTRICISTAS', giroComercial: 'Otros' }, { emitEvent: false });
     return root;
   };
   const raizPayload = (payload: any, id: string) => id === 'empresa-holding' ? payload : id === 'comercio-unico' ? payload.entitys[0].branchOficces[0] : payload.entitys[0];
@@ -45,7 +47,7 @@ describe('Preregistro: alta inicial y continuación aislada', () => {
       { provide: ActivatedRoute, useValue: route }, { provide: Router, useValue: router },
       { provide: ChangeDetectorRef, useValue: { detectChanges() {} } },
       { provide: RegimenFiscalService, useValue: { getAllOptions: () => of([]) } },
-      { provide: PreRegistroService, useValue: { getTiposComercio: () => of([]) } },
+      { provide: PreRegistroService, useValue: { getTiposComercio: () => of([]), getGirosByFamily: () => of({ data: [{ id: 6, giro: 1731, familia: 'Otros', descripcion: 'CONTRATISTAS ELECTRICISTAS' }] }) } },
       { provide: PreregistroAvanceService, useValue: api },
     ] });
     component = TestBed.runInInjectionContext(() => new PreRegistroComponent()); c = component;
@@ -86,6 +88,57 @@ describe('Preregistro: alta inicial y continuación aislada', () => {
       expect(component.mostrarModalResultadoPreRegistro).toBeFalse();
     });
   }
+  for (const paquete of ['comercio-unico', 'sucursales-multiples', 'empresa-holding']) {
+    it(`conserva la selección real en el alta ${paquete}, sin heredar el giro a hijos`, () => {
+      const root = configurar(paquete);
+      c.datosActualizacion.and.callThrough();
+      component.datosForm.controls.tipoPersona.setValue('PM', { emitEvent: false });
+      const step = TestBed.runInInjectionContext(() => new StepDatosComponent());
+      step.form = component.datosForm; step.preregistroPublico = true;
+      step.buscarGirosComerciales('Otros'); step.seleccionarGiroModal(step.girosBusqueda[0]); step.guardarGiroModal();
+      c.guardarDatosSucursalActual(); c.guardarComercioNodoActual();
+      const data = c.construirRegistroInicial();
+      const payload = raizPayload(data.payloadCompleto, paquete);
+      expect(payload.idBussinesLine).toBe(1731); // Contrato de alta vigente; no sustituir por id sin confirmación CORE.
+      expect(payload.businessActivityCode).toBe('1731');
+      expect(payload.bussinesLineDescription).toBe('CONTRATISTAS ELECTRICISTAS');
+      expect(c.obtenerDatosPorSucursal()[root.id].giroId).toBe('6');
+      const visit = (value: any) => {
+        for (const key of ['entitys', 'branchOficces', 'poss']) for (const child of value[key] || []) {
+          if (key !== 'poss') { expect(child.idBussinesLine).toBe(0); expect(child.businessActivityCode).toBe(''); }
+          else expect(child.idBussinesLine).toBeUndefined();
+          visit(child);
+        }
+      };
+      visit(payload);
+      spyOn(c, 'formularioCompleto').and.returnValue(true); // Los campos ajenos al giro no forman parte de este fixture.
+      api.crear.and.returnValue(new Subject<any>());
+      component.continuarDatos();
+      expect(api.crear).toHaveBeenCalledTimes(1);
+      expect(raizPayload(api.crear.calls.mostRecent().args[3], paquete).idBussinesLine).toBe(1731);
+      component.prospectoCreado = true;
+      expect(c.datosActualizacion(root.id).idBussinesLine).toBe(6); // Contrato de UPDATE vigente.
+    });
+  }
+  for (const valor of ['', '0', 'abc', '-1', '1.5']) {
+    it(`rechaza giro obligatorio inválido (${valor}) antes del alta`, () => {
+      const root = configurar('comercio-unico');
+      component.datosForm.patchValue({ tipoPersona: 'PM', giroId: valor, mcc: valor, descripcionGiro: 'Giro' }, { emitEvent: false });
+      c.actualizarValidadoresActividadYGiro();
+      expect(component.datosForm.controls.giroId.invalid).toBeTrue();
+      expect(component.datosForm.controls.mcc.invalid).toBeTrue();
+      c.guardarDatosSucursalActual(); c.guardarComercioNodoActual();
+      expect(() => c.construirRegistroInicial()).toThrowError(/Giro pendiente/);
+      component.continuarDatos(); expect(api.crear).not.toHaveBeenCalled();
+    });
+  }
+  it('conserva actividad PF y giro cero sin exigir un giro moral', () => {
+    configurar('comercio-unico');
+    component.datosForm.patchValue({ tipoPersona: 'PF', actividadId: '7', actividad: 'Actividad' }, { emitEvent: false });
+    c.guardarDatosSucursalActual(); c.guardarComercioNodoActual();
+    const payload = raizPayload(c.construirRegistroInicial().payloadCompleto, 'comercio-unico');
+    expect(payload.idBussinesLine).toBe(0); expect(payload.idActivity).toBe(7);
+  });
   it('impide enviar si falta el catálogo de cajas, antes de marcar el intento', () => {
     delete c.tiposComercioCatalogoPorNivel.Caja;
     component.continuarDatos();
@@ -199,7 +252,7 @@ describe('Preregistro: alta inicial y continuación aislada', () => {
   it('conserva datos propios de cada nodo, no hereda RFC y omite contacto principal de sucursales', () => {
     const root = configurar('sucursales-multiples');
     const branch = root.hijos![0];
-    component.datosForm.patchValue({ rfc: 'RAIZ-FICTICIA', tipoPersona: 'PM' }, { emitEvent: false });
+    component.datosForm.patchValue({ rfc: 'RAIZ-FICTICIA', tipoPersona: 'PM', giroId: '6', mcc: '1731', descripcionGiro: 'CONTRATISTAS ELECTRICISTAS', giroComercial: 'Otros' }, { emitEvent: false });
     c.guardarDatosSucursalActual(); c.guardarComercioNodoActual();
     const data = c.obtenerDatosPorSucursal();
     data[branch.id] = { nombreComercial: 'Sucursal capturada', rfc: 'SUCURSAL-FICTICIA', tipoPersona: 'PF', correo: 'sucursal@example.invalid', telefono: '0000000000' };

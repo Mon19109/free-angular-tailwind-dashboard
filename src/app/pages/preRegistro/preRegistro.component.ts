@@ -579,7 +579,7 @@ export class PreRegistroComponent {
     'correoComercial', 'telefonoComercial', 'telefonoAdicionalComercial'
   ];
   private readonly camposInfoFiscalEntidad = [
-    'razonSocial', 'rfc', 'regimenFiscal', 'giroComercial', 'giroId', 'descripcionGiro', 'mcc',
+    'razonSocial', 'rfc', 'regimenFiscal',
     'nombre', 'apellidoPaterno', 'apellidoMaterno', 'curp', 'actividad', 'actividadId', 'nombreComercial',
     'tipoPersona',
     'codigoPostal', 'tipoVialidad', 'nombreVialidad', 'numeroExterior', 'numeroInterior',
@@ -754,8 +754,12 @@ export class PreRegistroComponent {
     ['giroComercial', 'giroId', 'descripcionGiro', 'mcc'].forEach(nombre => {
       const control = this.datosForm.get(nombre);
       if (!control) return;
-      const obligatorio = esPersonaMoral && this.camposDatosGenerales.includes(nombre);
-      control.setValidators(this.validadoresDatosPorCampo(nombre, obligatorio));
+      const obligatorio = esPersonaMoral && this.camposDatosGenerales.includes('descripcionGiro');
+      const validadores = this.validadoresDatosPorCampo(nombre, obligatorio);
+      if (obligatorio && ['giroId', 'mcc'].includes(nombre)) {
+        validadores.push(c => this.codigoGiroValido(c.value) ? null : { giroInvalido: true });
+      }
+      control.setValidators(validadores);
       if (!esPersonaMoral) control.setValue('', { emitEvent: false });
       control.updateValueAndValidity({ emitEvent: false });
     });
@@ -2785,6 +2789,13 @@ this.guardarBorradorSilencioso();
       || this.valorTexto(datos['telefonoComercial'])
       || this.valorTexto(accesos['adminTelefono']);
     const incluirContactoPrincipal = !opciones.omitirDatosContactoPrincipal;
+    // Los hijos todavía no capturados conservan su payload inicial vacío.
+    const validarGiro = !this.contextoAlta || nodoId === this.contextoAlta.arbol[0]?.id;
+    if (validarGiro && tipoPersona === 'PM' && this.buscarNodoArbol(nodoId)?.nivel !== 'caja'
+      && (!this.codigoGiroValido(datos['giroId']) || !this.codigoGiroValido(datos['mcc'])
+        || !this.valorTexto(datos['descripcionGiro']))) {
+      throw new Error('Giro pendiente de selección en catálogo');
+    }
 
     return {
       nameCommerce: this.valorTexto(datos['nombreComercial']) || this.valorTexto(datos['razonSocial'])
@@ -3092,6 +3103,10 @@ maternalSurname: tipoPersona === 'PF'
 
   private valorTexto(valor: unknown): string {
     return typeof valor === 'string' ? valor.trim() : '';
+  }
+
+  private codigoGiroValido(valor: unknown): boolean {
+    return /^\d+$/.test(String(valor ?? '').trim()) && Number.isSafeInteger(Number(valor)) && Number(valor) > 0;
   }
 
   private valorNumero(valor: unknown, fallback = 0): number {

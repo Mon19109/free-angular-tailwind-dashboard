@@ -73,6 +73,30 @@ describe('Preregistro: domicilios y selección de giro en actualizaciones', () =
       expect(data.commerceAddress.map((a: any) => a.addressType)).toEqual(['DF', 'DC']);
     }
   });
+  it('la copia fiscal no hereda ni borra el giro propio de la sucursal', () => {
+    select(nodes[1]);
+    c.copiarInfoFiscalDesdeEntidad();
+    expect(c.datosForm.controls.giroId.value).toBe('541');
+    expect(c.datosForm.controls.mcc.value).toBe('7278');
+    c.limpiarInfoFiscalEntidad();
+    expect(c.datosForm.controls.giroId.value).toBe('541');
+    c.guardarDatosSucursalActual(); select(nodes[2]); select(nodes[1]);
+    expect(c.datosActualizacion(nodes[1].id).idBussinesLine).toBe(541);
+  });
+  for (const index of [0, 1]) {
+    it(`UPDATE del nodo ${index} conserva id 6 y MCC 1731 en la solicitud`, () => {
+      select(nodes[index]);
+      c.datosForm.patchValue({ giroId: '6', mcc: '1731', giroComercial: 'Otros', descripcionGiro: 'CONTRATISTAS ELECTRICISTAS' }, { emitEvent: false });
+      spyOn(c, 'formularioCompleto').and.returnValue(true); spyOn(c, 'avanzarDespuesDeDatos');
+      c.continuarDatos();
+      const [, nodeId, payload] = api.actualizar.calls.mostRecent().args;
+      expect(nodeId).toBe(nodes[index].id);
+      expect(payload['idBussinesLine']).toBe(6); expect(payload['businessActivityCode']).toBe('1731');
+      select(nodes[2]); select(nodes[index]);
+      expect(c.datosForm.controls.giroId.value).toBe('6'); expect(c.datosForm.controls.mcc.value).toBe('1731');
+      expect(api.crear).not.toHaveBeenCalled();
+    });
+  }
   it('copia el fiscal sin borrar entrecalles comerciales capturadas cuando las fiscales están vacías', () => {
     select(nodes[1]);
     c.datosForm.controls.mismoDomicilio.setValue(true);
@@ -108,7 +132,7 @@ describe('Preregistro: domicilios y selección de giro en actualizaciones', () =
     expect(() => c.datosActualizacion(nodes[0].id)).toThrowError(/Giro pendiente/);
   });
   it('conserva actividad y su referencia independiente del giro durante la actualización', () => {
-    c.datosForm.patchValue({ actividadId: '281474976710700', actividad: 'Gasolinerías', giroId: '', mcc: '', descripcionGiro: '' }, { emitEvent: false });
+    c.datosForm.patchValue({ tipoPersona: 'PF', actividadId: '281474976710700', actividad: 'Gasolinerías', giroId: '', mcc: '', descripcionGiro: '' }, { emitEvent: false });
     c.guardarDatosSucursalActual();
     const data = c.datosActualizacion(nodes[0].id);
     expect(data.idActivity).toBe(281474976710700); expect(data.activityDescription).toBe('Gasolinerías'); expect(data.idBussinesLine).toBe(0);
