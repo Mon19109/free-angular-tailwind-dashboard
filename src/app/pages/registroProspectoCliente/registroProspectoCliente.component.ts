@@ -383,6 +383,19 @@ private readonly correosVerificados: Record<string, {
   guardandoLiquidacion = false;
   liquidacionRegistrada = false;
   modalLiquidacion: 'en-red' | 'guardada' | null = null;
+  private avisoValidacionBancariaCerrado = false;
+
+get mostrarAvisoValidacionBancaria(): boolean {
+  return !this.modoInterno
+    && this.liquidacionConsultada
+    && this.estatusPublico === 33
+    && !this.avisoValidacionBancariaCerrado
+    && !this.modalLiquidacion;
+}
+
+cerrarAvisoValidacionBancaria(): void {
+  this.avisoValidacionBancariaCerrado = true;
+}
   private readonly liquidacionPorNodo: Record<string, ReturnType<RegistroProspectoClienteComponent['estadoLiquidacionActual']>> = {};
   private arbolRealCargado = false;
   private consultaCuentaVersion = 0;

@@ -83,7 +83,42 @@
     </div>
   </div>
   }
+@if (mostrarAvisoValidacionBancaria) {
+  <div class="result-modal-backdrop">
+    <div class="result-modal"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="validacion-bancaria-title"
+         aria-describedby="validacion-bancaria-description">
 
+      <div class="result-modal-body">
+        <i class="fa-regular fa-circle-check result-modal-icon success"
+           aria-hidden="true"></i>
+
+        <h2 id="validacion-bancaria-title">
+          Información registrada correctamente
+        </h2>
+
+        <p id="validacion-bancaria-description">
+          Tu información de liquidación fue registrada correctamente.
+          Estamos validando tu Carta y Carátula de Estado de Cuenta.
+          Una vez autorizada la documentación, podrás continuar
+          con el registro de tus accesos a plataforma.
+        </p>
+      </div>
+
+      <div class="result-modal-footer">
+        <button type="button"
+                class="button primary result-modal-ok"
+                (click)="cerrarAvisoValidacionBancaria()"
+                autofocus>
+          OK
+        </button>
+      </div>
+
+    </div>
+  </div>
+}
   @if (modalDatosGenerales) {
   <div class="result-modal-backdrop">
     <div class="result-modal" role="dialog" aria-modal="true" aria-labelledby="datos-modal-title" aria-describedby="datos-modal-description">
@@ -399,9 +434,7 @@
 </ng-template>
 
 <ng-template #seccionesFinales>
-        @if (!modoInterno && liquidacionConsultada && estatusPublico === 33) {
-          <p class="registration-message" role="status">Tu información de liquidación fue registrada correctamente. Estamos validando tu Carta y Carátula de Estado de Cuenta. Una vez autorizada la documentación, podrás continuar con el registro de tus accesos a plataforma.</p>
-        }
+        
         @if (!modoInterno && liquidacionCompleta && estatusPublico === 31) {
           <div class="prospect-step-actions">
             <button type="button" class="button primary" (click)="continuarSiguienteLiquidacion()" [disabled]="buscandoLiquidacionPendiente || guardandoLiquidacion || guardando || cargandoCuenta">Continuar con la siguiente cuenta de liquidación</button>
