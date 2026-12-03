@@ -3128,9 +3128,25 @@ if (this.modoContextoBff) {
     const now = new Date();
     const time = [now.getHours(), now.getMinutes(), now.getSeconds()].map(value => String(value).padStart(2, '0')).join(':');
     const timestamp = match ? `${match[3]}-${match[2]}-${match[1]}T${time}` : '';
-    if (!this.fechaCatalogoConfirmadaValida(timestamp)) {
-      this.mostrarModalRegistro('error', 'Fecha inválida', 'Selecciona una fecha de aprobación válida para el Catálogo de Costos.'); return;
-    }
+   
+    const hoy = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Mexico_City',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit'
+}).format(new Date());
+
+if (
+  !this.fechaCatalogoConfirmadaValida(timestamp) ||
+  timestamp.slice(0, 10) > hoy
+) {
+  this.mostrarModalRegistro(
+    'error',
+    'Fecha inválida',
+    'Selecciona una fecha válida que no sea posterior al día de hoy.'
+  );
+  return;
+}
     const key = this.claveActa;
     this.operacionDocumental(() => this.contextoService.guardarFechaCatalogo(this.contextoBff!.commerce.ref, this.nodoSeleccionado, timestamp), () => {})
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: result => {

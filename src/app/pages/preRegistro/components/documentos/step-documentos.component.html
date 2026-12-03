@@ -123,12 +123,13 @@
         @if (!cargaPublica && documento.archivoId && catalogosConFecha.includes(documento.archivoId)) {
           <div class="px-4 py-3 border-b border-gray-200 dark:border-gray-700">
             <div class="max-w-sm">
-              <app-date-picker [id]="'fecha-catalogo-' + i"
-                label="Fecha de aprobación del Catálogo de Costos" placeholder="DD/MM/AAAA"
-                locale="es" [enableTime]="false" dateFormat="d/m/Y"
-                [disabled]="soloConsulta || !permitirRevision"
-                [defaultDate]="fechasCatalogo[documento.archivoId]"
-                (dateChange)="capturarFechaCatalogo(documento.archivoId, $event)" />
+           <app-date-picker [id]="'fecha-catalogo-' + i"
+  label="Fecha de aprobación del Catálogo de Costos" placeholder="DD/MM/AAAA"
+  locale="es" [enableTime]="false" dateFormat="d/m/Y"
+  [maxDate]="'today'"
+  [disabled]="soloConsulta || !permitirRevision"
+  [defaultDate]="fechasCatalogo[documento.archivoId]"
+  (dateChange)="capturarFechaCatalogo(documento.archivoId, $event)" />
             </div>
             <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">Fecha obligatoria para completar la revisión. Se guarda al seleccionarla.</p>
           </div>
