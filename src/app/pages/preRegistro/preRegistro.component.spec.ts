@@ -135,32 +135,6 @@ describe('PreRegistro: referencia de afiliación', () => {
     })).toBe('Razón social principal');
   });
 
-  it('avanza de datos a documentos de agrupadora y después selecciona la sucursal', () => {
-    component.tipoNegocioSeleccionado = { id: 'auditor-unico', tipoComercio: 'Empresa Grupo' } as any;
-    const entidad = component.arbolNegocioWizard[0];
-    component.arbolNegocioForm.patchValue({ nodoSeleccionado: entidad.id, nivelSeleccionado: 'entidad' });
-    component.comercioForm.patchValue({ nivel: 'Entidad', tipoComercio: 'Entidad Agrupadora con auditor', tipoComercioId: 5 }, { emitEvent: false });
-    component.datosForm.controls.tipoPersona.setValue('PM', { emitEvent: false });
-    component.pasoActual = 2;
-    // Este caso verifica la navegación cuando la captura ya pasó sus validaciones.
-    spyOnProperty(component.datosForm, 'invalid').and.returnValue(false);
-    spyOn<any>(component, 'primerPasoInvalido').and.returnValue(null);
-    spyOn<any>(component, 'cargarTiposComercioCatalogo');
-    (component.irAlPaso as jasmine.Spy).and.callThrough();
-    component.continuarDatos();
-    expect(Number(component.pasoActual)).toBe(5);
-    expect(component.arbolNegocioForm.controls.nodoSeleccionado.value).toBe(entidad.id);
-    expect(component.documentosVisibles.length).toBeGreaterThan(0);
-    component.documentosVisibles.forEach(documento => {
-      component['guardarDocumentoNodoActual']({ ...documento, archivoNombre: `${documento.numero}.pdf` });
-    });
-    component.finalizarRegistro();
-    expect(component.arbolNegocioForm.controls.nodoSeleccionado.value).toBe(entidad.hijos![0].id);
-    expect(component.comercioForm.controls.nivel.value).toBe('Sucursal');
-    expect(Number(component.pasoActual)).not.toBe(5);
-    expect(component.enviandoPreRegistro).toBeFalse();
-  });
-
   const url = environment.preregistroBff.validarAfiliacionUrl;
   const comprobante = 'a'.repeat(64);
 

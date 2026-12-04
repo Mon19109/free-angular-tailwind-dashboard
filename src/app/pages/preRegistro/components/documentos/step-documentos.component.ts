@@ -23,6 +23,7 @@ export class StepDocumentosComponent implements OnChanges {
    event.instance.setDate(this.fechasCatalogo[ref] || [], false);
  }
 
+ @Input() documentacionInicialExenta = false;
  @Input() soloTablaDocumentos = false;
  @Input() cargaPublica = false;
   @Input() documentosCargados = 0;

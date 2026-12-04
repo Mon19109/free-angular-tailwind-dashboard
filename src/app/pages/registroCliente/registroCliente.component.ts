@@ -877,6 +877,7 @@ this.actaConsultada = '';
           if (!conservarCaptura) this.observacionesInternasMesaDigital = typeof respuesta.internalObservations === 'string' ? respuesta.internalObservations : '';
           this.progresoMD = respuesta.permissions?.reviewProgress ?? null;
           this.actaStatus = respuesta.permissions?.selectedCommerceStatus ?? null;
+          this.padreExentoDocumentacionBff = respuesta.permissions?.documentationExempt === true;
           this.actaPermitida = respuesta.permissions?.actaConstitutiva === true;
           this.actaNodo = this.claveActa;
           if (
@@ -1140,7 +1141,7 @@ this.actaConsultada = '';
   get puedeRevisarDocumentosBff(): boolean {
   if (this.esPerfilConsulta11) return false;
 
-  return this.modoContextoBff && this.puedeVerRevisionDocumental && this.revisionPermitidaBff
+  return this.modoContextoBff && !this.documentacionInicialExenta && this.puedeVerRevisionDocumental && this.revisionPermitidaBff
     && !!this.nodoSeleccionado && !this.cargandoDocumentosProspecto
     && !this.guardandoRevisionDocumentos && !this.registrandoCliente
     && !this.errorDocumentosProspecto && this.documentosProspecto.length > 0;
@@ -2540,6 +2541,7 @@ if (this.modoContextoBff) {
   }
 
   documentosNodoValidados(nodoId: string): boolean {
+    if (nodoId === this.nodoSeleccionado && this.documentacionInicialExenta) return true;
     const documentos = nodoId === this.nodoSeleccionado
       ? this.documentosProspecto
       : this.documentosProspectoPorNodo[nodoId] ?? [];
@@ -2850,7 +2852,7 @@ if (this.modoContextoBff) {
   }
 
   get puedeSubirDocumentoBff(): boolean {
-    return this.modoContextoBff && this.puedeVerRevisionDocumental && this.revisionPermitidaBff
+    return this.modoContextoBff && !this.documentacionInicialExenta && this.puedeVerRevisionDocumental && this.revisionPermitidaBff
       && this.nivelSeleccionado !== 'caja' && !!this.contextoBff?.commerce.ref && !!this.nodoSeleccionado
       && this.documentosBffConsultados && !this.errorDocumentosProspecto
       && !this.cargandoDocumentosProspecto && !this.cargandoCuentaComercio && !this.guardandoRevisionDocumentos;
@@ -3017,6 +3019,17 @@ if (this.modoContextoBff) {
 
   private codigoBffSeguro(code: unknown): string {
     return typeof code === 'string' && /^COMERCIOS_[A-Z_]{1,80}$/.test(code) ? code : '';
+  }
+
+  private padreExentoDocumentacionBff = false;
+  get documentacionInicialExenta(): boolean {
+    return this.modoContextoBff && this.actaNodo === this.claveActa
+      && [25,26,30,35].includes(this.actaStatus ?? -1) && this.padreExentoDocumentacionBff;
+  }
+  continuarPadreAgrupador(): void {
+    if (!this.documentacionInicialExenta || this.procesandoRevisionDocumental || !this.puedeVerRevisionDocumental || this.esPerfilConsulta11) return;
+    if (this.flujoRevisionMD) this.continuarRevisionMD();
+    else this.seleccionarSiguienteNodoArbol();
   }
 
   progresoMD: ProgresoRevisionMD | null = null;

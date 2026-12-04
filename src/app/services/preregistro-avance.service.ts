@@ -12,6 +12,7 @@ export interface NodoAvancePreregistro {
   hijos?: NodoAvancePreregistro[];
 }
 export interface AvancePreregistro {
+  documentacion?: { estado: string; idStatus?: number };
   success: boolean;
   comercioCreado: boolean;
   estado: string;

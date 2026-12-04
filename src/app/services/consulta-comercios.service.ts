@@ -85,9 +85,10 @@ export interface ComercioPldResponse { success: boolean; pld: Array<{ rfc: strin
   fechaRegistro: string | null; coincidenciaListas: string | null; categoria: string | null; fuente: string | null }>; }
 export interface ProgresoRevisionMD {
   rootStatus: number; selectedApproved: boolean; nextRef: string | null; canRegister: boolean;
-  nodes: Array<{ref:string;name:string|null;pending:number[]}>;
+  nodes: Array<{ref:string;name:string|null;pending:number[];documentationExempt?:boolean}>;
 }
 export interface ComercioRevisionPermisos {
+  documentationExempt?: boolean;
   reviewProgress?: ProgresoRevisionMD; reviewProgressUnavailableCode?: string;
   actaConstitutiva?: boolean; selectedCommerceStatus?: number | null;
   reviewDocuments: boolean; sendObservations: boolean; registerClient?: boolean; notificationEmail: string | null; reviewUnavailableCode?: string; notificationUnavailableCode?: string;

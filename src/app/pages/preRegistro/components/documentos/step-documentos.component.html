@@ -183,7 +183,7 @@
       </div>
     </section>
     }
-    @if (!soloConsulta && mostrarAccionesAdministrativas) {
+    @if (!soloConsulta && mostrarAccionesAdministrativas && !documentacionInicialExenta) {
     <div class="mesa-register-action">
       @if (permitirAgregarDocumento) {
     <button type="button" class="button secondary" [disabled]="subiendoDocumento || !documentosDisponibles.length"

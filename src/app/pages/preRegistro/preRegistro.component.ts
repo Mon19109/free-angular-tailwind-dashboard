@@ -1322,7 +1322,17 @@ export class PreRegistroComponent {
     return !!this.documentosSucursalMismaEntidad[nodoId] && this.puedeUsarDocumentacionEntidad(nodoId);
   }
 
-  private obtenerReglasDocumentos(tipoComercio: string, tipoPersona: unknown): ReglaDocumento[] {
+  private padreAgrupadorExento(nodoId: string, tipo?: string): boolean {
+    const root = this.arbolNegocioWizard[0];
+    const comercio = this.obtenerComercioPorNodo()[nodoId];
+    const nombre = tipo ?? comercio?.tipoComercio ?? (this.arbolNegocioForm.controls.nodoSeleccionado.value === nodoId ? this.comercioForm.controls.tipoComercio.value : '');
+    return root?.id === nodoId && root.nivel === 'entidad'
+      && ['Entidad Agrupadora con auditor', 'Entidad Agrupadora con supervisor'].includes(nombre);
+  }
+  private transicionDocumentalConfirmada = false;
+
+  private obtenerReglasDocumentos(tipoComercio: string, tipoPersona: unknown, nodoId = this.nodoDocumentosActualId()): ReglaDocumento[] {
+    if (this.padreAgrupadorExento(nodoId, tipoComercio)) return [];
     const tipoPersonaNormalizada = this.tipoPersonaPayload(tipoPersona);
     if (['Empresa Agrupadora', 'Entidad Agrupadora', 'Entidad Agrupadora con auditor', 'Entidad Agrupadora con supervisor'].includes(tipoComercio)) {
       if (tipoPersonaNormalizada === 'PF') {
@@ -2009,6 +2019,7 @@ export class PreRegistroComponent {
   private aplicarAvance(response: AvancePreregistro): void {
     if (!response.arbol?.length) throw new Error('El BFF no devolvió el árbol registrado.');
     this.arbolRegistrado = response.arbol;
+    this.transicionDocumentalConfirmada = response.documentacion?.estado === 'ya-en-30' || (response.documentacion?.estado === 'actualizado' && response.documentacion.idStatus === 30);
     this.guidsRegistrados = response.guidsPorNodo || {};
     this.prospectoCreado = response.comercioCreado === true;
     this.registroTerminado = false;
@@ -2189,7 +2200,7 @@ export class PreRegistroComponent {
     const comercio = this.obtenerComercioPorNodo()[nodoId] ?? this.comercioForm.getRawValue();
     const tipoComercio = this.tipoComercioPayload(nodoId, comercio.tipoComercio);
     const datos = this.obtenerDatosPorSucursal()[nodoId] ?? this.datosForm.getRawValue();
-    const reglas = this.obtenerReglasDocumentos(tipoComercio, datos['tipoPersona']);
+    const reglas = this.obtenerReglasDocumentos(tipoComercio, datos['tipoPersona'], nodoId);
     return reglas.length > 0;
   }
 
@@ -2413,7 +2424,8 @@ export class PreRegistroComponent {
         const transicion = response.documentacion;
         const estatusConfirmado = (transicion?.estado === 'actualizado' && transicion.idStatus === 30)
           || transicion?.estado === 'ya-en-30';
-        if (esUltimoNodo && !estatusConfirmado) {
+        if (estatusConfirmado) this.transicionDocumentalConfirmada = true;
+        if ((esUltimoNodo || (this.padreAgrupadorExento(this.arbolNegocioWizard[0]?.id) && this.aplanarArbolNegocio(this.arbolNegocioWizard).filter(n => n.nivel === 'sucursal').at(-1)?.id === nodoId)) && !estatusConfirmado) {
           this.finalizacionPendiente = false;
           this.mostrarErrorPreRegistro('Los documentos se subieron, pero el BFF no confirmó el estatus 30. El registro sigue pendiente; consulta su estado con soporte antes de finalizar.');
           return;
@@ -2512,7 +2524,7 @@ this.guardarBorradorSilencioso();
       const comercio = comercioPorNodo[nodo.id] ?? this.comercioForm.getRawValue();
       const datos = datosPorNodo[nodo.id] ?? this.datosForm.getRawValue();
       const tipo = ['Referenciador', 'Comisionista'].includes(comercio.nivel) ? comercio.nivel : comercio.tipoComercio;
-      for (const regla of this.obtenerReglasDocumentos(tipo, String(datos['tipoPersona'] ?? ''))) {
+      for (const regla of this.obtenerReglasDocumentos(tipo, String(datos['tipoPersona'] ?? ''), nodo.id)) {
         const documento = archivos[regla.numero];
         if (!documento?.archivo) {
           if (regla.obligatorio || documento?.archivoNombre) {
@@ -2529,6 +2541,7 @@ this.guardarBorradorSilencioso();
 
   private puedeFinalizarPreregistro(): boolean {
     return this.prospectoCreado && !this.enviandoPreRegistro && this.resultadoPreRegistroExitoso
+      && (!this.padreAgrupadorExento(this.arbolNegocioWizard[0]?.id) || this.transicionDocumentalConfirmada)
       && this.nodosCapturablesParaFlujo().length > 0
       && !this.primerNodoPendienteArbol();
   }
@@ -3068,7 +3081,7 @@ maternalSurname: tipoPersona === 'PF'
   private construirDocumentosPayload(nodoId: string, tipoComercio: string): any[] {
     const documentosNodo = this.documentosPorNodo[this.nodoFuenteDocumentosId(nodoId)] ?? this.documentosPorNodo[this.arbolNegocioForm.controls.nodoSeleccionado.value] ?? {};
     const datosNodo = this.obtenerDatosPorSucursal()[nodoId] ?? this.datosForm.getRawValue();
-    const reglas = this.obtenerReglasDocumentos(tipoComercio, datosNodo['tipoPersona']);
+    const reglas = this.obtenerReglasDocumentos(tipoComercio, datosNodo['tipoPersona'], nodoId);
     return reglas
       .map(regla => {
         return this.documentoDesdeRegla(regla, tipoComercio, datosNodo['tipoPersona']);
@@ -3249,6 +3262,7 @@ maternalSurname: tipoPersona === 'PF'
   cerrarAyuda(): void { this.mostrarAyuda = false; }
 
   reiniciarFlujo(): void {
+    this.transicionDocumentalConfirmada = false;
  if (this.enviandoPreRegistro || this.altaIntentada) {
   return;
 }
@@ -3545,7 +3559,14 @@ const cajaNombre = this.nombreNodoArbol(cajaId, nombrePredeterminado);
     const unidadesIniciales = 2; // afiliación + selección/configuración del paquete
     const nodos = this.mostrarArbolWizard ? this.nodosCapturablesParaFlujo() : [];
     const pasosPorNodo = this.pasosVisibles.length || 1;
-    const total = unidadesIniciales + Math.max(nodos.length, 1) * pasosPorNodo;
+    const agrupador = this.padreAgrupadorExento(this.arbolNegocioWizard[0]?.id);
+    const pasosNodo = (nodo: NodoArbolNegocio) => {
+      if (!agrupador) return pasosPorNodo;
+      const tipo = this.obtenerComercioPorNodo()[nodo.id]?.tipoComercio || this.tipoComercioAutomaticoPorNodo(nodo);
+      const persona = this.obtenerDatosPorSucursal()[nodo.id]?.['tipoPersona'];
+      return 1 + Number(!!this.datosGeneralesPorTipo[tipo]?.length) + Number(this.obtenerReglasDocumentos(tipo, persona, nodo.id).length > 0);
+    };
+    const total = unidadesIniciales + (nodos.length ? nodos.reduce((sum, nodo) => sum + pasosNodo(nodo), 0) : pasosPorNodo);
     let completadas = 0;
 
     if (this.afiliacionForm.valid && this.pasoActual !== 0) completadas += 1;
@@ -3553,7 +3574,7 @@ const cajaNombre = this.nombreNodoArbol(cajaId, nombrePredeterminado);
 
     if (nodos.length) {
       nodos.forEach(nodo => {
-        completadas += this.unidadesCompletadasNodo(nodo, pasosPorNodo);
+        completadas += this.unidadesCompletadasNodo(nodo, pasosNodo(nodo));
       });
     } else {
       completadas += this.unidadesCompletadasFlujoActual(pasosPorNodo);
@@ -3574,7 +3595,7 @@ const cajaNombre = this.nombreNodoArbol(cajaId, nombrePredeterminado);
     if (this.datosNodoCompletos(nodo.id, tipoComercio)) unidades += 1;
     if (this.mostrarPasoAccesos && this.accesosNodoCompletos(nodo.id)) unidades += 1;
     if (this.mostrarCuentaLiquidacion) unidades += this.pasosCompletados.has(4) ? 1 : 0;
-    if (this.mostrarPasoDocumentos && this.documentosNodoCompletos(nodo.id, tipoComercio)) unidades += 1;
+    if ((this.padreAgrupadorExento(this.arbolNegocioWizard[0]?.id) ? !this.padreAgrupadorExento(nodo.id, tipoComercio) && nodo.nivel !== 'caja' : this.mostrarPasoDocumentos) && this.documentosNodoCompletos(nodo.id, tipoComercio)) unidades += 1;
 
     return Math.min(unidades, pasosPorNodo);
   }
@@ -3635,8 +3656,8 @@ const cajaNombre = this.nombreNodoArbol(cajaId, nombrePredeterminado);
 
   private documentosNodoCompletos(id: string, tipoComercio: string): boolean {
     const datosNodo = this.obtenerDatosPorSucursal()[id] ?? this.datosForm.getRawValue();
-    const reglas = this.obtenerReglasDocumentos(tipoComercio, datosNodo['tipoPersona']);
-    if (!reglas.length) return this.buscarNodoArbol(id)?.nivel === 'caja';
+    const reglas = this.obtenerReglasDocumentos(tipoComercio, datosNodo['tipoPersona'], id);
+    if (!reglas.length) return this.padreAgrupadorExento(id, tipoComercio) || this.buscarNodoArbol(id)?.nivel === 'caja';
     const obligatorios = reglas.filter(regla => this.documentoDesdeRegla(regla, tipoComercio, datosNodo['tipoPersona'])?.obligatorio);
 
     const documentos = this.documentosPorNodo[this.nodoFuenteDocumentosId(id)] ?? {};
@@ -4128,7 +4149,7 @@ private marcarNodoCompletado(nodoId: string): void {
     if (nodo?.nivel !== 'sucursal') return false;
 
     const entidadId = this.nodoEntidadDocumentosId(nodoId);
-    if (entidadId === nodoId) return false;
+    if (entidadId === nodoId || this.padreAgrupadorExento(entidadId)) return false;
 
     const datosPorNodo = this.obtenerDatosPorSucursal();
     const datosEntidad = datosPorNodo[entidadId];
