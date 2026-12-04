@@ -53,6 +53,7 @@ interface NodoRegistro {
   nivel: NivelNodo;
   idSirio?: string;
   levelType?: number;
+  status?: number;
   commerceID?: string;
   commerceGuid?: string;
   pldID?: string;
@@ -312,15 +313,32 @@ get esPerfilConsulta11(): boolean {
       && (role === 2 || role === '2') : this.esMesaDigitalSesion;
   }
   
-  get puedeEnviarCredenciales(): boolean {
-  if (this.esPerfilConsulta11) return false;
-  if (!this.modoContextoBff || !this.puedeVerRevisionDocumental || this.enviandoCredenciales || this.credencialesEnviadas) return false;
-   const raiz = this.arbolServicio[0];
-    if (!raiz || raiz.id !== this.nodoSeleccionado || this.cargandoCuentaComercio || this.cargandoDocumentosProspecto
-      || this.cargandoArbol || this.errorCuentaComercio || this.errorDocumentosProspecto) return false;
-    return (['comercio', 'datos', 'documentos', 'liquidacion', 'accesos'] as const).every(id => this.pasoTerminado(id));
-  }
+   private todosNodosEnEstatus19(nodos: NodoRegistro[]): boolean {
+  return nodos.length > 0 && nodos.every(nodo =>
+    nodo.status === 19 &&
+    (!nodo.hijos?.length || this.todosNodosEnEstatus19(nodo.hijos))
+  );
+}
 
+get puedeEnviarCredenciales(): boolean {
+  if (this.esPerfilConsulta11) return false;
+
+  if (!this.modoContextoBff || !this.puedeVerRevisionDocumental ||
+      this.enviandoCredenciales || this.credencialesEnviadas) return false;
+
+  const raiz = this.arbolServicio[0];
+
+  if (!raiz || raiz.id !== this.nodoSeleccionado ||
+      this.cargandoCuentaComercio || this.cargandoDocumentosProspecto ||
+      this.cargandoArbol || this.errorCuentaComercio ||
+      this.errorDocumentosProspecto) return false;
+
+  // Todos los nodos deben estar en PENDIENTE AUTORIZACIÓN CORE.
+  if (!this.todosNodosEnEstatus19(this.arbolServicio)) return false;
+
+  return (['comercio', 'datos', 'documentos', 'liquidacion', 'accesos'] as const)
+    .every(id => this.pasoTerminado(id));
+}
   
 enviarCredenciales(): void {
   if (!this.puedeEnviarCredenciales) return;
@@ -958,8 +976,16 @@ this.actaConsultada = '';
         this.cargandoArbol = false;
         this.cargandoSiprelad = false;
         this.contextoBff = { ...this.contextoBff!, commerce: { ...this.contextoBff!.commerce, ref: result.commerce.ref } };
-        this.arbolServicio = this.arbolPlanoPorProfundidad(result.tree.map(n => ({ id: n.ref, name: n.name ?? '', levelType: n.levelType, depth: n.depth })));
-        this.nodoSeleccionado = selected;
+       this.arbolServicio = this.arbolPlanoPorProfundidad(
+  result.tree.map(n => ({
+    id: n.ref,
+    name: n.name ?? '',
+    levelType: n.levelType,
+    depth: n.depth,
+    status: n.status
+  }))
+);
+ this.nodoSeleccionado = selected;
         this.nodoInicialBff = selected;
         this.contextoSeleccionado.idComercio = selected;
         this.documentosProspectoPorNodo = {};
@@ -1442,7 +1468,13 @@ get puedeFinalizarDocumentosBff(): boolean {
             seen.add(node.ref);
             previousDepth = node.depth;
             // id es solo la referencia opaca pública; nunca un identificador upstream.
-            return { id: node.ref, name: node.name ?? '', levelType: node.levelType, depth: node.depth };
+            return {
+  id: node.ref,
+  name: node.name ?? '',
+  levelType: node.levelType,
+  depth: node.depth,
+  status: node.status
+};
           });
           return this.arbolPlanoPorProfundidad(nodes);
         }), takeUntilDestroyed(this.destroyRef)
@@ -1510,6 +1542,7 @@ get puedeFinalizarDocumentosBff(): boolean {
       nivel: this.nivelNodoDesdeApi(nodo),
       idSirio: this.valorNodo(nodo, ['idSirio', 'sirioId', 'entitySonID']),
       levelType: this.numeroNodo(nodo, ['levelType']),
+      status: this.numeroNodo(nodo, ['status']),
       commerceID: this.valorNodo(nodo, ['commerceGuid', 'guid', 'commerceID']),
       commerceGuid: this.valorNodo(nodo, ['commerceGuid', 'guid', 'commerceID']),
       pldID: this.valorNodo(nodo, ['pldID', 'pldId', 'PLDID']),
