@@ -462,8 +462,8 @@ this.tokenError = 'Captura el token recibido por SMS.';
 return;
 }
 
-if (!/^\d{8}$/.test(codigo)) {
-this.tokenError = 'Captura un token de 8 dígitos.';
+if (!/^[a-zA-Z0-9]{8}$/.test(codigo)) {
+this.tokenError = 'Captura un token de 8 caracteres alfanuméricos.';
 return;
 }
 if (this.validandoToken || this.reenviandoToken || this.finalizandoEnvio) return;
