@@ -36,7 +36,7 @@ async function fixture(t, overrides = {}) {
     });
   }
   for (const key of ['PAYARA_ANTARESV2', 'PAYARA_ANTARES_BASE_URL',
-    'PAYARA_ALDEBARAN_BASE_URL', 'SPRING_ENTITIES_BASE', 'PAYARA_SIRIO_BASE_URL']) {
+    'PAYARA_ALDEBARAN_BASE_URL', 'PAYARA_ALDEBARAN_KASH', 'SPRING_ENTITIES_BASE', 'PAYARA_SIRIO_BASE_URL']) {
     setEnv(key, 'https://fixture.example.invalid/');
   }
   setEnv('ORDEN_PAGO_BASIC_AUTH', 'fixture-basic');
@@ -75,7 +75,7 @@ async function authorize(f) {
   assert.equal((await f.request('POST', '/validar-token', { token: '123456' })).data.success, true);
 }
 
-for (const key of ['PAYARA_ALDEBARAN_BASE_URL', 'SPRING_ENTITIES_BASE']) {
+for (const key of ['PAYARA_ALDEBARAN_KASH', 'SPRING_ENTITIES_BASE']) {
   for (const invalid of [false, true]) {
     test(`saldo identifica ${key} ${invalid ? 'invalida' : 'ausente'} sin divulgar su valor`, async t => {
       const f = await fixture(t, { user: { idUser: 11, guid: 'fixture-guid', sirioId: 'SUB5514573451' } });
@@ -100,7 +100,7 @@ for (const tipo of ['emision', 'adquirencia']) {
     const id = tipo === 'emision' ? 'EMI.SUB5514573451' : 'SUB5514573451';
     const name = tipo === 'emision' ? 'Cuenta Emisión' : 'Cuenta Adquirente';
     // La configuracion del otro proveedor no debe bloquear esta consulta.
-    delete process.env[tipo === 'emision' ? 'SPRING_ENTITIES_BASE' : 'PAYARA_ALDEBARAN_BASE_URL'];
+    delete process.env[tipo === 'emision' ? 'SPRING_ENTITIES_BASE' : 'PAYARA_ALDEBARAN_KASH'];
     f.setReply(url => new URL(url).pathname.endsWith('/getConcentratorAccounts')
       ? Response.json({ accounts: [{ idSirio: id, name }] })
       : Response.json(tipo === 'emision' ? { onsignaEntity: { balance: '125.50' } } : { balance: '250.75' }));
@@ -118,6 +118,28 @@ for (const tipo of ['emision', 'adquirencia']) {
     }
   });
 }
+
+test('saldo adquirente conserva la URL y los headers del contrato PHP', async t => {
+  const previous = process.env.SPRING_ENTITIES_BASE;
+  process.env.SPRING_ENTITIES_BASE = 'https://sirio.kashplataforma.com/api/aegis.kwt-v1.0.7/';
+  t.after(() => {
+    if (previous === undefined) delete process.env.SPRING_ENTITIES_BASE;
+    else process.env.SPRING_ENTITIES_BASE = previous;
+  });
+  const fetchMock = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(String(url), 'https://sirio.kashplataforma.com/api/aegis.kwt-v1.0.7/getBalance');
+    assert.equal(options.method, 'GET');
+    assert.equal(options.headers.Authorization, 'Bearer fixture-token');
+    assert.equal(options.headers['Entity-i'], 'com.onsigna');
+    assert.equal(options.headers.versionApp, '3');
+    assert.equal(options.headers['SonEntity-i'], 'SUB5514573451');
+    assert.equal(options.body, undefined);
+    return Response.json({ balance: '420.50' });
+  });
+  const result = await service.obtenerSaldo('SUB5514573451', 'fixture-token', 'adquirencia');
+  assert.deepEqual(result, { status: 200, data: { balance: 420.5 } });
+  assert.equal(fetchMock.mock.callCount(), 1);
+});
 
 test('saldo rechaza cuentas ajenas, reserva y tipo desconocido sin consultar saldo', async t => {
   const f = await fixture(t);

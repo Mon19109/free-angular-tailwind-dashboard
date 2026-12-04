@@ -58,10 +58,10 @@ describe('Orden de pago: carga con sesión pública', () => {
     http.expectOne('/api/orden-pago/saldo/ORIGEN-1').flush({ balance: 500 });
     component.finalizar();
     http.expectOne('/api/orden-pago/enviar-token').flush({ success: true });
-    component.token = '123456';
+    component.token = '12345678';
     component.validarToken(); component.validarToken();
     const validacion = http.expectOne('/api/orden-pago/validar-token');
-    expect(validacion.request.body).toEqual({ token: '123456' });
+    expect(validacion.request.body).toEqual({ token: '12345678' });
     expect(validacion.request.headers.get('X-Portal-Request')).toBe('1');
     http.expectNone('/api/orden-pago/spei');
     validacion.flush({ success: true });
@@ -78,10 +78,10 @@ describe('Orden de pago: carga con sesión pública', () => {
     http.expectOne('/api/orden-pago/saldo/ORIGEN-1').flush({ balance: 500 });
     component.finalizar();
     http.expectOne('/api/orden-pago/enviar-token').flush({ success: true });
-    component.token = '123'; component.validarToken();
-    http.expectNone('/api/orden-pago/validar-token');
-    expect(component.tokenError).toContain('6 dígitos');
     component.token = '123456'; component.validarToken();
+    http.expectNone('/api/orden-pago/validar-token');
+    expect(component.tokenError).toContain('8 dígitos');
+    component.token = '12345678'; component.validarToken();
     http.expectOne('/api/orden-pago/validar-token').flush({ success: false });
     http.expectNone('/api/orden-pago/spei');
     expect(component.validandoToken).toBeFalse();
