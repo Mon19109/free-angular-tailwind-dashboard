@@ -1,5 +1,5 @@
 import { TestBed, ComponentFixture } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { RegistroAfiliacionComponent } from './registroAfiliacion.component';
@@ -10,6 +10,8 @@ describe('RegistroAfiliacionComponent integrado con HTTP BFF', () => {
   let component: RegistroAfiliacionComponent;
   let http: HttpTestingController;
   const url = '/api/comercios/referencia-opaca/afiliaciones?nodeRef=referencia-opaca';
+  const progressUrl = '/api/comercios/referencia-opaca/afiliaciones/progreso';
+  const progress = { success: true, treeRevision: 'tree-v1', nodes: [0,1,2].map(index => ({index,complete:false})), complete:false, finalized:false, canFinalize:false, transitionPending:false };
   const empty: AfiliacionesResponse = { success: true, name: 'Entidad raíz', affiliations: [], revision: 'revision', writeBlocked: false, message: '' };
   const existing: AfiliacionesResponse = { ...empty, affiliations: [
     { id: 20, processor: 'PROSA', number: '0012', businessLine: '0070' },
@@ -17,18 +19,19 @@ describe('RegistroAfiliacionComponent integrado con HTTP BFF', () => {
   ] };
   beforeEach(async () => {
     await TestBed.configureTestingModule({ imports: [RegistroAfiliacionComponent], providers: [
-      provideHttpClient(), provideHttpClientTesting(),
+      provideRouter([]), provideHttpClient(), provideHttpClientTesting(),
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({ ref: 'referencia-opaca' }) } } }
     ] }).compileComponents();
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(RegistroAfiliacionComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
-    http.expectOne('/api/comercios/referencia-opaca/arbol?contexto=afiliaciones').flush({success:true,commerce:{ref:'referencia-opaca'},selectedIndex:0,tree:[
+    http.expectOne('/api/comercios/referencia-opaca/arbol?contexto=afiliaciones').flush({success:true,commerce:{ref:'referencia-opaca'},selectedIndex:0,treeRevision:'tree-v1',tree:[
       {ref:'referencia-opaca',name:'Entidad raíz',levelType:4,depth:0,status:34},
       {ref:'sucursal',name:'Sucursal',levelType:5,depth:1,status:34},
       {ref:'caja',name:'Caja',levelType:6,depth:2,status:34}
     ]});
+    http.expectOne(progressUrl).flush(progress);
     fixture.detectChanges();
   });
   afterEach(() => { http.verify(); fixture.destroy(); });
@@ -161,12 +164,60 @@ describe('RegistroAfiliacionComponent integrado con HTTP BFF', () => {
       if(level<6){add(level+1,depth+1);if(level===3||level===4)add(level+1,depth+1);}
     };
     add(level,0);component.cargarArbol();
-    http.expectOne('/api/comercios/referencia-opaca/arbol?contexto=afiliaciones').flush({success:true,commerce:{ref:tree[0].ref},tree,selectedIndex:tree.length-1});
+    http.expectOne('/api/comercios/referencia-opaca/arbol?contexto=afiliaciones').flush({success:true,commerce:{ref:tree[0].ref},tree,treeRevision:'tree-v2',selectedIndex:tree.length-1});
+    http.expectOne('/api/comercios/nodo-0/afiliaciones/progreso').flush({...progress,treeRevision:'tree-v2',nodes:tree.map((_,index)=>({index,complete:false}))});
     expect(component.nodoSeleccionado).toBe(tree.at(-1).ref);expect(component.afiliacionAmex).toBe('');
     http.expectOne('/api/comercios/nodo-0/afiliaciones?nodeRef='+tree.at(-1).ref).flush({...empty,name:tree.at(-1).name});
     fixture.detectChanges();expect(fixture.nativeElement.querySelectorAll('.tree-node').length).toBe(tree.length);
     expect(fixture.nativeElement.querySelectorAll('.fa-cash-register').length).toBe(tree.filter(n=>n.levelType===6).length);
     expect(component.arbol[0].levelType).toBe(level);
+  });
+
+  it('guardado confirmado muestra Siguiente al cerrar modal y consulta la sucursal pendiente', () => {
+    initial(); fill(); component.guardar();
+    http.expectOne(url).flush({...existing, progress:{...progress,nodes:[{index:0,complete:true},{index:1,complete:false},{index:2,complete:false}]}});
+    fixture.detectChanges(); expect(component.puedeContinuar).toBeFalse();
+    component.cerrarResultado(); fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Siguiente');
+    component.siguiente();
+    http.expectOne('/api/comercios/referencia-opaca/afiliaciones?nodeRef=sucursal').flush({...empty,name:'Sucursal'});
+    expect(component.nodoSeleccionado).toBe('sucursal');expect(component.afiliacionAmex).toBe('');
+  });
+  it('al reanudar permite continuar con datos confirmados sin guardar; cambios locales ocultan Siguiente', () => {
+    initial(existing);
+    component.progreso={...progress,nodes:[{index:0,complete:true},{index:1,complete:true},{index:2,complete:false}]};
+    expect(component.puedeContinuar).toBeTrue();component.giroAmex='editado';expect(component.puedeContinuar).toBeFalse();
+    component.giroAmex='0080';component.siguiente();
+    http.expectOne('/api/comercios/referencia-opaca/afiliaciones?nodeRef=caja').flush({...empty,name:'Caja'});
+    expect(component.nodoSeleccionado).toBe('caja');
+  });
+  it('último guardado confirmado globalmente muestra modal final y vuelve al Dashboard sin enviar credenciales', () => {
+    initial();fill();component.guardar();
+    http.expectOne(url).flush({...existing,progress:{...progress,nodes:progress.nodes.map(n=>({...n,complete:true})),complete:true,finalized:true}});
+    const router=TestBed.inject(Router);spyOn(router,'navigate').and.resolveTo(true);
+    expect(component.resultado?.titulo).toBe('Registro de afiliación completado');expect(component.puedeGuardar).toBeFalse();
+    component.cerrarResultado();expect(router.navigate).toHaveBeenCalledWith(['/dashboard_preregistro_clientes']);http.expectNone(r=>true);
+  });
+  it('recupera finalización sin reenviar afiliaciones; timeout exige consultar progreso', () => {
+    initial(existing);component.progreso={...progress,complete:true,canFinalize:true,nodes:progress.nodes.map(n=>({...n,complete:true}))};
+    component.finalizar();component.finalizar();
+    const request=http.expectOne('/api/comercios/referencia-opaca/afiliaciones/finalizar');
+    expect(request.request.method).toBe('POST');expect(request.request.body).toEqual({});
+    request.flush({...component.progreso,canFinalize:false,transitionPending:true});
+    expect(component.finalizado).toBeFalse();expect(component.puedeGuardar).toBeFalse();
+    component.consultarProgreso();http.expectOne(progressUrl).flush({...progress,complete:true,finalized:true,nodes:progress.nodes.map(n=>({...n,complete:true}))});
+    expect(component.finalizado).toBeTrue();http.expectNone(url);
+  });
+  it('error de progreso y árbol cambiado no habilitan navegación ni éxito global', () => {
+    initial(existing);component.consultarProgreso();http.expectOne(progressUrl).flush({}, {status:502,statusText:'Error'});
+    expect(component.puedeContinuar).toBeFalse();expect(component.finalizado).toBeFalse();
+    component.resultado=null;component.consultarProgreso();http.expectOne(progressUrl).flush({...progress,treeRevision:'otra-estructura'});
+    expect(component.progreso).toBeNull();expect(component.resultado).toEqual(jasmine.objectContaining({exito:false}));http.expectNone(url);
+  });
+  it('no sobrescribe cambios locales al solicitar progreso ni habilita Siguiente con consulta o escritura incierta', () => {
+    initial(existing);component.giroProsa='sin guardar';component.consultarProgreso();http.expectNone(progressUrl);
+    component.guardar();http.expectOne(url).flush({...existing,affiliations:existing.affiliations.map(n=>n.processor==='PROSA'?{...n,businessLine:'sin guardar'}:n),progressUnavailable:true});
+    component.cerrarResultado();expect(component.puedeContinuar).toBeFalse();expect(component.progreso).toBeNull();
   });
 
 });

@@ -74,6 +74,10 @@
           <button type="button" class="btn-actualizar" [disabled]="!puedeGuardar" (click)="guardar()">
             Actualizar datos
           </button>
+          <button *ngIf="puedeContinuar && haySiguiente" type="button" class="btn-actualizar" (click)="siguiente()">Siguiente</button>
+          <button *ngIf="puedeContinuar && progreso?.canFinalize" type="button" class="btn-actualizar" (click)="finalizar()">Finalizar afiliación</button>
+          <button *ngIf="!finalizado && (!progreso || progreso.transitionPending)" type="button" class="btn-actualizar"
+            [disabled]="procesando || !!resultado" (click)="consultarProgreso()">Consultar progreso</button>
         </div>
 
       </section>
@@ -83,7 +87,7 @@
 </div>
 
 <app-processing-overlay *ngIf="procesando" [texto]="textoCarga" descripcion="Por favor espera..." />
-<app-modal [isOpen]="!!resultado" (close)="resultado = null" className="max-w-md p-8" [showCloseButton]="false">
+<app-modal [isOpen]="!!resultado" (close)="cerrarResultado()" className="max-w-md p-8" [showCloseButton]="false">
   <div *ngIf="resultado" class="afiliacion-resultado" role="alertdialog" aria-modal="true" aria-labelledby="afiliacion-resultado-titulo">
     <svg class="resultado-icono" [class.exito]="resultado.exito" [class.error]="!resultado.exito"
       viewBox="0 0 48 48" fill="none" aria-hidden="true">
@@ -93,7 +97,7 @@
     </svg>
     <h3 id="afiliacion-resultado-titulo">{{ resultado.titulo }}</h3>
     <p>{{ resultado.mensaje }}</p>
-    <button type="button" class="btn-actualizar" (click)="resultado = null">Aceptar</button>
+    <button type="button" class="btn-actualizar" (click)="cerrarResultado()">Aceptar</button>
   </div>
 </app-modal>
 

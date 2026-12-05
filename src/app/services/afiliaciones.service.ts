@@ -20,8 +20,20 @@ export interface ArbolAfiliacion {
   commerce: { ref: string };
   tree: NodoAfiliacion[];
   selectedIndex: number;
+  treeRevision: string;
+}
+export interface ProgresoAfiliacion {
+  success: boolean;
+  treeRevision: string;
+  nodes: { index: number; complete: boolean }[];
+  complete: boolean;
+  finalized: boolean;
+  canFinalize: boolean;
+  transitionPending: boolean;
 }
 export interface AfiliacionesResponse {
+  progress?: ProgresoAfiliacion;
+  progressUnavailable?: boolean;
   success: boolean;
   name: string;
   affiliations: Afiliacion[];
@@ -42,6 +54,7 @@ export class AfiliacionesService {
           !Number.isSafeInteger(row.id) || (row.id ?? 0) <= 0 || typeof row.number !== 'string' || typeof row.businessLine !== 'string')) {
       throw new Error('No fue posible verificar las afiliaciones. Consulta nuevamente antes de guardar.');
     }
+    if (response.progress) this.progresoVerificado(response.progress);
     return response;
   }
   consultarArbol(ref: string) {
@@ -60,6 +73,25 @@ export class AfiliacionesService {
       });
       return response;
     }));
+  }
+  private progresoVerificado(response: ProgresoAfiliacion): ProgresoAfiliacion {
+    if (response?.success !== true || typeof response.treeRevision !== 'string' || !response.treeRevision
+      || !Array.isArray(response.nodes) || !response.nodes.length || response.nodes.length > 1000
+      || response.nodes.some((node, index) => node.index !== index || typeof node.complete !== 'boolean')
+      || [response.complete, response.finalized, response.canFinalize, response.transitionPending].some(value => typeof value !== 'boolean')
+      || response.complete !== response.nodes.every(node => node.complete)
+      || (response.finalized && (!response.complete || response.canFinalize || response.transitionPending))
+      || (response.canFinalize && (!response.complete || response.transitionPending))) throw new Error('Progreso no confirmado');
+    return response;
+  }
+  progreso(ref: string) {
+    return this.http.get<ProgresoAfiliacion>(`${this.url(ref)}/progreso`, { withCredentials: true })
+      .pipe(map(response => this.progresoVerificado(response)));
+  }
+  finalizar(ref: string) {
+    return this.http.post<ProgresoAfiliacion>(`${this.url(ref)}/finalizar`, {}, {
+      withCredentials: true, headers: { 'X-Portal-Request': '1' }
+    }).pipe(map(response => this.progresoVerificado(response)));
   }
   consultar(ref: string, nodeRef?: string) {
     return this.http.get<AfiliacionesResponse>(this.url(ref), { withCredentials: true, params: nodeRef ? { nodeRef } : {} })
