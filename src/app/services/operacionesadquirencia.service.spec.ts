@@ -41,6 +41,23 @@ describe('Consulta de operaciones de adquirencia', () => {
     req.flush({ operations: [] });
   });
 
+  for (const [seleccion, cuenta, esperado] of [
+    [{ cuenta: '83|SUB' }, 'SUB', ['83', '0', '0', '0']],
+    [{ cuenta: '83|SUB', entidad: '84|ENT' }, 'ENT', ['83', '84', '0', '0']],
+    [{ cuenta: '83|SUB', entidad: '84|ENT', sucursal: '85|SUC' }, 'SUC', ['83', '84', '85', '0']],
+    [{ cuenta: '83|SUB', entidad: '84|ENT', sucursal: '85|SUC', caja: '86|CAJA' }, 'CAJA', ['83', '84', '85', '86']],
+    [{ sucursal: '85|SUC' }, 'SUC', ['0', '0', '85', '0']]
+  ] as const) {
+    it(`envía la jerarquía separada y prioriza validate=${cuenta}`, () => {
+      service.enviarFormulario({ ...seleccion, idSirioConsulta: 'ANTERIOR' }, 1).subscribe();
+      const req = http.expectOne(request => request.url === `/api/operaciones-adquirencia/cuentas/${cuenta}/operaciones`);
+      expect(['subafiliado', 'entidad', 'sucursal', 'caja'].map(campo => req.request.params.get(campo))).toEqual([...esperado]);
+      expect(req.request.params.get('validate')).toBe(cuenta);
+      expect(req.request.params.get('page')).toBe('1');
+      req.flush({ operations: [] });
+    });
+  }
+
   it('no consulta emisión ni el GUID si falta la cuenta de adquirencia', () => {
     localStorage.setItem('issueId', 'EMISION');
     localStorage.setItem('validate', 'GUID');

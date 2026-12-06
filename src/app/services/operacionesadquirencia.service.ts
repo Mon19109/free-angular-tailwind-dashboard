@@ -77,6 +77,19 @@ export interface FormularioData {
   fechaFin?: string;
 }
 
+export function filtrosJerarquiaOperaciones(form: FormularioData): Record<string, string> {
+  const filtros: Record<string, string> = { validate: form.idSirioConsulta || '' };
+  for (const [campo, parametro] of [
+    ['cuenta', 'subafiliado'], ['entidad', 'entidad'], ['sucursal', 'sucursal'], ['caja', 'caja']
+  ] as const) {
+    const valor = String(form[campo] ?? '').trim();
+    const [id, cuenta] = valor.split('|');
+    filtros[parametro] = id || '0';
+    if (valor.includes('|') && cuenta) filtros['validate'] = cuenta;
+  }
+  return filtros;
+}
+
 export interface TicketRequest {
   terminalId: string | number;
   rrcext: string;
@@ -227,7 +240,8 @@ getCajas(idTerminal:number) {
   }
 
   enviarFormulario(formData: FormularioData, page = 0): Observable<any> {
-    const validate = formData.idSirioConsulta || this.obtenerCuentaSesion();
+    const jerarquia = filtrosJerarquiaOperaciones(formData);
+    const validate = jerarquia['validate'] || this.obtenerCuentaSesion();
     if (!validate || validate === '0') return throwError(() => new Error('Selecciona un subafiliado o una entidad con cuenta de adquirencia.'));
 
     let params = new HttpParams()
@@ -237,6 +251,10 @@ getCajas(idTerminal:number) {
       .set('size', '10')
       .set('dateInit', this.emptyParam(formData.fechaInicio))
       .set('dateFinish', this.emptyParam(formData.fechaFin));
+    for (const campo of ['subafiliado', 'entidad', 'sucursal', 'caja']) {
+      params = params.set(campo, jerarquia[campo]);
+    }
+    params = params.set('validate', validate);
 
     return this.http.get(
       `/api/operaciones-adquirencia/cuentas/${encodeURIComponent(validate)}/operaciones`,

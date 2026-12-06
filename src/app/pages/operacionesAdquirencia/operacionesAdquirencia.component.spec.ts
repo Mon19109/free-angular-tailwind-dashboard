@@ -172,7 +172,7 @@ describe('Niveles de Operaciones adquirencia', () => {
   });
   for (const [campo, id, cuenta] of [
     ['cuenta', '83', 'SUB-83'], ['entidad', '84', 'ENT-84'],
-    ['sucursal', '85', 'ENT-84'], ['caja', '86', 'ENT-84']
+    ['sucursal', '85', 'SUC-85'], ['caja', '86', 'CAJA-86']
   ]) {
     it(`consulta la entidad o subafiliado al seleccionar ${campo} y conserva filtros al paginar`, () => {
       component.rolId = '2';
@@ -343,20 +343,20 @@ describe('Niveles de Operaciones adquirencia', () => {
     expect(component.comprobanteOperacion.concepto).toBe('Concepto correcto');
   });
 
-  it('mantiene SUB1651662 aunque se seleccione una caja con cuenta SUB165166235394130', () => {
+  it('prioriza la cuenta de caja sobre sucursal, entidad y subafiliado', () => {
     component.entidades = [{ idNode: 1662, levelType: 4, idSirio: 'SUB1651662' }];
     component.sucursales = [{ idNode: 3539, levelType: 5, idSirio: 'SUB16516623539' }];
     component.cajas = [{ idNode: 4130, levelType: 6, idSirio: 'SUB165166235394130' }];
     component.formulario.patchValue({ entidad: '1662', sucursal: '3539', caja: '4130',
       fechaInicio: '2012-09-05 12:00', fechaFin: '2026-09-29 12:00' }, { emitEvent: false });
     component.onSubmit();
-    expect(service.enviarFormulario.calls.mostRecent().args[0].idSirioConsulta).toBe('SUB1651662');
+    expect(service.enviarFormulario.calls.mostRecent().args[0].idSirioConsulta).toBe('SUB165166235394130');
     component.cambiarPagina(2);
-    expect(service.enviarFormulario.calls.mostRecent().args[0].idSirioConsulta).toBe('SUB1651662');
+    expect(service.enviarFormulario.calls.mostRecent().args[0].idSirioConsulta).toBe('SUB165166235394130');
   });
 
-  it('forma valores idSirio|idNode y conserva el nodo cero', () => {
-    expect(component.valorNodo({ idSirio: 55, idNode: 0 })).toBe('55|0');
+  it('forma valores idNode|cuenta y conserva el nodo cero', () => {
+    expect(component.valorNodo({ idSirio: 55, idNode: 0 })).toBe('0|55');
     expect(component.valorNodo({ idNode: 83 })).toBe('83');
   });
 
@@ -366,10 +366,10 @@ describe('Niveles de Operaciones adquirencia', () => {
       { idNode: 84, idSirio: 'ENT-A', levelType: 4 },
       { idNode: 84, idSirio: 'ENT-B', levelType: 4 }
     ]));
-    component.formulario.patchValue({ cuenta: 'SUB|83' });
+    component.formulario.patchValue({ cuenta: '83|SUB' });
     expect(component.entidades.length).toBe(2);
     expect(service.getEntidades.calls.mostRecent().args).toEqual(['83']);
-    component.formulario.patchValue({ entidad: 'ENT-B|84', fechaInicio: '2023-09-01 00:00', fechaFin: '2023-09-30 23:59' });
+    component.formulario.patchValue({ entidad: '84|ENT-B', fechaInicio: '2023-09-01 00:00', fechaFin: '2023-09-30 23:59' });
     expect(service.getSucursales.calls.mostRecent().args).toEqual(['84']);
     expect(service.getCajas.calls.mostRecent().args).toEqual(['84']);
     component.onSubmit();
@@ -380,7 +380,7 @@ describe('Niveles de Operaciones adquirencia', () => {
     component.rolId = '4';
     service.getEntidades.and.returnValue(of([{ idNode: 84, idSirio: 'ENT-84', levelType: 4 }]));
     component.cargarSubafiliados();
-    expect(component.formulario.getRawValue().entidad).toBe('ENT-84|84');
+    expect(component.formulario.getRawValue().entidad).toBe('84|ENT-84');
     (component as any).aplicarBloqueosSesion();
     expect(component.formulario.get('entidad')?.enabled).toBeTrue();
   });
@@ -394,7 +394,7 @@ describe('Niveles de Operaciones adquirencia', () => {
     service.getEntidades.and.returnValue(of([{ idNode: 84, idSirio: 'ENT', levelType: 4 }]));
     service.getSucursales.and.returnValue(of([{ idNode: 85, idSirio: 'SUC', levelType: 5 }]));
     service.getCajas.and.returnValue(of([{ idNode: 86, idSirio: 'CAJA', levelType: 6 }]));
-    const valores: Record<string, string> = { cuenta: 'SUB|83', entidad: 'ENT|84', sucursal: 'SUC|85', caja: 'CAJA|86' };
+    const valores: Record<string, string> = { cuenta: '83|SUB', entidad: '84|ENT', sucursal: '85|SUC', caja: '86|CAJA' };
     for (const [idRol, visibles] of [
       ['2', ['cuenta', 'entidad', 'sucursal', 'caja']],
       ['3', ['cuenta', 'entidad', 'sucursal', 'caja']],

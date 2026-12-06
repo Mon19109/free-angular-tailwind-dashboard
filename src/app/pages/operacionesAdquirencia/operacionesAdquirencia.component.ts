@@ -14,7 +14,7 @@ import { ProcessingOverlayComponent } from '../../shared/components/processing-o
 import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { AbstractControl, FormBuilder, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { CommonModule } from '@angular/common';
-import { cuentaAdquirencia, OperacionesAdquirenciaService } from '../../services/operacionesadquirencia.service';
+import { cuentaAdquirencia, filtrosJerarquiaOperaciones, OperacionesAdquirenciaService } from '../../services/operacionesadquirencia.service';
 import { MultiSelectComponent, Option }
 from '../../shared/components/form/multi-select/multi-select.component';
 import { DatePickerComponent }
@@ -449,8 +449,8 @@ mostrarResultados = false;
       return;
     }
     const formValues = this.formulario.getRawValue();
-      // Este endpoint consulta la entidad; los descendientes no sustituyen su cuenta.
       const niveles: Array<[string, any[]]> = [
+        ['caja', this.cajas], ['sucursal', this.sucursales],
         ['entidad', this.entidades], ['cuenta', this.cuentas]
       ];
       for (const [campo, lista] of niveles) {
@@ -563,11 +563,13 @@ mostrarResultados = false;
   private guardarBusqueda(): void {
     const f = this.filtrosConsulta;
     if (!f) return;
+    const jerarquia = filtrosJerarquiaOperaciones(f);
     const params = new URLSearchParams({
       type: String(f.tipoOperacion), status: String(f.estatus), page: String(this.paginaActual),
       dateInit: f.fechaInicio, dateFinish: f.fechaFin,
-      subafiliado: f.cuenta || '0', entidad: f.entidad || '0', sucursal: f.sucursal || '0', caja: f.caja || '0',
-      validate: f.idSirioConsulta || this.opeAdquiService.obtenerCuentaSesion(),
+      subafiliado: jerarquia['subafiliado'], entidad: jerarquia['entidad'],
+      sucursal: jerarquia['sucursal'], caja: jerarquia['caja'],
+      validate: jerarquia['validate'] || this.opeAdquiService.obtenerCuentaSesion(),
       nodoSesion: obtenerNodoSesion(this.sessionAuth)
     });
     window.history.replaceState(window.history.state, '', window.location.pathname + '?' + params.toString());
@@ -638,13 +640,13 @@ mostrarResultados = false;
   }
 
   valorNodo(item: any): string {
-    const idSirio = String(item?.idSirio ?? '').trim();
+    const idSirio = cuentaAdquirencia(item);
     const nodeID = this.obtenerNodeId(item);
-    return idSirio && nodeID ? `${idSirio}|${nodeID}` : nodeID;
+    return idSirio && nodeID ? `${nodeID}|${idSirio}` : nodeID;
   }
 
   private nodeIDSeleccionado(valor: unknown): string {
-    return String(valor ?? '').split('|').pop()?.trim() || '';
+    return String(valor ?? '').split('|')[0].trim();
   }
 
   private buscarNodo(lista: any[], valor: string): any {
