@@ -9,7 +9,7 @@ import { AuthService } from '../../services/auth.service';
 import { nombreBancoPorCodigo } from '../../shared/utils/bancos';
 import { COLUMNAS_OPERACIONES, valorColumnaOperacion } from '../../shared/utils/operaciones-tabla';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize, Subscription } from 'rxjs';
+import { catchError, finalize, forkJoin, of, Subscription } from 'rxjs';
 import { ProcessingOverlayComponent } from '../../shared/components/processing-overlay/processing-overlay.component';
 import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { AbstractControl, FormBuilder, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
@@ -195,9 +195,12 @@ clasificaciones:any[] = [
 ];
 rolId = '2';
 
-// PHP muestra los cuatro niveles; el rol determina cuáles se pueden editar.
 mostrarFiltro(filtro: string): boolean {
-  return ['cuenta', 'entidad', 'sucursal', 'caja'].includes(filtro);
+  const roles: Record<string, string[]> = {
+    cuenta: ['2', '3'], entidad: ['2', '3', '4'],
+    sucursal: ['2', '3', '4', '5'], caja: ['2', '3', '4', '5', '6']
+  };
+  return roles[filtro]?.includes(this.rolId) ?? false;
 }
 
 subafiliadoSesionBloqueado = false;
@@ -345,11 +348,15 @@ estatus: [this.defaultEstatus, Validators.required],
       : this.opeAdquiService.getCajas(nodeID);
     this.solicitudesNiveles[nivel] = request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: response => {
-        const lista = nodosDelNivel(response, nivel);
+        const lista = nodosDelNivel(response, nivel, item => this.valorNodo(item));
         if (!lista.length) this.avisosNiveles[nivel] = nivel === 4
           ? 'El nodo seleccionado no tiene entidades relacionadas.'
           : nivel === 5 ? 'El nodo seleccionado no tiene sucursales relacionadas.'
           : 'El nodo seleccionado no tiene cajas relacionadas.';
+        const campo = ({4: 'entidad', 5: 'sucursal', 6: 'caja'} as const)[nivel];
+        const actual = String(this.formulario.getRawValue()[campo] || '');
+        const seleccion = this.buscarNodo(lista, actual);
+        this.formulario.patchValue({ [campo]: seleccion ? this.valorNodo(seleccion) : '' }, { emitEvent: false });
         if (nivel === 4) { this.entidades = lista; this.seleccionarEntidadSesion(lista); }
         if (nivel === 5) { this.sucursales = lista; this.seleccionarSucursalSesion(lista); }
         if (nivel === 6) { this.cajas = lista; this.seleccionarCajaSesion(lista); }
@@ -369,7 +376,7 @@ estatus: [this.defaultEstatus, Validators.required],
 
   private nodoBaseFiltros(): string {
     if (Number(this.rolId) >= 4) return obtenerNodoSesion(this.sessionAuth);
-    return String(this.formulario.getRawValue().cuenta || obtenerNodoSesion(this.sessionAuth));
+    return this.nodeIDSeleccionado(this.formulario.getRawValue().cuenta) || obtenerNodoSesion(this.sessionAuth);
   }
 
   cargarDatosIniciales(): void {
@@ -377,7 +384,7 @@ estatus: [this.defaultEstatus, Validators.required],
     this.formulario.get('cuenta')?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(valor => {
       this.formulario.patchValue({ entidad: '', sucursal: '', caja: '' }, { emitEvent: false });
       this.limpiarNiveles(4);
-      const nodeID = String(valor || obtenerNodoSesion(this.sessionAuth));
+      const nodeID = this.nodeIDSeleccionado(valor) || obtenerNodoSesion(this.sessionAuth);
       this.cargarNivel(4, nodeID);
       this.cargarNivel(5, nodeID);
       this.cargarNivel(6, nodeID);
@@ -385,14 +392,14 @@ estatus: [this.defaultEstatus, Validators.required],
     this.formulario.get('entidad')?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(valor => {
       this.formulario.patchValue({ sucursal: '', caja: '' }, { emitEvent: false });
       this.limpiarNiveles(5);
-      const nodeID = String(valor || this.nodoBaseFiltros());
+      const nodeID = this.nodeIDSeleccionado(valor) || this.nodoBaseFiltros();
       this.cargarNivel(5, nodeID);
       this.cargarNivel(6, nodeID);
     });
     this.formulario.get('sucursal')?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(valor => {
       this.formulario.patchValue({ caja: '' }, { emitEvent: false });
       this.limpiarNiveles(6);
-      this.cargarNivel(6, String(valor || this.formulario.getRawValue().entidad || this.nodoBaseFiltros()));
+      this.cargarNivel(6, this.nodeIDSeleccionado(valor || this.formulario.getRawValue().entidad) || this.nodoBaseFiltros());
     });
     this.cargarSubafiliados();
 
@@ -402,36 +409,16 @@ mostrarResultados = false;
 
   cargarSubafiliados(): void {
     this.cargarDependenciasSesion();
-    const idContextSesion = this.sessionAuth.getSessionValue('idContext') || '';
-
-    if (this.rolId !== '2' || (idContextSesion && idContextSesion !== '0')) {
-      this.cargarSubafiliadoSesion();
-      return;
-    }
-
-    this.opeAdquiService.getSubafiliados().subscribe({
-      next: (resp: any) => {
-        this.cuentas = nodosDelNivel(resp, 3);
-        this.seleccionarSubafiliadoSesion(this.cuentas);
-      },
-      error: (error) => {
-        console.error('Error al cargar subafiliados:', error);
-        this.cargarSubafiliadoSesion();
-      }
-    });
-  }
-
-  private cargarSubafiliadoSesion(): void {
-    this.opeAdquiService.getSubafiliadoById().subscribe({
-      next: (resp: any) => {
-        this.cuentas = nodosDelNivel(resp, 3);
-        this.seleccionarSubafiliadoSesion(this.cuentas);
-      },
-      error: (error) => {
-        this.cuentas = [];
-        this.seleccionarSubafiliadoSesion([]);
-        console.error('Error al cargar subafiliado por sesión:', error);
-      }
+    const idContext = this.sessionAuth.getSessionValue('idContext') || '';
+    const usarSesion = this.rolId !== '2' || !!(idContext && idContext !== '0');
+    this.cuentas = [];
+    forkJoin({
+      subafiliados: this.opeAdquiService.getSubafiliados().pipe(catchError(() => of(null))),
+      sesion: this.opeAdquiService.getSubafiliadoById().pipe(catchError(() => of(null)))
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(({ subafiliados, sesion }) => {
+      const respuesta = usarSesion ? sesion : (subafiliados ?? sesion);
+      this.cuentas = nodosDelNivel(respuesta, 3, item => this.valorNodo(item));
+      this.seleccionarSubafiliadoSesion(this.cuentas);
     });
   }
 
@@ -467,9 +454,9 @@ mostrarResultados = false;
         ['entidad', this.entidades], ['cuenta', this.cuentas]
       ];
       for (const [campo, lista] of niveles) {
-        if (!this.mostrarFiltro(campo) || !formValues[campo]) continue;
-        const nodo = lista.find(item => String(item.idNode ?? item.nodeID ?? item.nodeId ?? item.idEntity ?? item.idTerminal ?? item.idTerminalUser ?? item.affiliationId ?? item.id) === String(formValues[campo]));
-        const idSirio = cuentaAdquirencia(nodo) || (String(formValues[campo]) === obtenerNodoSesion(this.sessionAuth)
+        if (!formValues[campo]) continue;
+        const nodo = this.buscarNodo(lista, String(formValues[campo]));
+        const idSirio = cuentaAdquirencia(nodo) || (this.nodeIDSeleccionado(formValues[campo]) === obtenerNodoSesion(this.sessionAuth)
           ? this.opeAdquiService.obtenerCuentaSesion() : '');
         if (!idSirio || idSirio === '0') {
           this.fechaErrorMensaje = 'El nivel seleccionado no tiene una cuenta de adquirencia válida (idSirio o account) para consultar operaciones.';
@@ -646,92 +633,61 @@ mostrarResultados = false;
     this.limpiarNiveles(4);
     this.cargarNivel(4, nodeID);
     const valores = this.formulario.getRawValue();
-    this.cargarNivel(5, valores.entidad || nodeID);
-    this.cargarNivel(6, valores.sucursal || valores.entidad || nodeID);
+    this.cargarNivel(5, this.nodeIDSeleccionado(valores.entidad) || nodeID);
+    this.cargarNivel(6, this.nodeIDSeleccionado(valores.sucursal || valores.entidad) || nodeID);
   }
 
-  private seleccionarSubafiliadoSesion(subafiliados: any[]): void {
+  valorNodo(item: any): string {
+    const idSirio = String(item?.idSirio ?? '').trim();
+    const nodeID = this.obtenerNodeId(item);
+    return idSirio && nodeID ? `${idSirio}|${nodeID}` : nodeID;
+  }
+
+  private nodeIDSeleccionado(valor: unknown): string {
+    return String(valor ?? '').split('|').pop()?.trim() || '';
+  }
+
+  private buscarNodo(lista: any[], valor: string): any {
+    return lista.find(item => this.valorNodo(item) === valor)
+      ?? (!valor.includes('|') ? lista.find(item => this.obtenerNodeId(item) === valor) : undefined);
+  }
+
+  private seleccionarNivelSesion(campo: string, lista: any[], roles: string[]): void {
+    const actual = String(this.formulario.getRawValue()[campo] || '');
+    const seleccionado = roles.includes(this.rolId)
+      ? lista.find(item => this.obtenerNodeId(item) === obtenerNodoSesion(this.sessionAuth))
+        || (lista.length === 1 ? lista[0] : null)
+      : this.buscarNodo(lista, actual);
+    this.formulario.patchValue({ [campo]: seleccionado ? this.valorNodo(seleccionado) : '' }, { emitEvent: false });
+  }
+
+  private seleccionarSubafiliadoSesion(lista: any[]): void {
     const nodoAnterior = this.nodoBaseFiltros();
-    const nodeIDSesion = obtenerNodoSesion(this.sessionAuth);
-    const propio = subafiliados.find(item => this.obtenerNodeId(item) === nodeIDSesion);
-    const actual = subafiliados.find(item => this.obtenerNodeId(item) === String(this.formulario.getRawValue().cuenta));
-    const seleccionado = actual || propio || (subafiliados.length === 1 ? subafiliados[0] : null);
-    if (seleccionado) {
-      this.formulario.patchValue({ cuenta: this.obtenerNodeId(seleccionado) }, { emitEvent: false });
-    }
-    this.subafiliadoSesionBloqueado = this.rolId !== '2';
-    this.aplicarBloqueosSesion();
+    this.seleccionarNivelSesion('cuenta', lista, ['3', '4', '5', '6']);
     if (this.nodoBaseFiltros() !== nodoAnterior) this.cargarDependenciasSesion();
   }
 
-  private seleccionarEntidadSesion(entidades: any[]): void {
-    this.entidadSesionBloqueada = false;
-
-    if (this.rolId !== '4') {
-      this.aplicarBloqueosSesion();
-      return;
-    }
-
-    const nodeIDSesion = obtenerNodoSesion(this.sessionAuth);
-    const existeEntidadSesion = entidades.some(
-      entidad => this.obtenerNodeId(entidad) === nodeIDSesion
-    );
-
-    if (existeEntidadSesion) {
-      this.formulario.patchValue({ entidad: nodeIDSesion }, { emitEvent: false });
-      this.entidadSesionBloqueada = true;
-    }
-
-    this.aplicarBloqueosSesion();
+  private seleccionarEntidadSesion(lista: any[]): void {
+    this.seleccionarNivelSesion('entidad', lista, ['4', '5', '6']);
   }
 
-  private seleccionarSucursalSesion(sucursales: any[]): void {
-    this.sucursalSesionBloqueada = false;
-
-    if (this.rolId !== '5') {
-      this.aplicarBloqueosSesion();
-      return;
-    }
-
-    const nodeIDSesion = obtenerNodoSesion(this.sessionAuth);
-    const existeSucursalSesion = sucursales.some(
-      sucursal => this.obtenerNodeId(sucursal) === nodeIDSesion
-    );
-
-    if (existeSucursalSesion) {
-      this.formulario.patchValue({ sucursal: nodeIDSesion }, { emitEvent: false });
-      this.sucursalSesionBloqueada = true;
-    }
-
-    this.aplicarBloqueosSesion();
+  private seleccionarSucursalSesion(lista: any[]): void {
+    this.seleccionarNivelSesion('sucursal', lista, ['5', '6']);
   }
 
-  private seleccionarCajaSesion(cajas: any[]): void {
-    this.cajaSesionBloqueada = false;
-
-    if (this.rolId !== '6') {
-      this.aplicarBloqueosSesion();
-      return;
-    }
-
-    const nodeIDSesion = obtenerNodoSesion(this.sessionAuth);
-    const existeCajaSesion = cajas.some(
-      caja => this.obtenerNodeId(caja) === nodeIDSesion
-    );
-
-    if (existeCajaSesion) {
-      this.formulario.patchValue({ caja: nodeIDSesion }, { emitEvent: false });
-      this.cajaSesionBloqueada = true;
-    }
-
-    this.aplicarBloqueosSesion();
+  private seleccionarCajaSesion(lista: any[]): void {
+    this.seleccionarNivelSesion('caja', lista, ['6']);
   }
 
   private aplicarBloqueosSesion(): void {
-    this.actualizarEstadoControl('cuenta', this.rolId !== '2');
-    this.actualizarEstadoControl('entidad', !['2', '3'].includes(this.rolId));
-    this.actualizarEstadoControl('sucursal', !['2', '3', '4'].includes(this.rolId));
-    this.actualizarEstadoControl('caja', !['2', '3', '4', '5'].includes(this.rolId));
+    this.subafiliadoSesionBloqueado = ['4', '5', '6'].includes(this.rolId);
+    this.entidadSesionBloqueada = ['5', '6'].includes(this.rolId);
+    this.sucursalSesionBloqueada = this.rolId === '6';
+    this.cajaSesionBloqueada = false;
+    this.actualizarEstadoControl('cuenta', this.subafiliadoSesionBloqueado);
+    this.actualizarEstadoControl('entidad', this.entidadSesionBloqueada);
+    this.actualizarEstadoControl('sucursal', this.sucursalSesionBloqueada);
+    this.actualizarEstadoControl('caja', this.cajaSesionBloqueada);
   }
 
   private actualizarEstadoControl(nombre: string, bloqueado: boolean): void {
@@ -743,7 +699,7 @@ mostrarResultados = false;
   }
 
   private obtenerNodeId(item: any): string {
-    return String(item?.idNode ?? item?.nodeID ?? item?.nodeId ?? item?.affiliationId ?? item?.id ?? '');
+    return String(item?.idNode ?? item?.nodeID ?? item?.nodeId ?? item?.idEntity ?? item?.idTerminal ?? item?.idTerminalUser ?? item?.affiliationId ?? item?.id ?? '');
   }
 
   private normalizarLista(resp: any, keys: string[]): any[] {

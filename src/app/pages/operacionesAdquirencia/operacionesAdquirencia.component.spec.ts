@@ -21,6 +21,7 @@ describe('Niveles de Operaciones adquirencia', () => {
       'obtenerTiposOperacion', 'obtenerStatus', 'enviarFormulario', 'obtenerCuentaSesion'
     ]);
     service.obtenerCuentaSesion.and.returnValue('SESION-83');
+    service.getSubafiliados.and.returnValue(of([]));
     service.getSubafiliadoById.and.returnValue(of([{ idNode: 83, levelType: 3, name: 'Subafiliado' }]));
     service.getEntidades.and.returnValue(of([{ idNode: 84, levelType: 4 }]));
     service.getSucursales.and.returnValue(of([{ idNode: 85, levelType: 5 }]));
@@ -194,7 +195,7 @@ describe('Niveles de Operaciones adquirencia', () => {
     });
   }
 
-  it('un administrador con un solo subafiliado carga todos sus niveles desde ese nodo', () => {
+  it('un administrador puede seleccionar el subafiliado y cargar sus niveles', () => {
     component.rolId = '2';
     service.getSubafiliados.and.returnValue(of({ contextResponse: [
       { idNode: 90, levelType: 3, name: 'Subafiliado', account: 'SUB90' } as any
@@ -203,7 +204,8 @@ describe('Niveles de Operaciones adquirencia', () => {
       { idNode: 90, levelType: 3, name: 'Subafiliado', account: 'SUB90' }
     ]));
     component.cargarSubafiliados();
-    expect(component.formulario.getRawValue().cuenta).toBe('90');
+    expect(component.formulario.getRawValue().cuenta).toBe('');
+    component.formulario.patchValue({ cuenta: '90' });
     expect(service.getEntidades.calls.mostRecent().args).toEqual(['90']);
     expect(service.getSucursales.calls.mostRecent().args).toEqual(['90']);
     expect(service.getCajas.calls.mostRecent().args).toEqual(['90']);
@@ -229,10 +231,17 @@ describe('Niveles de Operaciones adquirencia', () => {
     expect(component.fechaErrorMensaje).toContain('idSirio');
   });
 
-  it('muestra los cuatro filtros para todos los roles como la vista PHP', () => {
-    for (const rol of ['2', '3', '4', '5', '6']) {
+  it('muestra los filtros del nivel del rol y sus descendientes como Transacciones adquirencia', () => {
+    for (const [rol, visibles] of [
+      ['2', ['cuenta', 'entidad', 'sucursal', 'caja']],
+      ['3', ['cuenta', 'entidad', 'sucursal', 'caja']],
+      ['4', ['entidad', 'sucursal', 'caja']],
+      ['5', ['sucursal', 'caja']], ['6', ['caja']], ['0', []]
+    ] as Array<[string, string[]]>) {
       component.rolId = rol;
-      expect(['cuenta', 'entidad', 'sucursal', 'caja'].every(campo => component.mostrarFiltro(campo))).toBeTrue();
+      for (const campo of ['cuenta', 'entidad', 'sucursal', 'caja']) {
+        expect(component.mostrarFiltro(campo)).withContext(`${rol}: ${campo}`).toBe(visibles.includes(campo));
+      }
     }
   });
 
@@ -251,10 +260,10 @@ describe('Niveles de Operaciones adquirencia', () => {
     expect(service.enviarFormulario.calls.mostRecent().args[0].idSirioConsulta).toBe('SESION-83');
   });
 
-  it('permite al administrador cambiar su subafiliado y bloquea el nivel propio de otros roles', () => {
+  it('habilita el nivel propio y bloquea los niveles superiores como Transacciones adquirencia', () => {
     for (const [rol, bloqueados] of [
-      ['2', []], ['3', ['cuenta']], ['4', ['cuenta', 'entidad']],
-      ['5', ['cuenta', 'entidad', 'sucursal']], ['6', ['cuenta', 'entidad', 'sucursal', 'caja']]
+      ['2', []], ['3', []], ['4', ['cuenta']],
+      ['5', ['cuenta', 'entidad']], ['6', ['cuenta', 'entidad', 'sucursal']]
     ] as Array<[string, string[]]>) {
       component.rolId = rol;
       (component as any).aplicarBloqueosSesion();
@@ -344,6 +353,63 @@ describe('Niveles de Operaciones adquirencia', () => {
     expect(service.enviarFormulario.calls.mostRecent().args[0].idSirioConsulta).toBe('SUB1651662');
     component.cambiarPagina(2);
     expect(service.enviarFormulario.calls.mostRecent().args[0].idSirioConsulta).toBe('SUB1651662');
+  });
+
+  it('forma valores idSirio|idNode y conserva el nodo cero', () => {
+    expect(component.valorNodo({ idSirio: 55, idNode: 0 })).toBe('55|0');
+    expect(component.valorNodo({ idNode: 83 })).toBe('83');
+  });
+
+  it('mantiene cuentas distintas con el mismo nodo y usa la cuenta seleccionada al consultar', () => {
+    component.rolId = '2';
+    service.getEntidades.and.returnValue(of([
+      { idNode: 84, idSirio: 'ENT-A', levelType: 4 },
+      { idNode: 84, idSirio: 'ENT-B', levelType: 4 }
+    ]));
+    component.formulario.patchValue({ cuenta: 'SUB|83' });
+    expect(component.entidades.length).toBe(2);
+    expect(service.getEntidades.calls.mostRecent().args).toEqual(['83']);
+    component.formulario.patchValue({ entidad: 'ENT-B|84', fechaInicio: '2023-09-01 00:00', fechaFin: '2023-09-30 23:59' });
+    expect(service.getSucursales.calls.mostRecent().args).toEqual(['84']);
+    expect(service.getCajas.calls.mostRecent().args).toEqual(['84']);
+    component.onSubmit();
+    expect(service.enviarFormulario.calls.mostRecent().args[0].idSirioConsulta).toBe('ENT-B');
+  });
+
+  it('preselecciona la entidad del rol 4 aunque el nodo de sesión no sea público', () => {
+    component.rolId = '4';
+    service.getEntidades.and.returnValue(of([{ idNode: 84, idSirio: 'ENT-84', levelType: 4 }]));
+    component.cargarSubafiliados();
+    expect(component.formulario.getRawValue().entidad).toBe('ENT-84|84');
+    (component as any).aplicarBloqueosSesion();
+    expect(component.formulario.get('entidad')?.enabled).toBeTrue();
+  });
+
+  it('renderiza solamente los selects del rol de sesión con los valores de cada nivel', () => {
+    let rol = '2';
+    spyOn(TestBed.inject(AuthService), 'getSessionValue').and.callFake(key =>
+      key === 'idRol' ? rol : key === 'nodeID' ? '83' : null);
+    service.getSubafiliados.and.returnValue(of([{ idNode: 83, idSirio: 'SUB', levelType: 3 }]));
+    service.getSubafiliadoById.and.returnValue(of([{ idNode: 83, idSirio: 'SUB', levelType: 3 }]));
+    service.getEntidades.and.returnValue(of([{ idNode: 84, idSirio: 'ENT', levelType: 4 }]));
+    service.getSucursales.and.returnValue(of([{ idNode: 85, idSirio: 'SUC', levelType: 5 }]));
+    service.getCajas.and.returnValue(of([{ idNode: 86, idSirio: 'CAJA', levelType: 6 }]));
+    const valores: Record<string, string> = { cuenta: 'SUB|83', entidad: 'ENT|84', sucursal: 'SUC|85', caja: 'CAJA|86' };
+    for (const [idRol, visibles] of [
+      ['2', ['cuenta', 'entidad', 'sucursal', 'caja']],
+      ['3', ['cuenta', 'entidad', 'sucursal', 'caja']],
+      ['4', ['entidad', 'sucursal', 'caja']], ['5', ['sucursal', 'caja']], ['6', ['caja']]
+    ] as Array<[string, string[]]>) {
+      rol = idRol;
+      const fixture = TestBed.createComponent(OperacionesAdquirenciaComponent);
+      fixture.detectChanges();
+      for (const campo of Object.keys(valores)) {
+        const select: HTMLSelectElement | null = fixture.nativeElement.querySelector(`select[formcontrolname="${campo}"]`);
+        expect(!!select).withContext(`${rol}: ${campo}`).toBe(visibles.includes(campo));
+        if (select) expect(Array.from(select.options).map(option => option.value)).toContain(valores[campo]);
+      }
+      fixture.destroy();
+    }
   });
 
 });

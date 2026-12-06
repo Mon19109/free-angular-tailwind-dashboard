@@ -34,7 +34,7 @@
 
   <option
   *ngFor="let cuenta of cuentas"
-  [value]="cuenta.idNode || cuenta.nodeID || cuenta.nodeId || cuenta.affiliationId || cuenta.id">
+  [value]="valorNodo(cuenta)">
 
   {{ cuenta.name || cuenta.contextDescription || cuenta.bussinesName || cuenta.businessName }}
 
@@ -58,7 +58,7 @@ Seleccione una entidad
 
 <option
 *ngFor="let entidad of entidades"
-[value]="entidad.idNode || entidad.nodeID || entidad.nodeId || entidad.idEntity || entidad.id">
+[value]="valorNodo(entidad)">
 
 {{ entidad.name || entidad.entityDescription || entidad.businessName || entidad.bussinesName }}
 
@@ -82,7 +82,7 @@ Seleccione una sucursal
 
 <option
 *ngFor="let sucursal of sucursales"
-[value]="sucursal.idNode || sucursal.nodeID || sucursal.nodeId || sucursal.idTerminal || sucursal.id">
+[value]="valorNodo(sucursal)">
 
 {{ sucursal.name || sucursal.businessName || sucursal.terminalDescription }}
 
@@ -105,7 +105,7 @@ Seleccione una caja
 
 <option
 *ngFor="let caja of cajas"
-[value]="caja.idNode || caja.nodeID || caja.nodeId || caja.idTerminalUser || caja.id">
+[value]="valorNodo(caja)">
 
 {{ caja.name || caja.tuName || caja.terminalUserName }}
 
