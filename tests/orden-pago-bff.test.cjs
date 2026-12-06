@@ -72,7 +72,7 @@ async function fixture(t, overrides = {}) {
 
 async function authorize(f) {
   assert.equal((await f.request('POST', '/enviar-token', {})).data.success, true);
-  assert.equal((await f.request('POST', '/validar-token', { token: '123456' })).data.success, true);
+  assert.equal((await f.request('POST', '/validar-token', { token: '931B2803' })).data.success, true);
 }
 
 for (const key of ['PAYARA_ALDEBARAN_KASH', 'SPRING_ENTITIES_BASE']) {
@@ -207,10 +207,25 @@ test('pago requiere OTP y la autorizacion se consume una sola vez', async t => {
   assert.equal(payments[0].options.headers.Authorization, 'Basic fixture-basic');
 });
 
+test('validacion OTP envia el GUID de sesion y el tipo de operacion al proveedor', async t => {
+  const f = await fixture(t);
+  await authorize(f);
+  const validation = f.calls.find(call => call.url.pathname.endsWith('/f3a917'));
+  assert.ok(validation);
+  assert.equal(validation.url.pathname, '/api/v1/c8m4-r7k-/v2/f3a917');
+  assert.equal(validation.options.method, 'POST');
+  assert.equal(validation.options.headers.Authorization, 'Bearer fixture-access');
+  assert.equal(validation.options.headers.versionApp, '3');
+  assert.equal(validation.options.headers['Content-Type'], 'application/json');
+  assert.deepEqual(JSON.parse(validation.options.body), {
+    userGuid: 'fixture-guid', idOperationType: 1, token: '931B2803'
+  });
+});
+
 test('OTP incompleto y OTP sin solicitud previa se rechazan', async t => {
   const f = await fixture(t);
   assert.equal((await f.request('POST', '/validar-token', { token: '123' })).status, 400);
-  assert.equal((await f.request('POST', '/validar-token', { token: '123456' })).status, 403);
+  assert.equal((await f.request('POST', '/validar-token', { token: '931B2803' })).status, 403);
   assert.equal(f.calls.length, 0);
 });
 
@@ -219,9 +234,9 @@ test('OTP incorrecto no autoriza pagos y se limitan los intentos a cinco', async
   await f.request('POST', '/enviar-token', {});
   f.setReply(() => Response.json({ success: false }));
   for (let i = 0; i < 5; i++) {
-    assert.equal((await f.request('POST', '/validar-token', { token: '111111' })).data.success, false);
+    assert.equal((await f.request('POST', '/validar-token', { token: '11111111' })).data.success, false);
   }
-  assert.equal((await f.request('POST', '/validar-token', { token: '111111' })).status, 403);
+  assert.equal((await f.request('POST', '/validar-token', { token: '11111111' })).status, 403);
   assert.equal((await f.request('POST', '/spei', payment)).status, 403);
   assert.equal(f.calls.length, 6);
 });

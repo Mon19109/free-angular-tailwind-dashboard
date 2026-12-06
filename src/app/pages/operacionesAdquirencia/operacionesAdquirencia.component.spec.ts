@@ -72,6 +72,31 @@ describe('Niveles de Operaciones adquirencia', () => {
     expect(component.cajas.length).toBe(1);
   });
 
+  it('consulta el árbol al iniciar sin esperar la respuesta de subafiliados ni duplicar llamadas', () => {
+    const pendientes = new Subject<any>();
+    service.getSubafiliadoById.and.returnValue(pendientes);
+    service.getEntidades.calls.reset();
+    service.getSucursales.calls.reset();
+    service.getCajas.calls.reset();
+    const nuevaPagina = TestBed.createComponent(OperacionesAdquirenciaComponent).componentInstance;
+
+    nuevaPagina.ngOnInit();
+
+    expect(service.getEntidades).toHaveBeenCalledOnceWith('83');
+    expect(service.getSucursales).toHaveBeenCalledOnceWith('83');
+    expect(service.getCajas).toHaveBeenCalledOnceWith('83');
+    expect(nuevaPagina.cuentas).toEqual([]);
+    expect(nuevaPagina.entidades.length).toBe(1);
+
+    pendientes.next([{ idNode: 83, levelType: 3 }]);
+    pendientes.complete();
+
+    expect(nuevaPagina.cuentas.length).toBe(1);
+    expect(service.getEntidades).toHaveBeenCalledTimes(1);
+    expect(service.getSucursales).toHaveBeenCalledTimes(1);
+    expect(service.getCajas).toHaveBeenCalledTimes(1);
+  });
+
   it('carga sucursales y cajas de la entidad, y restaura el alcance del padre al deseleccionar', () => {
     component.formulario.patchValue({ entidad: '84' });
     expect(service.getSucursales.calls.mostRecent().args).toEqual(['84']);

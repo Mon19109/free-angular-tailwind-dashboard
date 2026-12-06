@@ -402,6 +402,7 @@ estatus: [this.defaultEstatus, Validators.required],
 mostrarResultados = false;
 
   cargarSubafiliados(): void {
+    this.cargarDependenciasSesion();
     const idContextSesion = this.sessionAuth.getSessionValue('idContext') || '';
 
     if (this.rolId !== '2' || (idContextSesion && idContextSesion !== '0')) {
@@ -413,7 +414,6 @@ mostrarResultados = false;
       next: (resp: any) => {
         this.cuentas = nodosDelNivel(resp, 3);
         this.seleccionarSubafiliadoSesion(this.cuentas);
-        this.cargarDependenciasSesion();
       },
       error: (error) => {
         console.error('Error al cargar subafiliados:', error);
@@ -427,12 +427,10 @@ mostrarResultados = false;
       next: (resp: any) => {
         this.cuentas = nodosDelNivel(resp, 3);
         this.seleccionarSubafiliadoSesion(this.cuentas);
-        this.cargarDependenciasSesion();
       },
       error: (error) => {
         this.cuentas = [];
         this.seleccionarSubafiliadoSesion([]);
-        this.cargarDependenciasSesion();
         console.error('Error al cargar subafiliado por sesión:', error);
       }
     });
@@ -655,6 +653,7 @@ mostrarResultados = false;
   }
 
   private seleccionarSubafiliadoSesion(subafiliados: any[]): void {
+    const nodoAnterior = this.nodoBaseFiltros();
     const nodeIDSesion = obtenerNodoSesion(this.sessionAuth);
     const propio = subafiliados.find(item => this.obtenerNodeId(item) === nodeIDSesion);
     const actual = subafiliados.find(item => this.obtenerNodeId(item) === String(this.formulario.getRawValue().cuenta));
@@ -664,6 +663,7 @@ mostrarResultados = false;
     }
     this.subafiliadoSesionBloqueado = this.rolId !== '2';
     this.aplicarBloqueosSesion();
+    if (this.nodoBaseFiltros() !== nodoAnterior) this.cargarDependenciasSesion();
   }
 
   private seleccionarEntidadSesion(entidades: any[]): void {
