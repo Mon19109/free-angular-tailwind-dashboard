@@ -340,7 +340,6 @@ estatus: [this.defaultEstatus, Validators.required],
     if (nivel === 4) this.entidades = [];
     if (nivel === 5) this.sucursales = [];
     if (nivel === 6) this.cajas = [];
-    if (!nodeID) return;
     const request = nivel === 4 ? this.opeAdquiService.getEntidades(nodeID)
       : nivel === 5 ? this.opeAdquiService.getSucursales(nodeID)
       : this.opeAdquiService.getCajas(nodeID);
@@ -481,7 +480,7 @@ mostrarResultados = false;
       }
     formValues.idSirioConsulta ||= this.opeAdquiService.obtenerCuentaSesion();
     if (!formValues.idSirioConsulta) {
-      this.fechaErrorMensaje = 'La sesión no tiene una cuenta de adquirencia disponible.';
+      this.fechaErrorMensaje = 'Selecciona un subafiliado o una entidad con cuenta de adquirencia para consultar.';
       return;
     }
     this.filtrosConsulta = formValues;
@@ -644,7 +643,6 @@ mostrarResultados = false;
 
   private cargarDependenciasSesion(): void {
     const nodeID = this.nodoBaseFiltros();
-    if (!nodeID) return;
     this.limpiarNiveles(4);
     this.cargarNivel(4, nodeID);
     const valores = this.formulario.getRawValue();

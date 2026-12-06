@@ -1,5 +1,5 @@
-import { obtenerNodoSesion } from '../shared/utils/nodo-sesion';
-import { Injectable } from '@angular/core';
+import { TransaccionesAdquirenciaService } from './transaccionesadquirencia.service';
+import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams, HttpHeaders } from '@angular/common/http';
 import { Observable, EMPTY, expand, reduce, throwError } from 'rxjs';
 import { leerPaginaOperaciones } from '../shared/utils/pagina-operaciones';
@@ -112,6 +112,7 @@ export function cuentaAdquirencia(nodo: any): string {
   providedIn: 'root'
 })
 export class OperacionesAdquirenciaService {
+  private readonly arbol = inject(TransaccionesAdquirenciaService);
   private apiAldebaran = environment.api.aldebaran;
   private baseUrl = environment.api.kashpay;
   private apiSaldos = environment.api.saldos;
@@ -133,28 +134,13 @@ constructor(
   }
 
   private getBearerHeaders(): HttpHeaders {
-    const token = this.getStoredToken();
-
     return new HttpHeaders({
       'Content-Type': 'application/json',
       'Accept': 'application/json'
     });
   }
 
-  private getStoredToken(): string {
-    const rawSession = localStorage.getItem('auth_session');
 
-    if (rawSession) {
-      try {
-        const session = JSON.parse(rawSession);
-        if (session?.token) return session.token;
-      } catch {
-        localStorage.removeItem('auth_session');
-      }
-    }
-
-    return localStorage.getItem('token') || localStorage.getItem('auth_token') || '';
-  }
   /**
    * Obtiene la lista de cuentas del API
    */
@@ -200,62 +186,11 @@ constructor(
 
 }
 
-  getSubafiliados(): Observable<{ contextResponse: Subafiliado[] }> {
-      //const nodeID = obtenerNodoSesion();
-      const nodeID = obtenerNodoSesion(this.authService);
-      if (nodeID) {
-        return this.http.get<{ contextResponse: Subafiliado[] }>(
-          `/api/operaciones-adquirencia/nodos/${encodeURIComponent(nodeID)}/arbol?levels=3`,
-          { headers: this.getBearerHeaders() }
-        );
-      }
-
-      return this.http.get<{ contextResponse: Subafiliado[] }>(
-        `/api/operaciones-adquirencia/subafiliados`,
-        { headers: this.getBearerHeaders() }
-      );
-    }
-  
-    getSubafiliadoById(): Observable<any> {
-      //const nodeID = obtenerNodoSesion();
-const nodeID = obtenerNodoSesion(this.authService);
-      return this.http.get<any>(
-        `/api/operaciones-adquirencia/nodos/${encodeURIComponent(nodeID)}/arbol?levels=3`,
-        { headers: this.getBearerHeaders() }
-      );
-    }
-  
-    /*getSubafiliados(): Observable<any> {
-      return this.http.get(`${this.baseUrl}/transacciones/getSubafiliados`);
-    }*/
-  
-    /*getEntidades(subafiliadoId: number): Observable<any> {
-      return this.http.get(`${this.baseUrl}/transacciones/searchEntidad/${subafiliadoId}`);
-    }*/
-  getEntidades(nodeID: string): Observable<any> {
-
-  return this.http.get(
-    `/api/operaciones-adquirencia/nodos/${encodeURIComponent(nodeID)}/arbol?levels=4`,
-    {
-      headers: this.getBearerHeaders()
-    }
-  );
-
-}
-  
-    getSucursales(nodeID: string): Observable<any> {
-      return this.http.get(
-        `/api/operaciones-adquirencia/nodos/${encodeURIComponent(nodeID)}/arbol?levels=5`,
-        { headers: this.getBearerHeaders() }
-      );
-    }
-  
-    getCajas(nodeID: string): Observable<any> {
-      return this.http.get(
-        `/api/operaciones-adquirencia/nodos/${encodeURIComponent(nodeID)}/arbol?levels=6`,
-        { headers: this.getBearerHeaders() }
-      );
-    }
+  getSubafiliados(): Observable<any> { return this.arbol.getSubafiliados(); }
+  getSubafiliadoById(): Observable<any> { return this.arbol.getSubafiliadoById(); }
+  getEntidades(nodeID: string): Observable<any> { return this.arbol.getEntidades(nodeID); }
+  getSucursales(nodeID: string): Observable<any> { return this.arbol.getSucursales(nodeID); }
+  getCajas(nodeID: string): Observable<any> { return this.arbol.getCajas(nodeID); }
 //ESE SERVCIO ES DE PHP 
 /*getSucursales(subafiliadoId:number, entidadId:number) {
   return this.http.get(
@@ -288,20 +223,12 @@ getCajas(idTerminal:number) {
    * @param formData Datos del formulario
    */
   obtenerCuentaSesion(): string {
-    try {
-      const session = JSON.parse(localStorage.getItem('auth_session') || 'null');
-      if (session) return cuentaAdquirencia({ acquiringId: session.acquiringId });
-    } catch {
-      // Sesiones anteriores a auth_session.
-    }
-    return cuentaAdquirencia({ acquiringId: localStorage.getItem('acquiringId') });
+    return cuentaAdquirencia({ idSirio: this.authService.getSessionValue('acquiringId'), account: this.authService.getSessionValue('cuenta') });
   }
 
   enviarFormulario(formData: FormularioData, page = 0): Observable<any> {
     const validate = formData.idSirioConsulta || this.obtenerCuentaSesion();
-    if (!validate || validate === '0') {
-      return throwError(() => new Error('No hay una cuenta de adquirencia válida.'));
-    }
+    if (!validate || validate === '0') return throwError(() => new Error('Selecciona un subafiliado o una entidad con cuenta de adquirencia.'));
 
     let params = new HttpParams()
       .set('type', this.emptyParam(formData.tipoOperacion))
@@ -355,7 +282,6 @@ getCajas(idTerminal:number) {
 
   verTicket(data: TicketRequest): Observable<TicketResponse> {
     const terminalId = String(data.terminalId ?? '');
-    const token = this.getStoredToken();
     const body = {
       terminalId,
       rrcext: data.rrcext || '',

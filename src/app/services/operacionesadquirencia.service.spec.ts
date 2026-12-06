@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { cuentaAdquirencia, OperacionesAdquirenciaService } from './operacionesadquirencia.service';
+import { AuthService } from './auth.service';
 
 describe('Consulta de operaciones de adquirencia', () => {
   let service: OperacionesAdquirenciaService;
@@ -29,7 +30,7 @@ describe('Consulta de operaciones de adquirencia', () => {
     service.enviarFormulario({ idSirioConsulta: 'PHP-84', tipoOperacion: ['1', '10008'],
       estatus: ['15', '31'], fechaInicio: '2023-09-01 00:00', fechaFin: '2023-09-30 23:59'
     }, 2).subscribe();
-    const req = http.expectOne(request => request.url.endsWith('/PHP-84/getoperationbytypeandstatuscustom'));
+    const req = http.expectOne(request => request.url === '/api/operaciones-adquirencia/cuentas/PHP-84/operaciones');
     expect(req.request.method).toBe('GET');
     expect(req.request.params.get('type')).toBe('1,10008');
     expect(req.request.params.get('status')).toBe('15,31');
@@ -49,9 +50,36 @@ describe('Consulta de operaciones de adquirencia', () => {
     http.expectNone(() => true);
   });
 
-  it('prefiere la cuenta de la sesión actual a valores legacy', () => {
-    localStorage.setItem('auth_session', JSON.stringify({ acquiringId: 'ACTUAL' }));
+  it('usa la cuenta confirmada por el servidor e ignora valores legacy', () => {
+    TestBed.inject(AuthService).actualizarSesion({
+      success: true, authenticated: true, expiresAt: Date.now() + 60000,
+      usuario: { idRol: 3, cuenta: 'ACTUAL' }
+    });
+    localStorage.setItem('auth_session', JSON.stringify({ acquiringId: 'OBSOLETA' }));
     localStorage.setItem('acquiringId', 'ANTERIOR');
     expect(service.obtenerCuentaSesion()).toBe('ACTUAL');
+  });
+
+  it('consulta todos los filtros desde la sesión del servidor sin nodeID público', () => {
+    service.getSubafiliadoById().subscribe();
+    service.getEntidades('').subscribe();
+    service.getSucursales('').subscribe();
+    service.getCajas('').subscribe();
+    for (const nivel of ['subafiliado-sesion', 'entidades', 'sucursales', 'cajas']) {
+      const req = http.expectOne(`/api/transacciones-adquirencia/${nivel}`);
+      expect(req.request.withCredentials).toBeTrue();
+      req.flush([]);
+    }
+  });
+
+  it('consulta los descendientes con las rutas del árbol de transacciones', () => {
+    service.getSubafiliados().subscribe();
+    http.expectOne('/api/transacciones-adquirencia/subafiliados').flush([]);
+    service.getEntidades('83').subscribe();
+    http.expectOne('/api/transacciones-adquirencia/entidades/83').flush([]);
+    service.getSucursales('84').subscribe();
+    http.expectOne('/api/transacciones-adquirencia/sucursales/84').flush([]);
+    service.getCajas('85').subscribe();
+    http.expectOne('/api/transacciones-adquirencia/cajas/85').flush([]);
   });
 });

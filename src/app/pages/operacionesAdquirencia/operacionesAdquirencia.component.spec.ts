@@ -72,6 +72,28 @@ describe('Niveles de Operaciones adquirencia', () => {
     expect(component.cajas.length).toBe(1);
   });
 
+  it('carga filtros sin nodeID público y consulta la cuenta del subafiliado seleccionado', () => {
+    spyOn(TestBed.inject(AuthService), 'getSessionValue').and.callFake(key => key === 'idRol' ? '3' : null);
+    service.obtenerCuentaSesion.and.returnValue('');
+    service.getSubafiliadoById.and.returnValue(of([{ idNode: 83, levelType: 3, account: 'SUB-83' }]));
+    service.getEntidades.calls.reset();
+    service.getSucursales.calls.reset();
+    service.getCajas.calls.reset();
+    const pagina = TestBed.createComponent(OperacionesAdquirenciaComponent).componentInstance;
+    pagina.ngOnInit();
+    expect(service.getEntidades).toHaveBeenCalledWith('');
+    expect(service.getSucursales).toHaveBeenCalledWith('');
+    expect(service.getCajas).toHaveBeenCalledWith('');
+    expect(pagina.cuentas.length).toBe(1);
+    expect(pagina.entidades.length).toBe(1);
+    expect(pagina.sucursales.length).toBe(1);
+    expect(pagina.cajas.length).toBe(1);
+    pagina.formulario.patchValue({ fechaInicio: '2023-09-01 00:00', fechaFin: '2023-09-30 23:59' });
+    pagina.onSubmit();
+    expect(pagina.fechaErrorMensaje).toBe('');
+    expect(service.enviarFormulario.calls.mostRecent().args[0].idSirioConsulta).toBe('SUB-83');
+  });
+
   it('consulta el árbol al iniciar sin esperar la respuesta de subafiliados ni duplicar llamadas', () => {
     const pendientes = new Subject<any>();
     service.getSubafiliadoById.and.returnValue(pendientes);

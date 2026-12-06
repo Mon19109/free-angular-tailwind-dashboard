@@ -1,0 +1,43 @@
+--- a/src/routes/operaciones-adquirencia.routes.js
++++ b/src/routes/operaciones-adquirencia.routes.js
+@@ -26,11 +26,37 @@
+   return ids.some(value => (typeof value === 'string' || typeof value === 'number') &&
+     String(value).trim() !== '' && String(value) === String(id));
+ }
++function treeHasAccount(data, account) {
++  let visited = 0;
++  function visit(value, depth = 0) {
++    if (++visited > 50000 || depth > 64) throw Object.assign(new Error('Arbol invalido'), {status:502});
++    if (Array.isArray(value)) return value.some(row => visit(row, depth + 1));
++    if (!value || typeof value !== 'object' || value.success === false || value.error) return false;
++    if ([3,4].includes(Number(value.levelType)) &&
++        [value.idSirio,value.account,value.acquiringId].some(id => id != null && String(id).trim() !== '0' && String(id).trim() === account)) return true;
++    return ['children','childs','nodes','tree','rows','contextResponse','data','content']
++      .some(key => value[key] && typeof value[key] === 'object' && visit(value[key], depth + 1));
++  }
++  return visit(data);
++}
+ function requireScope(kind, param) {
+-  return (req,res,next) => {
++  return async (req,res,next) => {
+     const id = req.params[param] || req.query[param];
+-    if (!id || !allowed(req,kind,id)) return res.status(403).json({ error: 'Acceso no autorizado al recurso' });
+-    next();
++    if (!id || id === '0') return res.status(403).json({ error: 'Acceso no autorizado al recurso' });
++    if (allowed(req,kind,id)) return next();
++    if (kind === 'account') {
++      try {
++        const tree = require('../services/transacciones-adquirencia.service');
++        for (const read of [tree.getEntidades, tree.getSubafiliados]) {
++          const result = await read(req);
++          if (result.status < 200 || result.status >= 300) {
++            return res.status([401,403].includes(result.status) ? result.status : 502).json({error:'No fue posible validar el arbol'});
++          }
++          if (treeHasAccount(result.data,String(id))) return next();
++        }
++      } catch(e) { return fail(res,e); }
++    }
++    return res.status(403).json({ error: 'Acceso no autorizado al recurso' });
+   };
+ }
+ router.use(ensureSession);
