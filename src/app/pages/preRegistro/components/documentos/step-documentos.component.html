@@ -179,12 +179,40 @@
       <textarea id="informacion-acta" rows="12" [value]="actaConstitutiva" [disabled]="guardandoActa"
         (input)="actaConstitutivaChange.emit($any($event.target).value)"></textarea>
       <div class="mesa-acta-actions">
-        <button type="button" class="button primary" [disabled]="guardandoActa" (click)="guardarActa.emit()">Guardar información</button>
-      </div>
-    </section>
-    }
-    @if (!soloConsulta && mostrarAccionesAdministrativas && !documentacionInicialExenta) {
-    <div class="mesa-register-action">
+  <button
+    type="button"
+    class="button primary"
+    [disabled]="guardandoActa"
+    (click)="guardarActa.emit()">
+    Guardar información
+  </button>
+
+  @if (mostrarContinuarAgrupador) {
+    <button
+      type="button"
+      class="button primary"
+      [disabled]="deshabilitarContinuarAgrupador"
+      (click)="continuarAgrupador.emit()">
+      Continuar
+    </button>
+  }
+</div>
+   </section>
+}
+
+@if (mostrarContinuarAgrupador && !(mostrarActaConstitutiva && mostrarAccionesAdministrativas && !cargaPublica)) {
+  <div class="mesa-acta-actions">
+    <button
+      type="button"
+      class="button primary"
+      [disabled]="deshabilitarContinuarAgrupador"
+      (click)="continuarAgrupador.emit()">
+      Continuar
+    </button>
+  </div>
+}
+
+@if (!soloConsulta && mostrarAccionesAdministrativas && !documentacionInicialExenta) {<div class="mesa-register-action">
       @if (permitirAgregarDocumento) {
     <button type="button" class="button secondary" [disabled]="subiendoDocumento || !documentosDisponibles.length"
       (click)="mostrarCargaDocumento = !mostrarCargaDocumento">
