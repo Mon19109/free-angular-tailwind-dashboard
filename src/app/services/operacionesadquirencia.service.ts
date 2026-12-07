@@ -1,5 +1,4 @@
-import { TransaccionesAdquirenciaService } from './transaccionesadquirencia.service';
-import { Injectable, inject } from '@angular/core';
+import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams, HttpHeaders } from '@angular/common/http';
 import { Observable, EMPTY, expand, reduce, throwError } from 'rxjs';
 import { leerPaginaOperaciones } from '../shared/utils/pagina-operaciones';
@@ -125,7 +124,13 @@ export function cuentaAdquirencia(nodo: any): string {
   providedIn: 'root'
 })
 export class OperacionesAdquirenciaService {
-  private readonly arbol = inject(TransaccionesAdquirenciaService);
+  private readonly nivelesBase = '/api/transacciones-adquirencia';
+  private readonly nivelesOptions = { withCredentials: true, headers: { 'X-Portal-Request': '1' } };
+
+  private nivelUrl(nivel: 'entidades' | 'sucursales' | 'cajas', nodeID?: string): string {
+    const nodo = nodeID?.trim();
+    return `${this.nivelesBase}/${nivel}${nodo ? `/${encodeURIComponent(nodo)}` : ''}`;
+  }
   private apiAldebaran = environment.api.aldebaran;
   private baseUrl = environment.api.kashpay;
   private apiSaldos = environment.api.saldos;
@@ -199,11 +204,25 @@ constructor(
 
 }
 
-  getSubafiliados(): Observable<any> { return this.arbol.getSubafiliados(); }
-  getSubafiliadoById(): Observable<any> { return this.arbol.getSubafiliadoById(); }
-  getEntidades(nodeID: string): Observable<any> { return this.arbol.getEntidades(nodeID); }
-  getSucursales(nodeID: string): Observable<any> { return this.arbol.getSucursales(nodeID); }
-  getCajas(nodeID: string): Observable<any> { return this.arbol.getCajas(nodeID); }
+  getSubafiliados(): Observable<any> {
+    return this.http.get(`${this.nivelesBase}/subafiliados`, this.nivelesOptions);
+  }
+
+  getSubafiliadoById(): Observable<any> {
+    return this.http.get(`${this.nivelesBase}/subafiliado-sesion`, this.nivelesOptions);
+  }
+
+  getEntidades(nodeID?: string): Observable<any> {
+    return this.http.get(this.nivelUrl('entidades', nodeID), this.nivelesOptions);
+  }
+
+  getSucursales(nodeID?: string): Observable<any> {
+    return this.http.get(this.nivelUrl('sucursales', nodeID), this.nivelesOptions);
+  }
+
+  getCajas(nodeID?: string): Observable<any> {
+    return this.http.get(this.nivelUrl('cajas', nodeID), this.nivelesOptions);
+  }
 //ESE SERVCIO ES DE PHP 
 /*getSucursales(subafiliadoId:number, entidadId:number) {
   return this.http.get(
