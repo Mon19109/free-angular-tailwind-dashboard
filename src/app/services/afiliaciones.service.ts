@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { map } from 'rxjs';
+import { map, switchMap, tap, catchError, throwError, of } from 'rxjs';
+import { ConsultaComerciosService } from './consulta-comercios.service';
 
 export interface Afiliacion {
   id?: number;
@@ -43,6 +44,7 @@ export interface AfiliacionesResponse {
 }
 @Injectable({ providedIn: 'root' })
 export class AfiliacionesService {
+  private readonly contexto = inject(ConsultaComerciosService);
   private readonly http = inject(HttpClient);
   private url(ref: string): string { return `/api/comercios/${encodeURIComponent(ref)}/afiliaciones`; }
   private checked(response: AfiliacionesResponse): AfiliacionesResponse {
@@ -92,6 +94,33 @@ export class AfiliacionesService {
     return this.http.post<ProgresoAfiliacion>(`${this.url(ref)}/finalizar`, {}, {
       withCredentials: true, headers: { 'X-Portal-Request': '1' }
     }).pipe(map(response => this.progresoVerificado(response)));
+  }
+  private readonly contextosRenovados = new Map<string, { commerce: { ref: string }; tree: { ref: string }[]; selectedIndex: number }>();
+  conservarContexto(ref: string, nodeRef: string) {
+    // Existing endpoint retains only recovery evidence, never extends authorization.
+    return this.contexto.vigenciaContexto(ref, nodeRef);
+  }
+  renovarContexto(ref: string, nodeRef: string) {
+    const key = `${ref}/${nodeRef}`;
+    const cached = this.contextosRenovados.get(key);
+    const renewal = cached ? of(cached) : this.contexto.renovarContexto(ref, nodeRef).pipe(
+      catchError(error => throwError(() => ({ status: error?.status, contextoNoConfirmado: true }))),
+      tap(response => {
+        if (response?.success !== true || !response.commerce?.ref) throw new Error('Contexto no confirmado');
+        this.contextosRenovados.set(key, response);
+      })
+    );
+    return renewal.pipe(switchMap(renewed => {
+      if (!renewed?.commerce?.ref || !Array.isArray(renewed.tree)
+        || !Number.isInteger(renewed.selectedIndex) || !renewed.tree[renewed.selectedIndex]) throw new Error('Contexto no confirmado');
+      // Reuse affiliation authorization and its structure revision. Redis reuses
+      // these newly registered bindings; no affiliation data is overwritten.
+      return this.consultarArbol(renewed.commerce.ref).pipe(map(tree => {
+        if (tree.tree.length !== renewed.tree.length || tree.tree.some((n, i) => n.ref !== renewed.tree[i].ref)) throw new Error('Árbol no confirmado');
+        this.contextosRenovados.delete(key);
+        return { ...tree, selectedIndex: renewed.selectedIndex };
+      }));
+    }));
   }
   consultar(ref: string, nodeRef?: string) {
     return this.http.get<AfiliacionesResponse>(this.url(ref), { withCredentials: true, params: nodeRef ? { nodeRef } : {} })

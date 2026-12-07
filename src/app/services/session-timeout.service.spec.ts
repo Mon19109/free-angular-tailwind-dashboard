@@ -85,4 +85,20 @@ describe('SessionTimeoutService con sesión BFF', () => {
     expect(auth.hasValidSession()).toBeFalse(); expect(service.mostrarModal()).toBeFalse();
     expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/']);
   }));
+  it('vencimiento cancela también consultas que esperan una renovación en curso', fakeAsync(() => {
+    iniciar(); tick(duration - 20000); service.mantenerSesion();
+    const request = http.expectOne('/api/auth/refresh');
+    const failed = jasmine.createSpy('espera cancelada');
+    TestBed.inject(SessionRefreshService).esperarRenovacion().subscribe({ next: () => fail('No continuar tras vencimiento'), error: failed });
+    tick(20000);
+    expect(request.cancelled).toBeTrue();expect(failed).toHaveBeenCalled();
+    expect(auth.hasValidSession()).toBeFalse();expect(service.mostrarModal()).toBeTrue();
+  }));
+  it('coordina consumidores de refresh con una sola solicitud y libera la espera al confirmar', fakeAsync(() => {
+    iniciar(); const refresh = TestBed.inject(SessionRefreshService), done = jasmine.createSpy('confirmed');
+    refresh.renovar().subscribe(); refresh.renovar().subscribe(); refresh.esperarRenovacion().subscribe(done);
+    expect(done).not.toHaveBeenCalled();http.expectOne('/api/auth/refresh').flush(active());expect(done).toHaveBeenCalledTimes(1);
+    tick(duration);
+  }));
+
 });

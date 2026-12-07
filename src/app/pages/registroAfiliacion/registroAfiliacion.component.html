@@ -69,6 +69,8 @@
 
         <p *ngIf="aviso" class="afiliacion-aviso" role="status">{{ aviso }}</p>
         <div class="afiliacion-actions">
+          <button *ngIf="errorRecuperacion" type="button" class="btn-actualizar" [disabled]="procesando || recuperandoContexto || !!resultado"
+            (click)="reintentarContexto()">Reintentar recuperación</button>
           <button *ngIf="!verificado || bloqueado" type="button" class="btn-actualizar"
             [disabled]="procesando || !!resultado" (click)="consultar()">Consultar nuevamente</button>
           <button type="button" class="btn-actualizar" [disabled]="!puedeGuardar" (click)="guardar()">
@@ -109,10 +111,11 @@
           [attr.aria-expanded]="!nodosColapsados.has(nodo.ref)" [attr.aria-label]="'Expandir o contraer ' + nodo.name">
           <i class="fa-solid" [ngClass]="nodosColapsados.has(nodo.ref) ? 'fa-chevron-right' : 'fa-chevron-down'"></i>
         </button>
-        <button type="button" class="tree-node" [class.selected]="nodoSeleccionado === nodo.ref" [class.leaf]="!nodo.hijos.length"
-          [attr.aria-current]="nodoSeleccionado === nodo.ref ? 'true' : null" [disabled]="guardando" (click)="seleccionarNodo(nodo)">
+        <button type="button" class="tree-node" [class.selected]="nodoSeleccionado === nodo.ref" [class.validated]="afiliacionCompletada(nodo)" [class.leaf]="!nodo.hijos.length"
+          [attr.aria-current]="nodoSeleccionado === nodo.ref ? 'true' : null" [disabled]="guardando || recuperandoContexto || errorRecuperacion" (click)="seleccionarNodo(nodo)">
           <i class="fa-solid" [ngClass]="nodo.levelType === 6 ? 'fa-cash-register' : 'fa-folder'"></i>
           <span>{{ nivelNodo(nodo) }} - {{ nodo.name || 'Nombre no disponible' }}</span>
+          <i *ngIf="afiliacionCompletada(nodo)" class="fa-solid fa-circle-check documentos-validados-mark" title="Afiliación completada" aria-label="Afiliación completada"></i>
         </button>
       </div>
       <ng-container *ngIf="nodo.hijos.length && !nodosColapsados.has(nodo.ref)">

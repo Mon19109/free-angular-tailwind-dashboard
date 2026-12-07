@@ -63,7 +63,7 @@ export class SessionTimeoutService {
   }
   private readonly revisar = () => this.zone.run(() => this.validarOProgramar());
   private clearTimer(): void { if (this.timer) clearTimeout(this.timer); this.timer = undefined; }
-  private cancelarRenovacion(): void { this.refreshSub?.unsubscribe(); this.refreshSub = undefined; this.renovando.set(false); }
+  private cancelarRenovacion(): void { this.refreshSub?.unsubscribe(); this.refreshSub = undefined; this.refresh.cancelar(); this.renovando.set(false); }
   private validarOProgramar(): void {
     this.clearTimer();
     if (!this.expiresAt) { this.mostrarAviso.set(false); return; }
