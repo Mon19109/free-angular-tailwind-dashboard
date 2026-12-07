@@ -124,12 +124,12 @@ export function cuentaAdquirencia(nodo: any): string {
   providedIn: 'root'
 })
 export class OperacionesAdquirenciaService {
-  private readonly nivelesBase = '/api/transacciones-adquirencia';
+  private readonly nivelesBase = '/api/operaciones-adquirencia';
   private readonly nivelesOptions = { withCredentials: true, headers: { 'X-Portal-Request': '1' } };
 
-  private nivelUrl(nivel: 'entidades' | 'sucursales' | 'cajas', nodeID?: string): string {
+  private nivelUrl(nivel: 3 | 4 | 5 | 6, nodeID?: string): string {
     const nodo = nodeID?.trim();
-    return `${this.nivelesBase}/${nivel}${nodo ? `/${encodeURIComponent(nodo)}` : ''}`;
+    return `${this.nivelesBase}/nodos${nodo ? `/${encodeURIComponent(nodo)}` : ''}/arbol?levels=${nivel}`;
   }
   private apiAldebaran = environment.api.aldebaran;
   private baseUrl = environment.api.kashpay;
@@ -205,23 +205,23 @@ constructor(
 }
 
   getSubafiliados(): Observable<any> {
-    return this.http.get(`${this.nivelesBase}/subafiliados`, this.nivelesOptions);
+    return this.http.get(this.nivelUrl(3), this.nivelesOptions);
   }
 
   getSubafiliadoById(): Observable<any> {
-    return this.http.get(`${this.nivelesBase}/subafiliado-sesion`, this.nivelesOptions);
+    return this.http.get(this.nivelUrl(3), this.nivelesOptions);
   }
 
   getEntidades(nodeID?: string): Observable<any> {
-    return this.http.get(this.nivelUrl('entidades', nodeID), this.nivelesOptions);
+    return this.http.get(this.nivelUrl(4, nodeID), this.nivelesOptions);
   }
 
   getSucursales(nodeID?: string): Observable<any> {
-    return this.http.get(this.nivelUrl('sucursales', nodeID), this.nivelesOptions);
+    return this.http.get(this.nivelUrl(5, nodeID), this.nivelesOptions);
   }
 
   getCajas(nodeID?: string): Observable<any> {
-    return this.http.get(this.nivelUrl('cajas', nodeID), this.nivelesOptions);
+    return this.http.get(this.nivelUrl(6, nodeID), this.nivelesOptions);
   }
 //ESE SERVCIO ES DE PHP 
 /*getSucursales(subafiliadoId:number, entidadId:number) {

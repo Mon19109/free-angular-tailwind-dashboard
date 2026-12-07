@@ -82,21 +82,21 @@ describe('Consulta de operaciones de adquirencia', () => {
     service.getEntidades('').subscribe();
     service.getSucursales('').subscribe();
     service.getCajas('').subscribe();
-    for (const nivel of ['subafiliado-sesion', 'entidades', 'sucursales', 'cajas']) {
-      const req = http.expectOne(`/api/transacciones-adquirencia/${nivel}`);
+    for (const nivel of [3, 4, 5, 6]) {
+      const req = http.expectOne(`/api/operaciones-adquirencia/nodos/arbol?levels=${nivel}`);
       expect(req.request.withCredentials).toBeTrue();
       req.flush([]);
     }
   });
 
-  it('consulta los descendientes con las rutas del árbol de transacciones', () => {
+  it('consulta los niveles con las rutas propias de operaciones adquirencia', () => {
     service.getSubafiliados().subscribe();
-    http.expectOne('/api/transacciones-adquirencia/subafiliados').flush([]);
+    http.expectOne('/api/operaciones-adquirencia/nodos/arbol?levels=3').flush([]);
     service.getEntidades('83').subscribe();
-    http.expectOne('/api/transacciones-adquirencia/entidades/83').flush([]);
+    http.expectOne('/api/operaciones-adquirencia/nodos/83/arbol?levels=4').flush([]);
     service.getSucursales('84').subscribe();
-    http.expectOne('/api/transacciones-adquirencia/sucursales/84').flush([]);
+    http.expectOne('/api/operaciones-adquirencia/nodos/84/arbol?levels=5').flush([]);
     service.getCajas('85').subscribe();
-    http.expectOne('/api/transacciones-adquirencia/cajas/85').flush([]);
+    http.expectOne('/api/operaciones-adquirencia/nodos/85/arbol?levels=6').flush([]);
   });
 });
