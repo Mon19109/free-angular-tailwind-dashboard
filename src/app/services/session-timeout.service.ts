@@ -93,7 +93,7 @@ export class SessionTimeoutService {
         if (!result.success || !result.authenticated || !result.expiresAt) {
           this.informarVencimiento(); return;
         }
-        this.auth.actualizarSesion(result);
+        // SessionRefreshService actualiza la autenticación antes de publicar renovada$.
       },
       error: error => {
         this.renovando.set(false);

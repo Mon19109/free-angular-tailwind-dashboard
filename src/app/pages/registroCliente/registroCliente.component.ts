@@ -21,7 +21,7 @@ import {
   Validators
 } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
-import { Subscription, Observable, defer, EMPTY, catchError, finalize, forkJoin, map, of, switchMap } from 'rxjs';
+import { Subscription, Observable, Subject, tap, take, shareReplay, throwError, defer, EMPTY, catchError, finalize, forkJoin, map, of, switchMap } from 'rxjs';
 import { UsuarioAccesoConfig } from '../preRegistro/components/accesos/step-accesos.component';
 import { StepComercioComponent } from '../preRegistro/components/comercio/step-comercio.component';
 import { StepDatosComponent } from '../preRegistro/components/datos-generales/step-datos.component';
@@ -240,6 +240,7 @@ get esPerfilConsulta11(): boolean {
   }
 
   private guardarDatosNodoBff(): void {
+    if (this.esperarContextoBff(() => this.guardarDatosNodoBff())) return;
     const ref = this.contextoBff?.commerce.ref;
     const nodeRef = this.nodoSeleccionado;
     if (!ref || !this.editandoDatosNodo || !this.puedeEditarDatosNodo || this.guardandoDatosNodo) return;
@@ -257,7 +258,7 @@ get esPerfilConsulta11(): boolean {
     const vigente = () => ref === this.contextoBff?.commerce.ref && nodeRef === this.nodoSeleccionado && consulta === this.consultaCuentaActual;
     this.guardandoDatosNodo = true;
     this.mensajeActualizacionDatos = '';
-    this.contextoService.actualizarInformacionNodo(ref, nodeRef, cambios).pipe(
+    this.operacionContextoBff(() => this.contextoService.actualizarInformacionNodo(ref, nodeRef, cambios)).pipe(
       takeUntilDestroyed(this.destroyRef), finalize(() => { if (vigente()) this.guardandoDatosNodo = false; })
     ).subscribe({
       next: response => {
@@ -341,6 +342,7 @@ get puedeEnviarCredenciales(): boolean {
 }
   
 enviarCredenciales(): void {
+    if (this.esperarContextoBff(() => this.enviarCredenciales())) return;
   if (!this.puedeEnviarCredenciales) return;
 
   const ref = this.contextoBff?.commerce.ref;
@@ -350,7 +352,7 @@ enviarCredenciales(): void {
   this.errorCredenciales = '';
   this.mensajeCredenciales = '';
 
-  this.contextoService.enviarCredencialesComercio(ref).pipe(
+  this.operacionContextoBff(() => this.contextoService.enviarCredencialesComercio(ref)).pipe(
     takeUntilDestroyed(this.destroyRef),
     finalize(() => {
       this.enviandoCredenciales = false;
@@ -729,6 +731,7 @@ enviarCredenciales(): void {
   }
 
   private consultarCuentaNodoBff(cambiosEsperados?: Record<string, unknown>): void {
+    if (this.esperarContextoBff(() => this.consultarCuentaNodoBff(cambiosEsperados), false)) return;
     const ref = this.contextoBff?.commerce.ref;
     const nodeRef = this.nodoSeleccionado;
     if (!ref || !nodeRef || !this.buscarNodo(this.arbolServicio, nodeRef)) return;
@@ -810,6 +813,7 @@ enviarCredenciales(): void {
   }
 
   private consultarRelacionNodoBff(tipo: 'pld' | 'documentos', conservarCaptura = false): void {
+    if (this.esperarContextoBff(() => this.consultarRelacionNodoBff(tipo, conservarCaptura), false)) return;
     const ref = this.contextoBff?.commerce.ref;
     const nodeRef = this.nodoSeleccionado;
     if (!ref || !nodeRef || !this.buscarNodo(this.arbolServicio, nodeRef)) return;
@@ -864,10 +868,15 @@ enviarCredenciales(): void {
       ++this.solicitudActa;
 this.cargandoActa = false;
 this.actaConsultada = '';
-      this.documentosProspecto = [];
+      conservarCaptura = conservarCaptura || this.documentosPendientesRevalidacion.has(nodeRef);
+      const capturaDocumentos = conservarCaptura ? this.documentosProspecto : [];
+      const confirmados = this.documentosConfirmadosBffPorNodo[nodeRef] ?? {};
+      if (!conservarCaptura) {
+        this.documentosProspecto = [];
+        delete this.documentosProspectoPorNodo[nodeRef];
+        delete this.documentosConfirmadosBffPorNodo[nodeRef];
+      }
       this.documentosBffConsultados = false;
-      delete this.documentosProspectoPorNodo[nodeRef];
-      delete this.documentosConfirmadosBffPorNodo[nodeRef];
       if (this.nivelSeleccionado === 'caja') return;
       this.revisionPermitidaBff = false;
       this.registroPermitidoBff = false;
@@ -888,8 +897,16 @@ this.actaConsultada = '';
           this.documentosConfirmadosBffPorNodo[nodeRef] = Object.fromEntries(this.documentosProspecto
             .filter(documento => typeof documento['ref'] === 'string' && typeof documento.status === 'string')
             .map(documento => [String(documento['ref']), String(documento.status)]));
+          for (const documento of this.documentosProspecto) {
+            const capturas = capturaDocumentos.filter(item => item['documentType'] === documento['documentType'] && item['name'] === documento['name']);
+            if (capturas.length === 1 && this.documentosProspecto.filter(item => item['documentType'] === documento['documentType']).length === 1) {
+              const anterior = capturas[0];
+              if (confirmados[String(anterior['ref'])] === documento.status) documento.status = anterior.status;
+            }
+          }
           this.documentosBffConsultados = true;
-          ++this.versionDocumentosBff;
+          this.documentosPendientesRevalidacion.delete(nodeRef);
+          if (!conservarCaptura) ++this.versionDocumentosBff;
           this.observacionesInternasCargadasBff = Object.hasOwn(respuesta, 'internalObservations')
             && (respuesta.internalObservations === null || typeof respuesta.internalObservations === 'string');
           if (!conservarCaptura) this.observacionesInternasMesaDigital = typeof respuesta.internalObservations === 'string' ? respuesta.internalObservations : '';
@@ -923,6 +940,48 @@ this.actaConsultada = '';
     }
   }
 
+  private readonly refreshSesion = inject(SessionRefreshService);
+  private documentosPendientesRevalidacion = new Set<string>();
+  private clavesCapturaDocumento: Record<string, string> = {};
+  get contextoCapturaDocumento(): string {
+    const nodo = this.clavesCapturaDocumento[this.nodoSeleccionado] ?? this.nodoSeleccionado;
+    return this.modoContextoBff ? nodo + ':' + this.versionDocumentosBff : nodo;
+  }
+  private contextoPendienteBff = false;
+  private recuperacionContextoBff?: Observable<void>;
+  private operacionesContextoBff = 0;
+  private readonly contextoLibreBff = new Subject<void>();
+  private accionContextoPendiente = false;
+  private ejecutandoAccionContexto = false;
+
+  // Posponer la invocación, antes de capturar referencias y payloads; nunca repetir un envío.
+  private esperarContextoBff(accion: () => void, escritura = true): boolean {
+    if (this.ejecutandoAccionContexto || !this.modoContextoBff || (!this.refreshSesion.renovando && !this.contextoPendienteBff && !this.recuperacionContextoBff)) return false;
+    if (this.contextoIrrecuperable || (escritura && this.accionContextoPendiente)) return true;
+    if (escritura) this.accionContextoPendiente = true;
+    this.refreshSesion.esperarRenovacion().pipe(
+      switchMap(() => this.operacionesContextoBff ? this.contextoLibreBff.pipe(take(1)) : of(undefined)),
+      switchMap(() => this.asegurarContextoBff()),
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => { if (escritura) this.accionContextoPendiente = false; })
+    ).subscribe({ next: () => { if (escritura) this.accionContextoPendiente = false; this.ejecutandoAccionContexto = true;
+      try { accion(); } finally { this.ejecutandoAccionContexto = false; } },
+      error: () => { this.mensajeObservacionesCliente = 'No fue posible recuperar el contexto. La captura se conserva; intenta nuevamente.'; } });
+    return true;
+  }
+
+  private operacionContextoBff<T>(solicitud: () => Observable<T>): Observable<T> {
+    return defer(() => {
+      this.operacionesContextoBff++;
+      return defer(solicitud).pipe(finalize(() => {
+        if (--this.operacionesContextoBff === 0) {
+          this.contextoLibreBff.next();
+          if (this.contextoPendienteBff) this.renovarContextoBff();
+        }
+      }));
+    });
+  }
+
   private nodoInicialBff = '';
   private renovandoContextoBff = false;
   private contextoIrrecuperable = false;
@@ -930,42 +989,57 @@ this.actaConsultada = '';
   private vigenciaTimer?: ReturnType<typeof setTimeout>;
 
   private renovarContextoBff(): void {
+    this.contextoPendienteBff = true;
+    if (this.operacionesContextoBff) {
+      // Retener la evidencia hasta poder revalidar sin invalidar operaciones en curso.
+      const ref = this.contextoBff?.commerce.ref, node = this.nodoSeleccionado;
+      if (ref && node) this.contextoService.vigenciaContexto(ref, node).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ error: () => {} });
+      return;
+    }
+    this.asegurarContextoBff().subscribe({ error: () => {} });
+  }
+
+  private asegurarContextoBff(): Observable<void> {
+    if (this.recuperacionContextoBff) return this.recuperacionContextoBff;
     const ref = this.contextoBff?.commerce.ref;
     const nodeRef = this.nodoSeleccionado || ref;
     const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    if (!ref || !nodeRef || !uuid.test(ref) || !uuid.test(nodeRef) || this.renovandoContextoBff) return;
+    if (!ref || !nodeRef || !uuid.test(ref) || !uuid.test(nodeRef) ) return of(undefined);
     clearTimeout(this.vigenciaTimer);
     this.renovandoContextoBff = true;
     const generation = this.consultaCuentaActual;
     const vigente = () => generation === this.consultaCuentaActual && this.contextoBff?.commerce.ref === ref
       && (this.nodoSeleccionado || ref) === nodeRef;
-    const fallo = (error?: { status?: number }) => {
+    const fallo = (error?: { status?: number; error?: { code?: string } }) => {
       if (!vigente()) return;
-      if ([401, 403, 404].includes(error?.status ?? 0)) {
+      if ((error?.status === 401 && !this.sesionPortal.hasValidSession()) ||
+          ['COMERCIOS_FORBIDDEN', 'COMERCIOS_RESOURCE_FORBIDDEN', 'COMERCIOS_REFERENCE_NOT_FOUND'].includes(error?.error?.code ?? '')) {
         this.contextoIrrecuperable = true;
         this.errorContexto = 'La selección ya no puede verificarse. Selecciona nuevamente el comercio autorizado.';
       } else {
         this.mensajeObservacionesCliente = 'No fue posible verificar el contexto temporalmente. La captura se conserva.';
       }
     };
-    this.contextoService.vigenciaContexto(ref, nodeRef).pipe(
+    const recuperacion = this.refreshSesion.esperarRenovacion().pipe(
+      switchMap(() => this.contextoService.vigenciaContexto(ref, nodeRef)),
       switchMap(state => {
         if (!vigente()) return EMPTY;
         if (!state.success || !Number.isFinite(state.expiresAt)) throw new Error('Vigencia inválida');
         if (state.valid && state.expiresAt > Date.now()) {
           this.vigenciaTimer = setTimeout(() => { if (this.contextoBff?.commerce.ref === ref) this.renovarContextoBff(); }, state.expiresAt - Date.now() + 25);
-          return EMPTY;
+          this.contextoPendienteBff = false;
+          return of(null);
         }
         return this.contextoService.renovarContexto(ref, nodeRef);
       }),
-      finalize(() => { this.renovandoContextoBff = false; }), takeUntilDestroyed(this.destroyRef)
-    ).subscribe({
-      next: result => {
-        if (!vigente()) return;
+      tap(result => {
+        if (!result || !vigente()) return;
         const selected = Array.isArray(result?.tree) && Number.isInteger(result.selectedIndex)
           ? result.tree[result.selectedIndex]?.ref : undefined;
         if (!result.success || !uuid.test(result.commerce?.ref ?? '') || result.commerce.ref === ref ||
-            !selected || !uuid.test(selected) || result.tree.some(n => !uuid.test(n.ref))) { fallo(); return; }
+            !selected || !uuid.test(selected) || result.tree.some(n => !uuid.test(n.ref))) throw new Error('Contexto renovado inválido');
+        const aliases = result.referencesMap;
+        if (!aliases || aliases[nodeRef] !== selected || aliases[ref] !== result.commerce.ref) throw new Error('Mapa de referencias no confirmado');
         // Replace only navigation capabilities; preserve forms, current step and draft text.
         this.consultaArbolBff?.unsubscribe();
         this.consultaCuentaBff?.unsubscribe();
@@ -975,6 +1049,27 @@ this.actaConsultada = '';
         this.cargandoCuentaComercio = false;
         this.cargandoArbol = false;
         this.cargandoSiprelad = false;
+        const remap = <T>(values: Record<string, T>): Record<string, T> => Object.fromEntries(
+          Object.entries(values).filter(([key]) => !!aliases[key]).map(([key, value]) => [aliases[key], value]));
+        const textoActa = this.textoActa;
+        this.clavesCapturaDocumento = Object.fromEntries(Object.entries(aliases).map(([oldRef, newRef]) =>
+          [newRef, this.clavesCapturaDocumento[oldRef] ?? oldRef]));
+        this.textosActa = Object.fromEntries(Object.entries(this.textosActa).flatMap(([key, value]) => {
+          const [root, node] = key.split(':');
+          return aliases[root] && aliases[node] ? [[`${aliases[root]}:${aliases[node]}`, value]] : [];
+        }));
+        this.pasosCompletados = new Set([...this.pasosCompletados].flatMap(key => {
+          const [node, step] = key.split(':');
+          return aliases[node] ? [`${aliases[node]}:${step}`] : [];
+        }));
+        this.pldPorNodo = remap(this.pldPorNodo);
+        this.comercioPorNodo = remap(this.comercioPorNodo);
+        this.datosPorNodo = remap(this.datosPorNodo);
+        this.accesosPorNodo = remap(this.accesosPorNodo);
+        this.liquidacionPorNodo = remap(this.liquidacionPorNodo);
+        this.documentosProspectoPorNodo = remap(this.documentosProspectoPorNodo);
+        this.documentosConfirmadosBffPorNodo = remap(this.documentosConfirmadosBffPorNodo);
+        this.nodosColapsados = new Set([...this.nodosColapsados].filter(id => aliases[id]).map(id => aliases[id]));
         this.contextoBff = { ...this.contextoBff!, commerce: { ...this.contextoBff!.commerce, ref: result.commerce.ref } };
        this.arbolServicio = this.arbolPlanoPorProfundidad(
   result.tree.map(n => ({
@@ -988,18 +1083,28 @@ this.actaConsultada = '';
  this.nodoSeleccionado = selected;
         this.nodoInicialBff = selected;
         this.contextoSeleccionado.idComercio = selected;
-        this.documentosProspectoPorNodo = {};
-        this.documentosConfirmadosBffPorNodo = {};
+        this.textoActa = textoActa;
+        this.documentosPendientesRevalidacion.add(selected);
+        this.contextoPendienteBff = false;
         this.errorContexto = '';
+        this.errorArbol = '';
         this.contextoIrrecuperable = false;
+        // Revalidar documentos al terminar el reemplazo de capacidades.
         this.consultarRelacionNodoBff('documentos', true);
         this.contextoSinRecarga = result.commerce.ref + '/' + selected;
         void this.router.navigate([], { relativeTo: this.route, replaceUrl: true,
           queryParams: { ref: result.commerce.ref, nodeRef: selected } }).catch(() => {
             this.mensajeObservacionesCliente = 'El contexto se recuperó, pero no fue posible actualizar la dirección de navegación.';
           });
-      }, error: fallo
-    });
+      }),
+      map(() => undefined),
+      catchError(error => { fallo(error); return throwError(() => error); }),
+      finalize(() => { this.renovandoContextoBff = false; this.recuperacionContextoBff = undefined; }),
+      takeUntilDestroyed(this.destroyRef),
+      shareReplay({ bufferSize: 1, refCount: true })
+    );
+    this.recuperacionContextoBff = recuperacion;
+    return recuperacion;
   }
 
   private cargarContextoBff(): void {
@@ -1447,6 +1552,7 @@ get puedeFinalizarDocumentosBff(): boolean {
   }
 
   private consultarArbolEdicion(): void {
+    if (this.esperarContextoBff(() => this.consultarArbolEdicion(), false)) return;
     if (this.modoContextoBff) {
       const ref = this.contextoBff?.commerce.ref;
       if (!ref || this.contextoBff?.capabilities['tree'] !== true) return;
@@ -1456,7 +1562,7 @@ get puedeFinalizarDocumentosBff(): boolean {
       this.nodoSeleccionado = '';
       this.cargandoArbol = true;
       this.errorArbol = '';
-      this.consultaArbolBff = this.contextoService.consultarArbol(ref).pipe(
+      this.consultaArbolBff = this.operacionContextoBff(() => this.contextoService.consultarArbol(ref)).pipe(
         map(response => {
           if (!response.success || !Array.isArray(response.tree)) throw new Error('Árbol inválido');
           const seen = new Set<string>();
@@ -2640,6 +2746,7 @@ if (this.modoContextoBff) {
   }
 
   private registrarClienteBff(revisionGuardada = false): void {
+    if (this.esperarContextoBff(() => this.registrarClienteBff(revisionGuardada))) return;
     const ref = this.contextoBff?.commerce.ref;
     const nodeRef = this.nodoSeleccionado;
     if (!ref || this.registrosConfirmadosBff.has(ref) || !this.mostrarRegistrarClienteDocumentos || !this.puedeFinalizarDocumentosBff) return;
@@ -2751,7 +2858,7 @@ if (this.modoContextoBff) {
     return defer(() => {
       if (!this.procesandoRevisionDocumental) this.modalRegistro.visible = false;
       this.operacionesDocumentales++;
-      return defer(solicitud).pipe(
+      return this.operacionContextoBff(solicitud).pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => { liberar(); this.operacionesDocumentales--; })
       );
@@ -2759,7 +2866,7 @@ if (this.modoContextoBff) {
   }
 
   private consultaDuranteOperacion<T>(solicitud: () => Observable<T>): Observable<T> {
-    return this.procesandoRevisionDocumental ? this.operacionDocumental(solicitud) : defer(solicitud);
+    return this.procesandoRevisionDocumental ? this.operacionDocumental(solicitud) : this.operacionContextoBff(solicitud);
   }
 
   cerrarModalRegistro(): void {
@@ -2892,6 +2999,7 @@ if (this.modoContextoBff) {
   }
 
   subirDocumentoFaltante({ archivo, documento }: { archivo: File; documento: DocumentoRequerido }): void {
+    if (this.esperarContextoBff(() => this.subirDocumentoFaltante({ archivo, documento }))) return;
     if (this.modoContextoBff ? !this.puedeSubirDocumentoBff : !this.esMesaDigitalSesion) return;
     if (this.procesandoRevisionDocumental || this.subiendoDocumento || this.cargandoDocumentosProspecto || this.cargandoCuentaComercio) return;
     this.mensajeCargaDocumento = '';
@@ -3098,6 +3206,7 @@ if (this.modoContextoBff) {
     return this.progresoMD.nodes.filter(n=>n.pending.length).map(n=>`${n.name || 'Nodo'}: documentos ${n.pending.join(', ')}`).join('; ');
   }
   continuarRevisionMD(): void {
+    if (this.esperarContextoBff(() => this.continuarRevisionMD())) return;
     if (this.procesandoRevisionDocumental) return;
     if(!this.accionRevisionMD || this.guardandoRevisionDocumentos || this.registrandoCliente) return;
     if(this.accionRevisionMD==='Continuar') {
@@ -3168,6 +3277,7 @@ if (this.modoContextoBff) {
     return `${day}/${month}/${year}`;
   }
   capturarFechaCatalogo({ ref, fecha }: { ref: string; fecha: string }): void {
+    if (this.esperarContextoBff(() => this.capturarFechaCatalogo({ ref, fecha }))) return;
     if (this.procesandoRevisionDocumental || this.consultandoFechaCatalogo === this.claveActa
       || this.documentacionSoloConsulta || !this.puedeRevisarDocumentosBff || !this.catalogosConFecha.includes(ref)) return;
     const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(fecha);
@@ -3232,6 +3342,7 @@ private solicitudActa = 0;
   
 
 guardarInformacionActa(): void {
+    if (this.esperarContextoBff(() => this.guardarInformacionActa())) return;
   if (this.procesandoRevisionDocumental) return;
   if (
     !this.mostrarActaConstitutiva ||
@@ -3424,6 +3535,7 @@ private consultarInformacionActa(): void {
   }
 
   private guardarRevisionBff(avanzar: boolean, alGuardar?: () => void): void {
+    if (this.esperarContextoBff(() => this.guardarRevisionBff(avanzar, alGuardar))) return;
     const ref = this.contextoBff?.commerce.ref;
     const nodeRef = this.nodoSeleccionado;
     if (!ref || this.registrandoCliente || !this.puedeRevisarDocumentosBff) return;
@@ -3484,6 +3596,7 @@ private consultarInformacionActa(): void {
   }
 
   private enviarObservacionesBff(): void {
+    if (this.esperarContextoBff(() => this.enviarObservacionesBff())) return;
     const ref = this.contextoBff?.commerce.ref;
     const nodeRef = this.nodoSeleccionado;
     if (!ref || !this.puedeNotificarBff) return;

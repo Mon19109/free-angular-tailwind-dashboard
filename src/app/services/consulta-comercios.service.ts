@@ -148,9 +148,9 @@ export class ConsultaComerciosService {
       `/api/comercios/${encodeURIComponent(ref)}/nodos/${encodeURIComponent(nodeRef)}/vigencia-contexto`, { withCredentials: true });
   }
 
-  renovarContexto(ref: string, nodeRef: string): Observable<ComercioArbolResponse & { commerce: { ref: string }; selectedIndex: number }> {
+  renovarContexto(ref: string, nodeRef: string): Observable<ComercioArbolResponse & { commerce: { ref: string }; selectedIndex: number; referencesMap?: Record<string, string> }> {
     if (!this.referenciasValidas(ref, nodeRef)) return throwError(() => new Error('Referencia no válida'));
-    return this.http.post<ComercioArbolResponse & { commerce: { ref: string }; selectedIndex: number }>(
+    return this.http.post<ComercioArbolResponse & { commerce: { ref: string }; selectedIndex: number; referencesMap?: Record<string, string> }>(
       `/api/comercios/${encodeURIComponent(ref)}/nodos/${encodeURIComponent(nodeRef)}/renovar-contexto`, {},
       { withCredentials: true, headers: new HttpHeaders({ 'X-Portal-Request': '1' }) });
   }

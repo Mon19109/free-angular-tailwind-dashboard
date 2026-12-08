@@ -1,6 +1,9 @@
+import { SessionRefreshService } from '../../services/session-refresh.service';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { ProcessingOverlayComponent } from '../../shared/components/processing-overlay/processing-overlay.component';
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
+import { Component, DestroyRef, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../services/auth.service';
 import { Router } from '@angular/router';
@@ -48,6 +51,10 @@ interface Comercio {
 styleUrls: ['./dashboardPreregistroClientes.component.css']
 })
 export class DashboardPreregistroClientesComponent {
+  private readonly destroyRef = inject(DestroyRef);
+  private consultaLista?: Subscription;
+  private ultimaBusqueda?: Parameters<ConsultaComerciosService['buscarComercios']>[0];
+
 
   readonly pasosPreregistro = [
  
@@ -85,6 +92,7 @@ totalesPorPaso: Record<number, number | null> = {};
   private auth: AuthService
 ) {
   this.buscar();
+    inject(SessionRefreshService).renovada$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.buscar(true));
 }
 
   readonly niveles = [
@@ -297,22 +305,26 @@ private cargarTotalesPasos(): void {
   this.aplicarFiltroNivel();
 }
 
-  buscar(): void {
+  buscar(conservarVista = false): void {
+    this.consultaLista?.unsubscribe();
   this.cargando = true;
   this.errorConsulta = '';
 
-  this.consultaComerciosService.buscarComercios({
+  const filtros = conservarVista && this.ultimaBusqueda ? this.ultimaBusqueda : {
     nameCommerce: '',
     rfc: '',
     email: '',
     status: ''
-  }).subscribe({
+  };
+    this.ultimaBusqueda = { ...filtros };
+    this.consultaLista = this.consultaComerciosService.buscarComercios(filtros).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
     next: respuesta => {
       if (respuesta.success === false) {
         this.errorConsulta =
           respuesta.error?.message ||
           'No fue posible consultar los comercios.';
 
+        if (conservarVista) { this.cargando = false; return; }
         this.comercios = [];
         this.resultados = [];
         this.totalesPorPaso = {};
@@ -327,13 +339,14 @@ private cargarTotalesPasos(): void {
       this.comercios = this.ordenarComoArbol(normalizados);
 
       this.cargarTotalesPasos();
-      this.aplicarFiltroNivel();
+      this.aplicarFiltroNivel(conservarVista);
 
       this.cargando = false;
     },
     error: () => {
       this.errorConsulta = 'No fue posible consultar los comercios.';
-      this.comercios = [];
+      if (conservarVista) { this.cargando = false; return; }
+        this.comercios = [];
       this.resultados = [];
       this.totalesPorPaso = {};
       this.cargando = false;
@@ -365,7 +378,7 @@ limpiar(): void {
   return true;
 }
 
-private aplicarFiltroNivel(): void {
+private aplicarFiltroNivel(conservarVista = false): void {
   this.resultados = this.ordenarComoArbol(
     this.comercios.filter(comercio => {
       const pasoComercio = this.obtenerPasoPorEstatus(
@@ -425,7 +438,7 @@ private aplicarFiltroNivel(): void {
     })
   );
 
-  this.paginaActual = 1;
+  if (!conservarVista) this.paginaActual = 1;
   this.accionesAbiertas = null;
 }
 

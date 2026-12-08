@@ -388,7 +388,7 @@
               [permitirAgregarDocumento]="modoContextoBff ? puedeSubirDocumentoBff : (esMesaDigitalSesion && !!commerceID && !cargandoDocumentosProspecto && !cargandoCuentaComercio)"
               [documentosDisponibles]="documentosDisponiblesParaSubir"
               [subiendoDocumento]="subiendoDocumento"
-              [contextoDocumento]="modoContextoBff ? nodoSeleccionado + ':' + versionDocumentosBff : nodoSeleccionado"
+              [contextoDocumento]="contextoCapturaDocumento"
               [mensajeCargaDocumento]="mensajeCargaDocumento"
               (subirDocumento)="subirDocumentoFaltante($event)"
               [documentosCargados]="documentosCargados"

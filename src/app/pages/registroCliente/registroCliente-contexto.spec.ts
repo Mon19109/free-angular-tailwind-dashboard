@@ -1,7 +1,7 @@
 import { SessionRefreshService } from '../../services/session-refresh.service';
 import { AuthService } from '../../services/auth.service';
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpClient, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
@@ -32,6 +32,33 @@ describe('Registro Cliente con contexto BFF', () => {
     }
     http.verify();
   });
+  it('no reemplaza referencias durante una escritura; recupera al terminar sin repetirla', () => {
+    http.expectOne(`/api/comercios/${ref}/contexto`).flush(response());
+    component.nodoSeleccionado = ref;
+    (component as any).operacionContextoBff(() => TestBed.inject(HttpClient).put('/api/comercios/escritura-fixture', {})).subscribe();
+    const write = http.expectOne('/api/comercios/escritura-fixture');
+    TestBed.inject(SessionRefreshService).renovar().subscribe();
+    http.expectOne('/api/auth/refresh').flush({ success: true, authenticated: true, expiresAt: Date.now() + 600000 });
+    http.expectOne(`/api/comercios/${ref}/nodos/${ref}/vigencia-contexto`).flush({ success: true, valid: false, expiresAt: Date.now() - 1 });
+    http.expectNone(r => r.url.endsWith('/renovar-contexto'));
+    write.flush({ success: true });
+    http.expectOne(`/api/comercios/${ref}/nodos/${ref}/vigencia-contexto`).flush({ success: true, valid: true, expiresAt: Date.now() + 600000 });
+    http.expectNone('/api/comercios/escritura-fixture');
+  });
+
+  it('permite reintentar un error temporal de vigencia conservando captura', () => {
+    http.expectOne(`/api/comercios/${ref}/contexto`).flush(response()); component.nodoSeleccionado = ref;
+    component.datosForm.controls.nombreComercial.setValue('Sin guardar');
+    (component as any).renovarContextoBff();
+    http.expectOne(`/api/comercios/${ref}/nodos/${ref}/vigencia-contexto`).flush({}, { status: 503, statusText: 'Unavailable' });
+    const action = jasmine.createSpy();
+    (component as any).esperarContextoBff(action);
+    http.expectOne(`/api/comercios/${ref}/nodos/${ref}/vigencia-contexto`).flush({ success: true, valid: true, expiresAt: Date.now() + 600000 });
+    expect(action).toHaveBeenCalledTimes(1);
+    expect(component.datosForm.controls.nombreComercial.value).toBe('Sin guardar');
+    expect((component as any).contextoIrrecuperable).toBeFalse();
+  });
+
   it('referencias vigentes conservan pantalla y captura, sin POST de recuperación ni duplicados', fakeAsync(() => {
     http.expectOne(`/api/comercios/${ref}/contexto`).flush(response());
     component.nodoSeleccionado = ref; component.seccionAbierta = 'documentos'; component.pasoActual = 3;
@@ -71,7 +98,12 @@ describe('Registro Cliente con contexto BFF', () => {
     component.observacionesClienteMesaDigital = 'Captura pendiente';
     component.emailNotificacionMesaDigital = 'manual@example.test';
     component.datosForm.controls.nombreComercial.setValue('Nombre editable');
-    renewal.flush({ success: true, commerce: { ref: freshRef }, selectedIndex: 1,
+    component.nodosColapsados = new Set([ref]);
+    component.pasosCompletados = new Set([other + ":datos"]);
+    const contextoDocumento = component.contextoCapturaDocumento;
+    component.documentosProspecto = [{ ref: 'old-doc', name: 'Documento', documentType: '1', status: 'APPROVED' }];
+    (component as any).documentosConfirmadosBffPorNodo[other] = { 'old-doc': 'PENDING' };
+    renewal.flush({ success: true, commerce: { ref: freshRef }, selectedIndex: 1, referencesMap: { [ref]: freshRef, [other]: freshNode },
       tree: [{ ref: freshRef, levelType: 4, depth: 0 }, { ref: freshNode, levelType: 5, depth: 1 }] });
     expect(navigate).toHaveBeenCalledWith([], jasmine.objectContaining({ replaceUrl: true,
       queryParams: { ref: freshRef, nodeRef: freshNode } }));
@@ -79,7 +111,12 @@ describe('Registro Cliente con contexto BFF', () => {
     http.expectNone(`/api/comercios/${freshRef}/contexto`);
     http.expectNone(`/api/comercios/${freshRef}/arbol`);
     expect(component.nodoSeleccionado).toBe(freshNode);
-    http.expectOne(`/api/comercios/${freshRef}/nodos/${freshNode}/documentos`).flush({ success: true, documents: [], internalObservations: 'Servidor', permissions: { notificationEmail: 'server@example.test' } });
+    http.expectOne(`/api/comercios/${freshRef}/nodos/${freshNode}/documentos`).flush({ success: true, documents: [{ ref: 'new-doc', name: 'Documento', documentType: '1', status: 'PENDING' }], internalObservations: 'Servidor', permissions: { notificationEmail: 'server@example.test' } });
+    expect(component.contextoCapturaDocumento).toBe(contextoDocumento);
+    expect(component.nodosColapsados.has(freshRef)).toBeTrue();
+    expect(component.pasosCompletados.has(freshNode + ":datos")).toBeTrue();
+    expect(component.documentosProspecto[0].status).toBe('APPROVED');
+    expect(component.documentosProspecto[0]['ref']).toBe('new-doc');
     expect(component.seccionAbierta).toBe('documentos'); expect(component.pasoActual).toBe(3);
     expect(component.observacionesClienteMesaDigital).toBe('Captura pendiente');
     expect(component.emailNotificacionMesaDigital).toBe('manual@example.test');

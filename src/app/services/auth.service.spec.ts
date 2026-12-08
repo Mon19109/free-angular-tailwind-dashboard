@@ -97,6 +97,16 @@ describe('AuthService con BFF', () => {
     http.expectOne('/api/auth/me').flush({}, { status: 503, statusText: 'Unavailable' });
     expect(auth.hasValidSession()).toBeFalse();
   });
+  for (const fallo of [false, true]) it(`/me tardío ${fallo ? 'fallido' : 'exitoso'} conserva la sesión renovada también para los guards`, () => {
+    auth.actualizarSesion(active()); let result: any;
+    auth.validarSesion().subscribe(value => result = value); const old = http.expectOne('/api/auth/me');
+    const renewed = { ...active(), expiresAt: Date.now() + 900000 };
+    auth.actualizarSesion(renewed);
+    if (fallo) old.flush({}, { status: 401, statusText: 'Unauthorized' });
+    else old.flush({ success: false, authenticated: false });
+    expect(result.authenticated).toBeTrue(); expect(result.expiresAt).toBe(renewed.expiresAt);
+    expect(auth.hasValidSession()).toBeTrue();
+  });
   it('una respuesta /me anterior al logout no reactiva la sesión', () => {
     auth.actualizarSesion(active());
     auth.validarSesion().subscribe(); const me = http.expectOne('/api/auth/me');

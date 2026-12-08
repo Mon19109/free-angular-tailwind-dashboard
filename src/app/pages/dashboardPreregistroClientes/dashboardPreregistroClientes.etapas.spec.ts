@@ -1,10 +1,13 @@
-import { of } from 'rxjs';
+import { TestBed } from '@angular/core/testing';
+import { SessionRefreshService } from '../../services/session-refresh.service';
+import { EMPTY, of } from 'rxjs';
 import { DashboardPreregistroClientesComponent } from './dashboardPreregistroClientes.component';
 
 describe('Dashboard: nueve etapas con accesos 36',()=>{
  it('contadores, filtros y etiquetas comparten equivalencias sin recuperar 25 ni mezclar 30/35',()=>{
   const api={buscarComercios:jasmine.createSpy().and.returnValue(of({success:true,commerces:[]}))};
-  const c:any=new DashboardPreregistroClientesComponent({} as any,api as any,{} as any,{} as any);
+  TestBed.configureTestingModule({ providers: [{ provide: SessionRefreshService, useValue: { renovada$: EMPTY } }] });
+  const c:any=TestBed.runInInjectionContext(() => new DashboardPreregistroClientesComponent({} as any,api as any,{} as any,{} as any));
   const statuses=['26','30','35','31','33','36','PENDIENTE_ACCESOS_A_PLATAFORMA','34','PENDIENTE_FIRMA_CONTRATO','19','PENDIENTE_AUTORIZACION_CORE','25'];
   c.comercios=statuses.map((status,i)=>({idComercio:String(i),nivel:'Sucursal',nombreComercial:'Fixture',statusOriginal:status}));
   c.cargarTotalesPasos();

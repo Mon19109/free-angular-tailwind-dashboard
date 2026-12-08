@@ -1,6 +1,9 @@
+import { SessionRefreshService } from '../../services/session-refresh.service';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { ProcessingOverlayComponent } from '../../shared/components/processing-overlay/processing-overlay.component';
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
+import { Component, DestroyRef, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../services/auth.service';
 import { Router } from '@angular/router';
@@ -47,6 +50,10 @@ interface Comercio {
   styleUrls: ['./consultaComercios.component.css']
 })
 export class ConsultaComerciosComponent {
+  private readonly destroyRef = inject(DestroyRef);
+  private consultaLista?: Subscription;
+  private ultimaBusqueda?: Parameters<ConsultaComerciosService['buscarComercios']>[0];
+
   // Temporal: habilitar solo después de migrar edición y caja al BFF.
   readonly accionesInternasHabilitadas = false;
   get mostrarAcciones(): boolean { return [2, 3, 4, 5].includes(this.obtenerIdRolSesion()); }
@@ -58,6 +65,7 @@ export class ConsultaComerciosComponent {
     private auth: AuthService
   ) {
     this.buscar();
+    inject(SessionRefreshService).renovada$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.buscar(true));
   }
 
 readonly niveles = [
@@ -206,36 +214,41 @@ readonly niveles = [
     this.buscar();
   }
 
-  buscar(): void {
+  buscar(conservarVista = false): void {
+    this.consultaLista?.unsubscribe();
     this.cargando = true;
     this.errorConsulta = '';
-    this.consultaComerciosService.buscarComercios({
+    const filtros = conservarVista && this.ultimaBusqueda ? this.ultimaBusqueda : {
       nameCommerce: this.filtros.nombre.trim(),
       rfc: this.filtros.rfc.trim(),
       email: this.filtros.correo.trim(),
       status: this.filtros.nivel === 'prospectos' ? 'PROSPECTO_ADMIN'
         : this.soloPendientesAutorizacionCore ? 'PENDIENTE AUTORIZACIÓN CORE' : '',
-    }).subscribe({
+    };
+    this.ultimaBusqueda = { ...filtros };
+    this.consultaLista = this.consultaComerciosService.buscarComercios(filtros).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: respuesta => {
         if (respuesta.success === false) {
           this.errorConsulta = respuesta.error?.message || 'No fue posible consultar los comercios.';
-          this.comercios = [];
-          this.aplicarFiltroNivel();
+          if (conservarVista) { this.cargando = false; return; }
+        this.comercios = [];
+          this.aplicarFiltroNivel(conservarVista);
           this.cargando = false;
           return;
         }
 
         this.comercios = this.ordenarComoArbol(this.normalizarComerciosApi(respuesta.commerces ?? []));
-        if (this.filtros.nivel !== 'todos' && !this.soloPendientesRevision && !this.tieneComerciosPorNivel(this.filtros.nivel)) {
+        if (!conservarVista && this.filtros.nivel !== 'todos' && !this.soloPendientesRevision && !this.tieneComerciosPorNivel(this.filtros.nivel)) {
           this.filtros.nivel = 'todos';
         }
-        this.aplicarFiltroNivel();
+        this.aplicarFiltroNivel(conservarVista);
         this.cargando = false;
       },
       error: () => {
         this.errorConsulta = 'No fue posible consultar los comercios.';
+        if (conservarVista) { this.cargando = false; return; }
         this.comercios = [];
-        this.aplicarFiltroNivel();
+        this.aplicarFiltroNivel(conservarVista);
         this.cargando = false;
       }
     });
@@ -271,9 +284,9 @@ readonly niveles = [
     return true;
   }
 
-  private aplicarFiltroNivel(): void {
+  private aplicarFiltroNivel(conservarVista = false): void {
     const nivel = this.filtros.nivel;
-    this.limpiarFiltrosNoAplicables();
+    if (!conservarVista) this.limpiarFiltrosNoAplicables();
     this.resultados = this.ordenarComoArbol(this.comercios.filter(comercio => {
       const coincideNivel = nivel === 'todos' || nivel === 'pendientes' || nivel === 'pendiente-core'
         || (nivel === 'prospectos' ? this.esProspectoAdmin(comercio) : this.normalizarNivel(comercio.nivel) === nivel);
@@ -282,7 +295,7 @@ readonly niveles = [
         && (!this.soloPendientesRevision || this.esPendienteRevision(comercio.statusOriginal))
         && (!this.soloPendientesAutorizacionCore || this.esPendienteAutorizacionCore(comercio.statusOriginal));
     }));
-    this.paginaActual = 1;
+    if (!conservarVista) this.paginaActual = 1;
     this.accionesAbiertas = null;
   }
 

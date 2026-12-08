@@ -1,3 +1,4 @@
+import { SessionRefreshService } from '../../services/session-refresh.service';
 import { Component, DestroyRef, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { A11yModule } from '@angular/cdk/a11y';
@@ -36,6 +37,7 @@ export class DashboardComponent {
   readonly reportes = signal<ReportRow[]>([]);
   readonly balanceAhorro = signal<BalanceAmounts[]>([]);
   hoveredAdquirenciaBalance: 'available' | 'pending' = 'available';
+  private readonly refresh = inject(SessionRefreshService);
   private readonly dashService = inject(DashboardService);
   private readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
@@ -45,7 +47,10 @@ export class DashboardComponent {
     return [8, 9, 11].includes(Number(this.auth.getUserData().idPerfil));
   }
   cerrarModalImagen(): void { this.mostrarModalImagen = false; }
-  ngOnInit(): void { this.cargarDatosIniciales(); }
+  ngOnInit(): void {
+    this.cargarDatosIniciales();
+    this.refresh.renovada$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.cargarDatosIniciales());
+  }
 
   get showEmision(): boolean { return this.capabilities()?.emision === true; }
   get showAdquirencia(): boolean { return this.capabilities()?.adquirencia === true; }

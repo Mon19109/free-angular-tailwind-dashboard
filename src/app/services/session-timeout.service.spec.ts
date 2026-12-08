@@ -68,6 +68,7 @@ describe('SessionTimeoutService con sesión BFF', () => {
   it('un 401 privado invalida la sesión y muestra el modal', fakeAsync(() => {
     iniciar(); TestBed.inject(HttpClient).get('/api/account/balance').subscribe({ error: () => undefined });
     http.expectOne('/api/account/balance').flush({}, { status: 401, statusText: 'Unauthorized' });
+    http.expectOne('/api/auth/me').flush({ success: false, authenticated: false });
     expect(service.mostrarModal()).toBeTrue(); expect(auth.hasValidSession()).toBeFalse();
   }));
   it('un SMS incorrecto no abre el modal de sesión vencida', fakeAsync(() => {

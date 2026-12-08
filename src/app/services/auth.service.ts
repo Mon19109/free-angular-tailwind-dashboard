@@ -16,6 +16,7 @@ export class AuthService {
   readonly authStatus$ = this.authStatusSubject.asObservable();
   private session: PortalSession | null = null;
   private version = 0;
+  private identityVersion = 0;
   private consulta?: Observable<PortalSession>;
   movilEncrip = '';
 
@@ -28,6 +29,8 @@ export class AuthService {
   }
   obtenerIp(): Observable<string> { return of(''); }
   hasValidSession(): boolean { return this.session?.authenticated === true && (this.session.expiresAt ?? 0) > Date.now(); }
+  getSessionIdentityVersion(): number { return this.identityVersion; }
+  getSessionVersion(): number { return this.version; }
   getSessionExpiry(): number { return this.session?.expiresAt ?? 0; }
   getUserData(): any { return this.hasValidSession() ? { ...this.session?.usuario } : {}; }
   /** Lee únicamente el usuario confirmado por el servidor, sin almacenamiento persistente. */
@@ -39,6 +42,7 @@ export class AuthService {
   getToken(): string | null { return null; }
   getRefreshToken(): string | null { return null; }
   clearSession(): void {
+    this.identityVersion++;
     this.version++;
     this.consulta = undefined;
     this.session = null;
@@ -48,10 +52,10 @@ export class AuthService {
     if (!this.consulta) {
       const version = this.version;
       const request = this.http.get<PortalSession>('/api/auth/me').pipe(
-        map(value => version === this.version ? this.actualizarSesion(value) : { success: false, authenticated: false }),
+        map(value => version === this.version ? this.actualizarSesion(value) : this.sesionConfirmadaActual()),
         catchError(() => {
           if (version === this.version) this.clearSession();
-          return of({ success: false, authenticated: false });
+          return of(this.sesionConfirmadaActual());
         }),
         finalize(() => { if (this.consulta === request) this.consulta = undefined; }),
         shareReplay({ bufferSize: 1, refCount: true }),
@@ -59,6 +63,9 @@ export class AuthService {
       this.consulta = request;
     }
     return this.consulta;
+  }
+  private sesionConfirmadaActual(): PortalSession {
+    return this.hasValidSession() ? this.session! : { success: false, authenticated: false };
   }
   actualizarSesion(value: PortalSession): PortalSession {
     if (value?.success !== true || value.authenticated !== true || !Number.isFinite(value.expiresAt) || value.expiresAt! <= Date.now()) {
@@ -94,6 +101,7 @@ export class AuthService {
   completeSmsValidation(): void { /* El servidor valida SMS; no hay activación local. */ }
   logout(): Observable<any> {
     return defer(() => {
+      this.identityVersion++;
       this.version++;
       this.consulta = undefined;
       return this.http.post<{ success: boolean }>('/api/auth/logout', {}).pipe(

@@ -1,6 +1,7 @@
+import { SessionRefreshService } from '../../services/session-refresh.service';
 import { AuthService } from '../../services/auth.service';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { EMPTY, of, throwError } from 'rxjs';
 import { ConsultaComerciosComponent } from './consultaComercios.component';
 import { ConsultaComerciosService } from '../../services/consulta-comercios.service';
 import { RecuperarCuentaService } from '../../services/recuperarCuenta.service';
@@ -9,12 +10,13 @@ import { Router } from '@angular/router';
 const auth = { hasValidSession: () => true, getUserData: () => ({ idRol: 2 }) } as unknown as AuthService;
 
 describe('Filtro de pendientes de revisión', () => {
+  beforeEach(() => TestBed.configureTestingModule({ providers: [{ provide: SessionRefreshService, useValue: { renovada$: EMPTY } }] }));
   function crear(statuses: unknown[], router = {} as Router): ConsultaComerciosComponent {
     const service = { buscarComercios: () => of({ commerces: statuses.map((status, index) => ({
       status: String(status), ref: `ref-${index}`, displayId: `COM.${index}`, nameCommerce: `Comercio ${index}`, nivel: 'Entidad', jerarquia: `Entidad ${index + 1}`
     })) }) };
-    return new ConsultaComerciosComponent(router,
-      service as unknown as ConsultaComerciosService, {} as RecuperarCuentaService, auth);
+    return TestBed.runInInjectionContext(() => new ConsultaComerciosComponent(router,
+      service as unknown as ConsultaComerciosService, {} as RecuperarCuentaService, auth));
   }
 
   it('acepta textos con y sin acento y el código 27 numérico o texto', () => {
@@ -53,8 +55,8 @@ describe('Filtro de pendientes de revisión', () => {
       commerces: records.filter(record => !filters.status || record.status === filters.status)
     }));
     const router = jasmine.createSpyObj<Router>('Router', ['navigate']);
-    const component = new ConsultaComerciosComponent(router,
-      { buscarComercios } as unknown as ConsultaComerciosService, {} as RecuperarCuentaService, auth);
+    const component = TestBed.runInInjectionContext(() => new ConsultaComerciosComponent(router,
+      { buscarComercios } as unknown as ConsultaComerciosService, {} as RecuperarCuentaService, auth));
 
       expect(component.nivelesVisibles.some(nivel => nivel.id === 'pendiente-core' && nivel.label === 'Pendiente autorización CORE')).toBeTrue();
     component.filtros.nombre = 'Comercio';
@@ -87,7 +89,7 @@ describe('Filtro de pendientes de revisión', () => {
     service.buscarComercios.and.returnValue(of({ success: true, commerces: [] }));
     service.consultarPasswordCaja.and.returnValue(throwError(() => ({ status: 403, error: { code: 'COMERCIOS_PASSWORD_AUTHORIZATION_UNVERIFIED' } })));
     const recuperar = jasmine.createSpyObj('Recuperar', ['recuperarCuenta']);
-    const component = new ConsultaComerciosComponent(router, service, recuperar, auth);
+    const component = TestBed.runInInjectionContext(() => new ConsultaComerciosComponent(router, service, recuperar, auth));
     const caja: any = { ref: 'ref-caja', guid: 'legacy-guid', nivel: 'Caja', estatus: 'Activo' };
     component.ejecutarAccion('editarInformacion', caja);
     component.ejecutarAccion('password', caja);
@@ -139,8 +141,8 @@ describe('Filtro de pendientes de revisión', () => {
     const levels = ['Sub Afiliado', 'Entidad', 'Sucursal', 'Caja'];
     for (const role of [2, 3, 4, 5, 6]) {
       const roleAuth = { hasValidSession: () => true, getUserData: () => ({ idRol: role }) } as unknown as AuthService;
-      const component = new ConsultaComerciosComponent({} as Router,
-        { buscarComercios: () => of({ commerces: [] }) } as any, {} as RecuperarCuentaService, roleAuth);
+      const component = TestBed.runInInjectionContext(() => new ConsultaComerciosComponent({} as Router,
+        { buscarComercios: () => of({ commerces: [] }) } as any, {} as RecuperarCuentaService, roleAuth));
       expect(component.mostrarAcciones).toBe(role !== 6);
       expect(component.puedeDarBaja()).toBe(role === 2);
       levels.forEach((nivel, index) => {
@@ -154,9 +156,9 @@ describe('Filtro de pendientes de revisión', () => {
   it('navega únicamente con ref y conserva etiquetas por rol', () => {
     for (const role of [2, 3, 4, 5, 6]) {
       const router = jasmine.createSpyObj<Router>('Router', ['navigate']);
-      const component = new ConsultaComerciosComponent(router,
+      const component = TestBed.runInInjectionContext(() => new ConsultaComerciosComponent(router,
         { buscarComercios: () => of({ commerces: [] }) } as any, {} as RecuperarCuentaService,
-        { hasValidSession: () => true, getUserData: () => ({ idRol: role }) } as unknown as AuthService);
+        { hasValidSession: () => true, getUserData: () => ({ idRol: role }) } as unknown as AuthService));
       const row = { ref: 'opaque', guid: 'private', nodeID: 'private', correo: 'private' } as any;
       component.ejecutarAccion('editarInformacion', row);
       if (role === 6) expect(router.navigate).not.toHaveBeenCalled();
@@ -166,8 +168,8 @@ describe('Filtro de pendientes de revisión', () => {
   });
   it('muestra error de BFF y limpia resultados sin fallback', () => {
     const buscarComercios = jasmine.createSpy().and.returnValue(throwError(() => ({ status: 502 })));
-    const component = new ConsultaComerciosComponent({} as Router,
-      { buscarComercios } as any, {} as RecuperarCuentaService, auth);
+    const component = TestBed.runInInjectionContext(() => new ConsultaComerciosComponent({} as Router,
+      { buscarComercios } as any, {} as RecuperarCuentaService, auth));
     expect(component.errorConsulta).toContain('No fue posible');
     expect(component.cargando).toBeFalse();
     expect(component.resultados).toEqual([]);
@@ -197,13 +199,14 @@ describe('Filtro de pendientes de revisión', () => {
 });
 
 describe('Consulta Contraseña: roles y nivel terminal', () => {
+  beforeEach(() => TestBed.configureTestingModule({ providers: [{ provide: SessionRefreshService, useValue: { renovada$: EMPTY } }] }));
   for (const role of [1, 2, 3, 4, 5, 6]) {
     it(`visibilidad y solicitud para rol ${role}`, () => {
       const service = jasmine.createSpyObj('Consulta', ['buscarComercios', 'consultarPasswordCaja']);
       service.buscarComercios.and.returnValue(of({ commerces: [{ ref: 'opaque-ref', nivel: 'terminal' }] }));
       service.consultarPasswordCaja.and.returnValue(of({ success: true, password: 'fixture' }));
-      const component = new ConsultaComerciosComponent({} as Router, service, {} as RecuperarCuentaService,
-        { hasValidSession: () => true, getUserData: () => ({ idRol: role }) } as unknown as AuthService);
+      const component = TestBed.runInInjectionContext(() => new ConsultaComerciosComponent({} as Router, service, {} as RecuperarCuentaService,
+        { hasValidSession: () => true, getUserData: () => ({ idRol: role }) } as unknown as AuthService));
       const caja = component.resultados[0];
       expect(caja.nivel).toBe('Caja');
       const allowed = [2, 3, 4, 5].includes(role);
