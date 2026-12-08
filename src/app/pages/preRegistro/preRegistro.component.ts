@@ -578,13 +578,16 @@ export class PreRegistroComponent {
     'numeroInterior', 'entreCalle', 'yCalle',
     'correoComercial', 'telefonoComercial', 'telefonoAdicionalComercial'
   ];
-  private readonly camposInfoFiscalEntidad = [
-    'razonSocial', 'rfc', 'regimenFiscal',
-    'nombre', 'apellidoPaterno', 'apellidoMaterno', 'curp', 'actividad', 'actividadId', 'nombreComercial',
-    'tipoPersona',
-    'codigoPostal', 'tipoVialidad', 'nombreVialidad', 'numeroExterior', 'numeroInterior',
-    'colonia', 'localidad', 'municipio', 'entidadFederativa', 'locationID', 'entreCalle', 'yCalle',
-  ];
+
+private readonly camposInfoFiscalEntidad = [
+  'razonSocial', 'rfc', 'regimenFiscal',
+  'nombre', 'apellidoPaterno', 'apellidoMaterno', 'curp', 'actividad', 'actividadId', 'nombreComercial',
+  'giroComercial', 'giroId', 'descripcionGiro', 'mcc',
+  'tipoPersona',
+  'codigoPostal', 'tipoVialidad', 'nombreVialidad', 'numeroExterior', 'numeroInterior',
+  'colonia', 'localidad', 'municipio', 'entidadFederativa', 'locationID', 'entreCalle', 'yCalle',
+];
+
   private readonly camposInfoFiscalCompartidaPersona = [
     'regimenFiscal', 'nombreComercial',
     'codigoPostal', 'tipoVialidad', 'nombreVialidad', 'numeroExterior', 'numeroInterior',
