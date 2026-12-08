@@ -1768,44 +1768,68 @@ const formData = new FormData();
   }
 
   modalDocumentoPublico: 'exito' | 'exito-documentacion' | 'error' | null = null;
-  cerrarModalDocumentoPublico(): void {
+  private continuacionDocumentalConfirmada: { version: number; nodo: string } | null = null;
+  async cerrarModalDocumentoPublico(): Promise<void> {
+    const continuar = this.modalDocumentoPublico === 'exito-documentacion' ? this.continuacionDocumentalConfirmada : null;
+    this.continuacionDocumentalConfirmada = null;
     this.modalDocumentoPublico = null;
     this.mensajeDocumentoPublico = '';
+    if (continuar && continuar.version === this.seguimientoVersion && continuar.nodo === this.nodoSeleccionado) {
+      await this.navegarDocumentosPublicos();
+    }
   }
 
   buscandoNodoDocumental = false;
 
   async continuarDocumentosPublicos(): Promise<void> {
-    if (this.modoInterno || !this.enlaceAutorizado || this.errorProspecto || this.subiendoDocumentoPublico || this.buscandoNodoDocumental || this.cargandoDocumentos) return;
+    if (this.modoInterno || !this.enlaceAutorizado || this.errorProspecto || this.subiendoDocumentoPublico || this.buscandoNodoDocumental || this.cargandoDocumentos || this.modalDocumentoPublico === 'exito-documentacion') return;
+    if (this.padreAgrupadorSeleccionado) {
+      await this.navegarDocumentosPublicos(true);
+      return;
+    }
+    const version = this.seguimientoVersion, actual = this.nodoSeleccionado;
+    this.buscandoNodoDocumental = true;
+    let navegar = false;
+    try {
+      const finalizacion = await firstValueFrom(
+        this.seguimientoProspectoService.finalizarDocumentosNodo(actual).pipe(takeUntilDestroyed(this.destroyRef))
+      );
+      if (version !== this.seguimientoVersion || actual !== this.nodoSeleccionado || !this.enlaceAutorizado) return;
+      if (finalizacion.success !== true) throw new Error('Finalización no confirmada');
+      if (finalizacion.statusChanged === true && finalizacion.idStatus === 35) {
+        this.continuacionDocumentalConfirmada = { version, nodo: actual };
+        this.modalDocumentoPublico = 'exito-documentacion';
+        this.mensajeDocumentoPublico = '';
+      } else {
+        navegar = true;
+      }
+    } catch (error) {
+      if (version !== this.seguimientoVersion || actual !== this.nodoSeleccionado) return;
+      this.manejarErrorAutorizacionPublica(error);
+      this.mensajeDocumentoPublico = 'No fue posible finalizar la documentación. Intenta nuevamente.';
+      this.modalDocumentoPublico = 'error';
+    } finally { this.buscandoNodoDocumental = false; }
+    if (navegar) await this.navegarDocumentosPublicos();
+  }
+
+  private async navegarDocumentosPublicos(desdeAgrupadora = false): Promise<void> {
+    if (!this.enlaceAutorizado || this.buscandoNodoDocumental || this.subiendoDocumentoPublico) return;
     const aplanar = (nodes: NodoProspecto[]): NodoProspecto[] => nodes.flatMap(node => [node, ...aplanar(node.hijos || [])]);
-    const nodos = aplanar(this.arbol).filter(node => node.nivel !== 'caja' && node.levelType !== 6);
+    const nodos = aplanar(this.arbol);
     const index = nodos.findIndex(node => node.id === this.nodoSeleccionado);
-    const siguientes = [...nodos.slice(index + 1), ...nodos.slice(0, Math.max(index, 0))];
+    // Solo avanzar: los documentos en revisión no deben provocar un ciclo hacia nodos anteriores.
+    const siguientes = nodos.slice(index + 1).filter(node =>
+      node.nivel !== 'caja' && [3, 4, 5].includes(node.levelType ?? 0)
+      && (!desdeAgrupadora || node.levelType === 5));
     const version = this.seguimientoVersion, actual = this.nodoSeleccionado;
     this.buscandoNodoDocumental = true;
     try {
-      let finalizacion: {success: boolean; statusChanged: boolean; idStatus: number; message?: string};
-      try {
-        finalizacion = await firstValueFrom(
-          this.seguimientoProspectoService.finalizarDocumentosNodo(actual).pipe(takeUntilDestroyed(this.destroyRef))
-        );
-      } catch (error) {
-        if (version !== this.seguimientoVersion || actual !== this.nodoSeleccionado) return;
-        this.manejarErrorAutorizacionPublica(error);
-        this.mensajeDocumentoPublico = 'No fue posible finalizar la documentación. Intenta nuevamente.';
-        this.modalDocumentoPublico = 'error';
-        return;
-      }
-      if (version !== this.seguimientoVersion || actual !== this.nodoSeleccionado || !this.enlaceAutorizado) return;
-      if (finalizacion.success === true && finalizacion.statusChanged === true && finalizacion.idStatus === 35) {
-        this.modalDocumentoPublico = 'exito-documentacion';
-        this.mensajeDocumentoPublico = '';
-        return;
-      }
       for (const nodo of siguientes) {
-        const response = await firstValueFrom(this.seguimientoProspectoService.consultarDocumentos(nodo.id).pipe(takeUntilDestroyed(this.destroyRef)));
+        const response = desdeAgrupadora ? null : await firstValueFrom(
+          this.seguimientoProspectoService.consultarDocumentos(nodo.id).pipe(takeUntilDestroyed(this.destroyRef))
+        );
         if (version !== this.seguimientoVersion || actual !== this.nodoSeleccionado || !this.enlaceAutorizado) return;
-        if (!response.documents.length || response.documents.some(documento => documento.status !== 'APPROVED')) {
+        if (!response || !response.documents.length || response.documents.some(documento => documento.status !== 'APPROVED')) {
           this.buscandoNodoDocumental = false;
           this.seleccionarNodo(nodo.id);
           this.seccionInformativaAbierta = 'documentos';
