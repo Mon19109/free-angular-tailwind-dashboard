@@ -28,6 +28,7 @@ export class StepDocumentosComponent implements OnChanges {
 @Input() deshabilitarContinuarAgrupador = false;
 @Output() continuarAgrupador = new EventEmitter<void>();
  @Input() soloTablaDocumentos = false;
+ @Input() notificacionIndependiente = false;
  @Input() cargaPublica = false;
   @Input() documentosCargados = 0;
   @Input() documentosPendientes = 0;

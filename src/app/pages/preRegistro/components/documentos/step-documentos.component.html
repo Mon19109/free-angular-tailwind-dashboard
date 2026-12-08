@@ -212,7 +212,7 @@
   </div>
 }
 
-@if (!soloConsulta && mostrarAccionesAdministrativas && !documentacionInicialExenta) {<div class="mesa-register-action">
+@if (!soloConsulta && mostrarAccionesAdministrativas && (!documentacionInicialExenta || notificacionIndependiente)) {<div class="mesa-register-action">
       @if (permitirAgregarDocumento) {
     <button type="button" class="button secondary" [disabled]="subiendoDocumento || !documentosDisponibles.length"
       (click)="mostrarCargaDocumento = !mostrarCargaDocumento">
@@ -228,6 +228,7 @@
         <i class="fa-solid" [ngClass]="enviandoNotificacion ? 'fa-spinner fa-spin' : 'fa-envelope'"></i>
         {{ enviandoNotificacion ? 'Enviando...' : 'Enviar Notificación' }}
       </button>
+      @if (!documentacionInicialExenta) {
       <button
         type="button"
         class="button ghost"
@@ -265,6 +266,7 @@
   </button>
 }
 
+      }
     </div>
     <ng-container *ngTemplateOutlet="cargaDocumento" />
     @if (mensajeNotificacion) {

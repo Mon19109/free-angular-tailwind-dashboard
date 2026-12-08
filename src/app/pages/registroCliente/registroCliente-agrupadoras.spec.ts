@@ -17,6 +17,12 @@ describe('Revisión interna de padre agrupador',()=>{
   spyOnProperty(c,'esPerfilConsulta11','get').and.returnValue(false);spyOnProperty(c,'puedeVerRevisionDocumental','get').and.returnValue(true);
  });
  afterEach(()=>{for(const r of http.match(()=>true))if(!r.cancelled)r.flush({});http.verify();});
+ for(const status of [26,30,31,33,34,35,36,19]) it(`permite notificar al padre sin documentos en estatus ${status}`,()=>{
+  c.actaStatus=status;c.contextoBff.commerce.status=String(status);
+  c.notificacionPermitidaBff=true;c.documentosProspecto=[];
+  expect(c.puedeNotificarBff).toBeTrue();
+  c.enviandoNotificacionMesaDigital=true;expect(c.puedeNotificarBff).toBeFalse();
+ });
  it('conserva documentos históricos y acta, sin exigir su aprobación inicial',()=>{
   c.documentosProspecto=[{ref:'old',name:'Histórico',status:'REJECTED'}];
   expect(c.documentacionInicialExenta).toBeTrue();expect(c.documentosNodoValidados(ref)).toBeTrue();

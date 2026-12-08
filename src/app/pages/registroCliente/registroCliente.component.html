@@ -378,6 +378,7 @@
 (continuarAgrupador)="continuarPadreAgrupador()"
               [permitirRevision]="!documentacionInicialExenta && (!modoContextoBff || puedeRevisarDocumentosBff)"
               [permitirNotificacion]="!modoContextoBff || puedeNotificarBff"
+              [notificacionIndependiente]="modoContextoBff"
               [emailSoloLectura]="modoContextoBff && !puedeNotificarBff"
               [emailMaxLength]="modoContextoBff ? 254 : 100"
               [documentos]="documentosOrdenados"
