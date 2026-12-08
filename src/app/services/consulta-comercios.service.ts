@@ -88,6 +88,8 @@ export interface ProgresoRevisionMD {
   nodes: Array<{ref:string;name:string|null;pending:number[];documentationExempt?:boolean}>;
 }
 export interface ComercioRevisionPermisos {
+  credentialsEligible?: boolean;
+  credentialsDocumentsApproved?: boolean;
   documentationExempt?: boolean;
   reviewProgress?: ProgresoRevisionMD; reviewProgressUnavailableCode?: string;
   actaConstitutiva?: boolean; selectedCommerceStatus?: number | null;

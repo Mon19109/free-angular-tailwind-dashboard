@@ -336,9 +336,10 @@ get puedeEnviarCredenciales(): boolean {
 
   // Todos los nodos deben estar en PENDIENTE AUTORIZACIÓN CORE.
   if (!this.todosNodosEnEstatus19(this.arbolServicio)) return false;
+  if (this.documentosProspecto.length && !this.documentosNodoValidados(this.nodoSeleccionado)) return false;
 
-  return (['comercio', 'datos', 'documentos', 'liquidacion', 'accesos'] as const)
-    .every(id => this.pasoTerminado(id));
+  return this.credencialesElegiblesBff && this.documentosCredencialesAprobadosBff
+    && (['comercio', 'datos', 'liquidacion', 'accesos'] as const).every(id => this.pasoTerminado(id));
 }
   
 enviarCredenciales(): void {
@@ -424,6 +425,8 @@ enviarCredenciales(): void {
     return this.documentosBffConsultados ? 'empty' : 'idle';
   }
   mensajeObservacionesCliente = '';
+  private credencialesElegiblesBff = false;
+  private documentosCredencialesAprobadosBff = false;
   enviandoCredenciales = false;
   credencialesEnviadas = false;
   mensajeCredenciales = '';
@@ -684,6 +687,8 @@ enviarCredenciales(): void {
     this.mensajeObservacionesCliente = '';
     this.enviandoCredenciales = false;
     this.credencialesEnviadas = false;
+    this.credencialesElegiblesBff = false;
+    this.documentosCredencialesAprobadosBff = false;
     this.mensajeCredenciales = '';
     this.errorCredenciales = '';
     this.edicionAutorizadaBff = false;
@@ -863,6 +868,8 @@ enviarCredenciales(): void {
         }, error: fallo
       });
     } else {
+      this.credencialesElegiblesBff = false;
+      this.documentosCredencialesAprobadosBff = false;
       this.consultaDocumentosBff?.unsubscribe();
       this.actaStatus = null; this.actaPermitida = false; this.progresoMD = null;
       ++this.solicitudActa;
@@ -925,6 +932,8 @@ this.actaConsultada = '';
 }
           this.revisionPermitidaBff = respuesta.permissions?.reviewDocuments === true;
           this.notificacionPermitidaBff = respuesta.permissions?.sendObservations === true;
+          this.credencialesElegiblesBff = respuesta.permissions?.credentialsEligible === true;
+          this.documentosCredencialesAprobadosBff = respuesta.permissions?.credentialsDocumentsApproved === true;
           this.registroPermitidoBff = respuesta.permissions?.registerClient === true;
           if (!conservarCaptura) this.emailNotificacionMesaDigital = respuesta.permissions?.notificationEmail ?? '';
           this.codigoRevisionBff = this.codigoBffSeguro(respuesta.permissions?.reviewUnavailableCode)
@@ -2634,6 +2643,10 @@ if (this.modoContextoBff) {
   }
 
   estadoPaso(id: SeccionRegistro['id']): string {
+    if (this.modoContextoBff && id === 'documentos' && this.nodoSeleccionado === this.arbolServicio[0]?.id
+      && this.todosNodosEnEstatus19(this.arbolServicio) && this.documentosCredencialesAprobadosBff
+      && (!this.documentosProspecto.length || this.documentosNodoValidados(this.nodoSeleccionado))
+      && !this.cargandoDocumentosProspecto && !this.errorDocumentosProspecto) return 'Completado';
     if (this.seccionConInformacionRegistrada(id)) return 'Completado';
     if (this.modoContextoBff && id === 'documentos' && !this.cargandoDocumentosProspecto
       && !this.errorDocumentosProspecto && this.documentosNodoValidados(this.nodoSeleccionado)) return 'Completado';
