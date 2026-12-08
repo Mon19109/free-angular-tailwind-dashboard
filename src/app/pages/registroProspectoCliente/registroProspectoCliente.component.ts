@@ -1767,7 +1767,7 @@ const formData = new FormData();
     return estado === 'APPROVED' || estado === 'REJECTED' || estado === 'IN_REVIEW' ? estado : undefined;
   }
 
-  modalDocumentoPublico: 'exito' | 'error' | null = null;
+  modalDocumentoPublico: 'exito' | 'exito-documentacion' | 'error' | null = null;
   cerrarModalDocumentoPublico(): void {
     this.modalDocumentoPublico = null;
     this.mensajeDocumentoPublico = '';
@@ -1784,6 +1784,24 @@ const formData = new FormData();
     const version = this.seguimientoVersion, actual = this.nodoSeleccionado;
     this.buscandoNodoDocumental = true;
     try {
+      let finalizacion: {success: boolean; statusChanged: boolean; idStatus: number; message?: string};
+      try {
+        finalizacion = await firstValueFrom(
+          this.seguimientoProspectoService.finalizarDocumentosNodo(actual).pipe(takeUntilDestroyed(this.destroyRef))
+        );
+      } catch (error) {
+        if (version !== this.seguimientoVersion || actual !== this.nodoSeleccionado) return;
+        this.manejarErrorAutorizacionPublica(error);
+        this.mensajeDocumentoPublico = 'No fue posible finalizar la documentación. Intenta nuevamente.';
+        this.modalDocumentoPublico = 'error';
+        return;
+      }
+      if (version !== this.seguimientoVersion || actual !== this.nodoSeleccionado || !this.enlaceAutorizado) return;
+      if (finalizacion.success === true && finalizacion.statusChanged === true && finalizacion.idStatus === 35) {
+        this.modalDocumentoPublico = 'exito-documentacion';
+        this.mensajeDocumentoPublico = '';
+        return;
+      }
       for (const nodo of siguientes) {
         const response = await firstValueFrom(this.seguimientoProspectoService.consultarDocumentos(nodo.id).pipe(takeUntilDestroyed(this.destroyRef)));
         if (version !== this.seguimientoVersion || actual !== this.nodoSeleccionado || !this.enlaceAutorizado) return;
@@ -1812,9 +1830,23 @@ const formData = new FormData();
     'Poder', 'Constancia fiscal', 'Firma electrónica', 'INE representante legal',
     'INE tercero', 'Carátula de estado de cuenta'
   ];
+  get padreAgrupadorSeleccionado(): boolean {
+    const nodo = this.buscarNodo(this.arbol, this.nodoSeleccionado);
+    if (this.modoInterno || !nodo || this.arbol[0]?.id !== nodo.id || nodo.levelType !== 4) return false;
+    const tipo = this.normalizar(this.texto(
+      this.cuentaComercio?.['commerceType']
+      || this.cuentaComercio?.['entityType']
+      || this.cuentaComercio?.['type']
+      || this.prospecto?.['commerceType']
+    )).trim();
+    if (['ENTIDAD AGRUPADORA CON AUDITOR', 'ENTIDAD AGRUPADORA CON SUPERVISOR'].includes(tipo)) return true;
+    return this.usuariosAcceso.some(usuario => usuario.prefijo === 'controlador' || usuario.prefijo === 'supervisor');
+  }
+
   get permiteCargaPublica(): boolean {
     const node = this.buscarNodo(this.arbol, this.nodoSeleccionado);
-    return !this.modoInterno && this.enlaceAutorizado && !!node && node.levelType !== 6 && node.nivel !== 'caja';
+    return !this.modoInterno && this.enlaceAutorizado && !!node && !this.padreAgrupadorSeleccionado
+      && node.levelType !== 6 && node.nivel !== 'caja';
   }
   get documentosCargaPublica(): DocumentoRequerido[] {
     return [...this.tiposDocumentoPublico.map((nombre, index) => ({ numero: index + 1, nombre, obligatorio: false })), ...DOCUMENTOS_ADICIONALES];

@@ -132,6 +132,15 @@ guardarDispersionEnRed(nodeRef: string): Observable<unknown> {
     }));
   }
 
+  finalizarDocumentosNodo(nodeRef: string): Observable<{success: boolean; statusChanged: boolean; idStatus: number; message?: string}> {
+    return this.navigation.request(options => this.http.post<{success: boolean; statusChanged: boolean; idStatus: number; message?: string}>(
+      `/api/seguimiento-prospecto/nodos/${encodeURIComponent(nodeRef)}/documentos/finalizar`, {}, options
+    )).pipe(map(response => {
+      if (response?.success !== true) throw new Error(response?.message || 'No fue posible finalizar la documentación.');
+      return response;
+    }));
+  }
+
   completar(_url: string): Observable<void> {
     return this.navigation.request(options => this.http.put<{ success?: boolean; message?: string } | null>(
       '/api/seguimiento-prospecto/completar',

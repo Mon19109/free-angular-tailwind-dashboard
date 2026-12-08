@@ -145,9 +145,9 @@
     <div class="preregistro-popup result-modal-backdrop" (click)="cerrarModalDocumentoPublico()">
       <section class="result-modal" role="alertdialog" aria-modal="true" aria-labelledby="documento-modal-title" aria-describedby="documento-modal-message" (click)="$event.stopPropagation()">
         <div class="result-modal-body">
-          <i class="far result-modal-icon" [class.fa-check-circle]="modalDocumentoPublico === 'exito'" [class.success]="modalDocumentoPublico === 'exito'" [class.fa-times-circle]="modalDocumentoPublico === 'error'" [class.error]="modalDocumentoPublico === 'error'" aria-hidden="true"></i>
-          <h2 id="documento-modal-title">{{ modalDocumentoPublico === 'exito' ? 'Documento cargado correctamente' : 'No se pudo completar la operación' }}</h2>
-          <p id="documento-modal-message">{{ modalDocumentoPublico === 'exito' ? 'El documento se subió correctamente y será revisado por el área correspondiente' : mensajeDocumentoPublico }}</p>
+          <i class="far result-modal-icon" [class.fa-check-circle]="modalDocumentoPublico === 'exito' || modalDocumentoPublico === 'exito-documentacion'" [class.success]="modalDocumentoPublico === 'exito' || modalDocumentoPublico === 'exito-documentacion'" [class.fa-times-circle]="modalDocumentoPublico === 'error'" [class.error]="modalDocumentoPublico === 'error'" aria-hidden="true"></i>
+          <h2 id="documento-modal-title">{{ modalDocumentoPublico === 'exito-documentacion' ? 'Documentación enviada correctamente' : (modalDocumentoPublico === 'exito' ? 'Documento cargado correctamente' : 'No se pudo completar la operación') }}</h2>
+          <p id="documento-modal-message">{{ modalDocumentoPublico === 'exito-documentacion' ? 'Tus documentos serán revisados por Mesa Digital. Te notificaremos si se requiere información adicional.' : (modalDocumentoPublico === 'exito' ? 'El documento se subió correctamente y será revisado por el área correspondiente' : mensajeDocumentoPublico) }}</p>
         </div>
         <footer class="result-modal-footer"><button type="button" class="button primary result-modal-ok" (click)="cerrarModalDocumentoPublico()" autofocus>Aceptar</button></footer>
       </section>
