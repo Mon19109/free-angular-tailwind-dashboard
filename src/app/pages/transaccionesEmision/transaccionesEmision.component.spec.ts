@@ -56,4 +56,37 @@ describe('Selector de entidades de Transacciones Emisión', () => {
     expect(fixture.componentInstance.cuentas).toEqual([]);
     expect(fixture.nativeElement.textContent).toContain('No se pudieron cargar las entidades.');
   });
+
+  for (const [fechaInicio, fechaFin] of [
+    ['fecha inválida', '2026-10-02 18:45'],
+    ['2026-10-01 10:30', 'fecha inválida']
+  ]) {
+    it('bloquea la búsqueda si no puede interpretar las fechas', () => {
+      http.expectOne('/api/transacciones-emision/cuentas').flush([]);
+      const component = fixture.componentInstance;
+      component.filtros.fechaInicio = fechaInicio;
+      component.filtros.fechaFin = fechaFin;
+      component.buscarTransacciones();
+      http.expectNone('/api/transacciones-emision/buscar');
+      expect(component.errorMessage).toContain('fechas válidas');
+      expect(component.loading).toBeFalse();
+    });
+  }
+
+  for (const [monto, esperado] of [['1,000.00', '1000.00'], [0, '0'], ['', '']] as const) {
+    it(`envía monto=${esperado} sin separadores de presentación`, () => {
+      http.expectOne('/api/transacciones-emision/cuentas').flush([]);
+      const component = fixture.componentInstance;
+      component.filtros.monto = monto;
+      component.filtros.fechaInicio = '2026-10-01 10:30';
+      component.filtros.fechaFin = '2026-10-02 18:45';
+      component.buscarTransacciones();
+      const req = http.expectOne('/api/transacciones-emision/buscar');
+      expect(req.request.body.monto).toBe(esperado);
+      expect(req.request.body.fechaInicio).toBe('2026-10-01 10:30');
+      expect(req.request.body.fechaFin).toBe('2026-10-02 18:45');
+      expect(component.filtros.monto).toBe(monto);
+      req.flush({ content: [] });
+    });
+  }
 });

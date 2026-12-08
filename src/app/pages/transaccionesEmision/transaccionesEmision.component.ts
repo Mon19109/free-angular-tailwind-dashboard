@@ -96,7 +96,7 @@ export class TransaccionesEmisionComponent implements OnInit {
 
     const request: FormularioData = {
       ...this.filtros,
-      monto: this.filtros.montoDesde || this.filtros.monto || ''
+      monto: String(this.filtros.montoDesde || (this.filtros.monto ?? '')).replace(/[$,\s]/g, '')
     };
 
     this.transEmiService.enviarFormulario(request).subscribe({
@@ -120,6 +120,11 @@ export class TransaccionesEmisionComponent implements OnInit {
 
     if (!this.filtros.fechaInicio || !this.filtros.fechaFin) {
       this.errorMessage = 'Selecciona fecha inicio y fecha fin para buscar.';
+      return false;
+    }
+
+    if (!fechaInicio || !fechaFin) {
+      this.errorMessage = 'Selecciona fechas válidas para buscar.';
       return false;
     }
 
