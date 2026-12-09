@@ -98,18 +98,26 @@
       </div>
       }
 
-          @if (tiene('actividad') && esPersonaFisica) {
+       
+            @if (tiene('actividad') && esPersonaFisica) {
       <div class="field">
         <label for="actividad">Actividad <b>*</b></label>
-        <input id="actividad" class="activity-input boton-actividad-dorado"
-          formControlName="actividad" readonly
-          placeholder="SELECCIONA AQUÍ ACTIVIDAD"
+        <input id="actividad" formControlName="actividad" readonly
+          placeholder="Selecciona una actividad"
           [class.readonly-locked]="bloquearActividad"
-          (click)="abrirModalActividad()"
-          (focus)="abrirModalActividad()"
           [class.invalid]="esInvalido('actividad')" />
         @if (esInvalido('actividad')) { <small>{{ mensajeCampo('actividad') }}</small> }
       </div>
+
+      @if (!bloquearActividad && !form.get('actividad')?.disabled) {
+      <div class="field field-btn-avanzada">
+        <span class="label-spacer"></span>
+        <button type="button" class="btn-busqueda-avanzada"
+          (click)="abrirModalActividad()">
+          SELECCIONA AQUÍ ACTIVIDAD
+        </button>
+      </div>
+      }
       }
 
       @if (tiene('nombreComercial') && esPersonaFisica) {
