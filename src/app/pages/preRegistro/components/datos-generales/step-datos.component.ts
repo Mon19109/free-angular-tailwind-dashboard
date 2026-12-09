@@ -430,6 +430,24 @@ export class StepDatosComponent implements OnInit {
   this.form.markAllAsTouched();
 
   if (this.form.invalid && !this.validarSoloCambios) {
+
+    if (this.preregistroPublico) {
+      console.warn('[PREREGISTRO] Formulario inválido', {
+        estado: this.form.status,
+        erroresFormulario: Object.keys(this.form.errors ?? {})
+      });
+
+      console.table(
+        Object.entries(this.form.controls)
+          .filter(([_, control]) => control.enabled && control.invalid)
+          .map(([campo, control]) => ({
+            campo,
+            estado: control.status,
+            errores: Object.keys(control.errors ?? {}).join(', ')
+          }))
+      );
+    }
+
     this.irAlPrimerError();
     return;
   }
