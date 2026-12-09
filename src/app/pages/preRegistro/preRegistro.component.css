@@ -3347,7 +3347,7 @@ input.boton-actividad-dorado:not(.readonly-locked):not(:disabled) {
   background: #f5c451 !important;
   color: #17120a !important;
   border-color: #f8d46b !important;
-  font-weight: 600;
+  font-weight: 900 !important;
   text-align: center;
   cursor: pointer;
 }
@@ -3355,6 +3355,8 @@ input.boton-actividad-dorado:not(.readonly-locked):not(:disabled) {
 input.boton-actividad-dorado:not(.readonly-locked):not(:disabled)::placeholder {
   color: #17120a !important;
   opacity: 1;
+  text-transform: uppercase;
+  font-weight: 900 !important;
 }
 
 input.boton-actividad-dorado:not(.readonly-locked):not(:disabled):hover {
