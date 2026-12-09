@@ -187,7 +187,7 @@
                     @if (nivel2.nivel === 'entidad') {
                     <div class="caja-actions-row">
                       <i class="fa-solid fa-folder" aria-hidden="true"></i>
-                      <span>Sucursales</span>
+                      <span class="etiqueta-grupo-arbol">Sucursales:</span>
                       <div class="branch-actions" aria-label="Editar sucursales de la entidad">
                         <button type="button" title="Quitar sucursal" (click)="cambiarSucursalesEntidad(sucursalIndex, -1)">
                           <i class="fa-solid fa-minus"></i>
@@ -201,7 +201,7 @@
                     @if (nivel2.nivel === 'sucursal') {
                     <div class="caja-actions-row">
                       <i class="fa-solid fa-folder" aria-hidden="true"></i>
-                      <span>Cajas</span>
+                      <span class="etiqueta-grupo-arbol">Cajas:</span>
                       <div class="branch-actions" aria-label="Editar cajas de la sucursal">
                         <button type="button" title="Quitar caja" (click)="cambiarCajasSucursal(nivel2.id, -1, nivel2.hijos?.length || 1)">
                           <i class="fa-solid fa-minus"></i>
@@ -237,7 +237,7 @@
                         @if (nivel3.nivel === 'sucursal') {
                         <div class="caja-actions-row">
                           <i class="fa-solid fa-folder" aria-hidden="true"></i>
-                          <span>Cajas</span>
+                          <span class="etiqueta-grupo-arbol">Cajas:</span>
                           <div class="branch-actions" aria-label="Editar cajas de la sucursal">
                             <button type="button" title="Quitar caja" (click)="cambiarCajasSucursal(nivel3.id, -1, nivel3.hijos?.length || 1)">
                               <i class="fa-solid fa-minus"></i>
