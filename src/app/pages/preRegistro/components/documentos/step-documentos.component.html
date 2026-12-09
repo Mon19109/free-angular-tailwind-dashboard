@@ -148,7 +148,7 @@
        <textarea
   class="mesa-textarea-auto"
   cdkTextareaAutosize
-  [cdkAutosizeMinRows]="2"
+  [cdkAutosizeMinRows]="1"
   [value]="observacionesCliente"
   [readOnly]="soloConsulta || !permitirNotificacion"
   (input)="observacionesClienteChange.emit($any($event.target).value)">
@@ -159,7 +159,7 @@
        <textarea
   class="mesa-textarea-auto"
   cdkTextareaAutosize
-  [cdkAutosizeMinRows]="2"
+  [cdkAutosizeMinRows]="1"
   [value]="observacionesInternas"
   [readOnly]="soloConsulta || !permitirRevision"
   (input)="observacionesInternasChange.emit($any($event.target).value)">
@@ -186,7 +186,7 @@
   id="informacion-acta"
   class="mesa-textarea-auto"
   cdkTextareaAutosize
-  [cdkAutosizeMinRows]="4"
+  [cdkAutosizeMinRows]="2"
   [value]="actaConstitutiva"
   [disabled]="guardandoActa"
   (input)="actaConstitutivaChange.emit($any($event.target).value)">

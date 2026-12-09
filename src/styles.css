@@ -315,7 +315,7 @@ select option {
 .page-container .form-select,
 .page-container input,
 .page-container select,
-.page-container textarea,
+.page-container textarea:not(.mesa-textarea-auto),
 .page-container app-select select,
 .page-container app-date-picker input {
   box-sizing: border-box !important;
