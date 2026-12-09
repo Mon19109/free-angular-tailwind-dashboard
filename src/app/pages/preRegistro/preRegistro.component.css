@@ -3335,3 +3335,9 @@ app-datos-generales-admin .boton-giro-dorado.button.secondary:hover {
   background-color: #ffd76b !important;
   color: #17120a !important;
 }
+/* Etiquetas de agrupadores del árbol de negocio */
+.etiqueta-grupo-arbol {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  text-decoration-thickness: 1px;
+}

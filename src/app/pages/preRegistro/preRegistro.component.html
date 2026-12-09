@@ -131,10 +131,18 @@
                 </div>
 
                 @if (nodoArbolExpandido(nivel1.id) && nivel1.hijos?.length) {
-                @if (nivel1.nivel === 'entidad') {
+
+@if (nivel1.nivel === 'sub-afiliado') {
+<div class="caja-actions-row">
+  <i class="fa-solid fa-folder" aria-hidden="true"></i>
+  <span class="etiqueta-grupo-arbol">Entidades:</span>
+</div>
+}
+
+@if (nivel1.nivel === 'entidad') {
                 <div class="caja-actions-row">
                   <i class="fa-solid fa-folder" aria-hidden="true"></i>
-                  <span>Sucursales</span>
+                 <span class="etiqueta-grupo-arbol">Sucursales:</span>
                   <div class="branch-actions" aria-label="Editar sucursales de la entidad">
                     <button type="button" title="Quitar sucursal" (click)="cambiarSucursalesEntidad(nivel1Index, -1)">
                       <i class="fa-solid fa-minus"></i>
@@ -148,7 +156,7 @@
                 @if (nivel1.nivel === 'sucursal') {
                 <div class="caja-actions-row">
                   <i class="fa-solid fa-folder" aria-hidden="true"></i>
-                  <span>Cajas</span>
+                  <span class="etiqueta-grupo-arbol">Cajas:</span>
                   <div class="branch-actions" aria-label="Editar cajas de la sucursal">
                     <button type="button" title="Quitar caja" (click)="cambiarCajasSucursal(nivel1.id, -1, nivel1.hijos?.length || 1)">
                       <i class="fa-solid fa-minus"></i>
