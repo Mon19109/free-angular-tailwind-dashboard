@@ -40,6 +40,7 @@ export class DatePickerComponent {
     monthSelectorType: 'static',
 
     enableTime: this.enableTime,
+    closeOnSelect: !this.enableTime,
     time_24hr: true,
 
     dateFormat: this.dateFormat ?? (this.enableTime ? 'Y-m-d H:i' : 'Y-m-d'),
@@ -50,7 +51,7 @@ export class DatePickerComponent {
     onChange: (selectedDates, dateStr, instance) => {
       this.dateChange.emit({ selectedDates, dateStr, instance });
 
-      if (this.mode === 'single' || this.mode === 'time') {
+      if (!this.enableTime && (this.mode === 'single' || this.mode === 'time')) {
         instance.close();
       }
 
