@@ -97,12 +97,19 @@ describe('Filtros de Transacciones Adquirencia', () => {
     expect(component.validarFechas()).toBeTrue();
   });
 
-  it('inicializa fechas locales dentro del mes actual con un rango válido', () => {
-    component.filtros.fechaInicio = '';
-    component.filtros.fechaFin = '';
-    component.inicializarFechas();
-    expect(component.filtros.fechaInicio).toMatch(/^\d{4}-\d{2}-01T00:00$/);
-    expect(component.validarFechas()).toBeTrue();
+  it('inicializa hoy a medianoche y hoy con la hora actual', () => {
+    jasmine.clock().install();
+    try {
+      jasmine.clock().mockDate(new Date(2026, 11, 9, 12, 30, 45));
+      component.filtros.fechaInicio = '';
+      component.filtros.fechaFin = '';
+      component.inicializarFechas();
+      expect(component.filtros.fechaInicio).toBe('2026-12-09 00:00');
+      expect(component.filtros.fechaFin).toBe('2026-12-09 12:30');
+      expect(component.validarFechas()).toBeTrue();
+    } finally {
+      jasmine.clock().uninstall();
+    }
   });
 
   it('descarta niveles distintos y nodos sin levelType explícito', () => {

@@ -116,11 +116,10 @@ export class TransaccionesAdquirenciaComponent implements OnInit, AfterViewInit 
   
   inicializarFechas() {
     const hoy = new Date();
-    const mesLim = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+    const inicioDia = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
     
-    // Iniciar la consulta en el mes actual para respetar el límite de un mes calendario.
     if (!this.filtros.fechaInicio) {
-      this.filtros.fechaInicio = this.formatearFechaFiltro(mesLim);
+      this.filtros.fechaInicio = this.formatearFechaFiltro(inicioDia);
     }
     if (!this.filtros.fechaFin) {
       this.filtros.fechaFin = this.formatearFechaFiltro(hoy);
@@ -347,7 +346,7 @@ export class TransaccionesAdquirenciaComponent implements OnInit, AfterViewInit 
 
   private formatearFechaFiltro(fecha: Date): string {
     const pad = (valor: number) => String(valor).padStart(2, '0');
-    return `${fecha.getFullYear()}-${pad(fecha.getMonth() + 1)}-${pad(fecha.getDate())}T${pad(fecha.getHours())}:${pad(fecha.getMinutes())}`;
+    return `${fecha.getFullYear()}-${pad(fecha.getMonth() + 1)}-${pad(fecha.getDate())} ${pad(fecha.getHours())}:${pad(fecha.getMinutes())}`;
   }
 
   private obtenerFechaFiltro(value: unknown): Date | null {
