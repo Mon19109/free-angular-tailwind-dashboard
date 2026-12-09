@@ -1822,7 +1822,7 @@ small {
   display: grid;
   grid-template-columns: minmax(220px, 1fr) minmax(220px, 1fr) minmax(360px, 1.15fr);
   gap: 12px 18px;
-  align-items: end;
+  align-items: start;
 }
 
 .mesa-observations label {
@@ -1834,7 +1834,8 @@ small {
   font-weight: 850;
 }
 
-.mesa-observations input {
+.mesa-observations input,
+.mesa-observations textarea {
   min-height: 42px;
   width: 100%;
   min-width: 0;
@@ -1845,6 +1846,15 @@ small {
   padding: 0 14px;
   font-size: 14px;
   font-weight: 850;
+}
+
+.mesa-observations textarea {
+  box-sizing: border-box;
+  padding: 10px 14px;
+  line-height: 1.6;
+  resize: none;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 
 .mesa-email-field {
@@ -2050,7 +2060,8 @@ small {
   color: #667085;
 }
 
-:host-context(html:not(.dark)) .mesa-observations input {
+:host-context(html:not(.dark)) .mesa-observations input,
+:host-context(html:not(.dark)) .mesa-observations textarea {
   color: #172033;
   border-color: rgba(209, 219, 233, 0.95);
   background: #ffffff;

@@ -2,12 +2,13 @@ import { documentoAdicional } from '../../../../shared/utils/documentos-adiciona
 import { Component, EventEmitter, Input, Output, OnChanges, SimpleChanges } from '@angular/core';
 import { DatePickerComponent } from '../../../../shared/components/form/date-picker/date-picker.component';
 import { CommonModule } from '@angular/common';
+import { TextFieldModule } from '@angular/cdk/text-field';
 import { DocumentoRequerido } from '../../models/preregistro.models';
 import { SipreladResultado } from '../../../../services/siprelad.service';
 @Component({
   selector: 'app-step-documentos',
   standalone: true,
-  imports: [CommonModule, DatePickerComponent],
+  imports: [CommonModule, DatePickerComponent, TextFieldModule],
   templateUrl: './step-documentos.component.html',
     styleUrls: ['../../preRegistro.component.css', './step-documentos.component.css']
 })

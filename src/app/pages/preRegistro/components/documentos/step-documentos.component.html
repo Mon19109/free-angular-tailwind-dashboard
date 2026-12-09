@@ -145,19 +145,25 @@
     <div class="mesa-observations">
       <label>
         <span>Observaciones al Cliente</span>
-        <input
-          type="text"
-          [value]="observacionesCliente"
-          [readOnly]="soloConsulta || !permitirNotificacion"
-          (input)="observacionesClienteChange.emit($any($event.target).value)">
+       <textarea
+  class="mesa-textarea-auto"
+  cdkTextareaAutosize
+  [cdkAutosizeMinRows]="2"
+  [value]="observacionesCliente"
+  [readOnly]="soloConsulta || !permitirNotificacion"
+  (input)="observacionesClienteChange.emit($any($event.target).value)">
+</textarea> 
       </label>
       <label>
         <span>Observaciones Internas</span>
-        <input
-          type="text"
-          [value]="observacionesInternas"
-          [readOnly]="soloConsulta || !permitirRevision"
-          (input)="observacionesInternasChange.emit($any($event.target).value)">
+       <textarea
+  class="mesa-textarea-auto"
+  cdkTextareaAutosize
+  [cdkAutosizeMinRows]="2"
+  [value]="observacionesInternas"
+  [readOnly]="soloConsulta || !permitirRevision"
+  (input)="observacionesInternasChange.emit($any($event.target).value)">
+</textarea>
       </label>
       <label class="mesa-email-field">
         <span>Enviar por Email</span>
@@ -176,9 +182,16 @@
     @if (mostrarActaConstitutiva && mostrarAccionesAdministrativas && !cargaPublica) {
     <section class="mesa-acta">
       <label for="informacion-acta">Información Acta Constitutiva:</label>
-      <textarea id="informacion-acta" rows="12" [value]="actaConstitutiva" [disabled]="guardandoActa"
-        (input)="actaConstitutivaChange.emit($any($event.target).value)"></textarea>
-      <div class="mesa-acta-actions">
+      <textarea
+  id="informacion-acta"
+  class="mesa-textarea-auto"
+  cdkTextareaAutosize
+  [cdkAutosizeMinRows]="4"
+  [value]="actaConstitutiva"
+  [disabled]="guardandoActa"
+  (input)="actaConstitutivaChange.emit($any($event.target).value)">
+</textarea>
+<div class="mesa-acta-actions">
   <button
     type="button"
     class="button primary"
