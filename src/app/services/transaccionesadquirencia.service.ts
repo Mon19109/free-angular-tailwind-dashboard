@@ -135,7 +135,14 @@ export class TransaccionesAdquirenciaService {
  getEntidades(nodeID?:string):Observable<any>{return this.http.get(this.nivelUrl('entidades',nodeID),this.requestOptions);}
  getSucursales(nodeID?:string):Observable<any>{return this.http.get(this.nivelUrl('sucursales',nodeID),this.requestOptions);}
  getCajas(nodeID?:string):Observable<any>{return this.http.get(this.nivelUrl('cajas',nodeID),this.requestOptions);}
- buscarTransacciones(filtros:FiltrosTransaccion):Observable<any>{return this.http.post(`${this.base}/buscar`,filtros,this.requestOptions);}
+ buscarTransacciones(filtros:FiltrosTransaccion):Observable<any>{
+   const payload = {
+     ...filtros,
+     fechaInicio: filtros.fechaInicio?.replace('T', ' '),
+     fechaFin: filtros.fechaFin?.replace('T', ' ')
+   };
+   return this.http.post(`${this.base}/buscar`,payload,this.requestOptions);
+ }
  verTicket(data:TicketRequest):Observable<TicketResponse>{return this.http.post<TicketResponse>(`${this.base}/ticket`,data,this.requestOptions);}
  
 }
