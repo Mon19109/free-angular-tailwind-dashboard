@@ -1,6 +1,17 @@
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { Component } from '@angular/core';
 import { Instance } from 'flatpickr/dist/types/instance';
 import { DatePickerComponent } from './date-picker.component';
+
+@Component({
+  standalone: true,
+  imports: [DatePickerComponent],
+  template: `<app-date-picker id="fechaConHora" locale="es" maxDate="today"
+    [defaultDate]="fecha" (dateChange)="fecha = $event.dateStr" />`
+})
+class FechaConHoraHost {
+  fecha = '';
+}
 
 describe('DatePickerComponent', () => {
   let fixture: ComponentFixture<DatePickerComponent>;
@@ -16,6 +27,29 @@ describe('DatePickerComponent', () => {
   }
 
   afterEach(() => fixture.destroy());
+
+  it('conserva la hora de hoy al sincronizar el valor con el formulario y al reabrir', fakeAsync(() => {
+    const host = TestBed.createComponent(FechaConHoraHost);
+    const hoy = new Date();
+    const dia = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
+    host.componentInstance.fecha = `${dia} 00:00`;
+    host.detectChanges();
+    const input = host.nativeElement.querySelector('input') as HTMLInputElement & { _flatpickr: Instance };
+    const instance = input._flatpickr;
+    instance.open();
+    instance.hourElement!.value = '12';
+    instance.minuteElement!.value = '37';
+    instance.minuteElement!.dispatchEvent(new Event('blur', { bubbles: true }));
+    tick(350);
+    host.detectChanges();
+    instance.close();
+    instance.open();
+    expect(input.value).toBe(`${dia} 12:37`);
+    expect(host.componentInstance.fecha).toBe(`${dia} 12:37`);
+    expect(instance.hourElement!.value).toBe('12');
+    expect(instance.minuteElement!.value).toBe('37');
+    host.destroy();
+  }));
 
   it('muestra meses y días en español y emite solo la fecha cuando se desactiva la hora', () => {
     fixture.componentInstance.locale = 'es';

@@ -30,6 +30,11 @@ export class DatePickerComponent {
   private flatpickrInstance: flatpickr.Instance | undefined;
 
   ngAfterViewInit() {
+  let maxDate = this.maxDate;
+  if (maxDate === 'today' && this.enableTime) {
+    maxDate = new Date();
+    maxDate.setHours(23, 59, 59, 999);
+  }
   this.flatpickrInstance = flatpickr(this.dateInput.nativeElement, {
     locale: this.locale === 'es' ? Spanish : 'default',
     disableMobile: this.locale === 'es',
@@ -46,7 +51,7 @@ export class DatePickerComponent {
     dateFormat: this.dateFormat ?? (this.enableTime ? 'Y-m-d H:i' : 'Y-m-d'),
 
     defaultDate: this.defaultDate,
-    maxDate: this.maxDate,
+    maxDate,
 
     onChange: (selectedDates, dateStr, instance) => {
       this.dateChange.emit({ selectedDates, dateStr, instance });
