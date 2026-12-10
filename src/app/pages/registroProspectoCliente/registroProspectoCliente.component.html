@@ -375,12 +375,12 @@
         </article>
 }
         <article class="section-card info-section"
-  [class.open]="seccionInformativaAbierta === 'datos' && !datosGeneralesBloqueadosPorEstatus"
-  [class.done]="!!prospecto">
+  [class.open]="seccionInformativaAbierta === 'datos' && !datosGeneralesBloqueadosPorEstatus && !seccionesInformativasBloqueadasPorEstatus"
+        [class.done]="!!prospecto">
 
   <button type="button"
     class="section-trigger"
-    [disabled]="datosGeneralesBloqueadosPorEstatus"
+    [disabled]="datosGeneralesBloqueadosPorEstatus || seccionesInformativasBloqueadasPorEstatus"
     (click)="alternarSeccionInformativa('datos')">
             <span class="section-icon"><i class="fa-solid fa-user"></i></span>
             <span class="section-copy">
@@ -388,13 +388,13 @@
               <small>Información del representante o contacto principal</small>
             </span>
             <span class="step-status">Concluida</span>
-          @if (!datosGeneralesBloqueadosPorEstatus) {
+          @if (!datosGeneralesBloqueadosPorEstatus && !seccionesInformativasBloqueadasPorEstatus) {
   <i class="fa-solid"
     [ngClass]="seccionInformativaAbierta === 'datos' ? 'fa-chevron-up' : 'fa-chevron-down'">
   </i>
 }
  </button>
-          @if (seccionInformativaAbierta === 'datos' && !datosGeneralesBloqueadosPorEstatus) {
+         @if (seccionInformativaAbierta === 'datos' && !datosGeneralesBloqueadosPorEstatus && !seccionesInformativasBloqueadasPorEstatus) {
           <div class="section-body" [class.readonly-info-section]="!puedeActualizarDatosGenerales">
             <fieldset class="datos-publicos-fieldset" [disabled]="guardandoDatosGenerales">
             <app-step-datos
@@ -432,17 +432,30 @@
         </article>
 
        @if ((!modoInterno && enlaceAutorizado && !padreAgrupadorSeleccionado) || (modoInterno && !mostrarSoloPasosFinales)) {
-          <article class="section-card info-section" [class.open]="seccionInformativaAbierta === 'documentos'" [class.done]="false">
-          <button type="button" class="section-trigger" (click)="alternarSeccionInformativa('documentos')">
+
+      <article class="section-card info-section"
+  [class.open]="seccionInformativaAbierta === 'documentos' && !seccionesInformativasBloqueadasPorEstatus"
+  [class.done]="false">
+
+  <button type="button"
+    class="section-trigger"
+    [disabled]="seccionesInformativasBloqueadasPorEstatus"
+    (click)="alternarSeccionInformativa('documentos')">
+
+
             <span class="section-icon"><i class="fa-solid fa-file-lines"></i></span>
             <span class="section-copy">
               <strong>3. Documentos</strong>
               <small>Documentos requeridos del comercio</small>
             </span>
             <span class="step-status">{{ cargandoDocumentos ? 'Consultando' : documentosProspecto.length ? 'Consultados' : 'Documentos' }}</span>
-            <i class="fa-solid" [ngClass]="seccionInformativaAbierta === 'documentos' ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+           @if (!seccionesInformativasBloqueadasPorEstatus) {
+  <i class="fa-solid"
+    [ngClass]="seccionInformativaAbierta === 'documentos' ? 'fa-chevron-up' : 'fa-chevron-down'">
+  </i>
+}
           </button>
-          @if (seccionInformativaAbierta === 'documentos') {
+          @if (seccionInformativaAbierta === 'documentos' && !seccionesInformativasBloqueadasPorEstatus) {
           <div class="section-body">
             @if (cargandoDocumentos) { <p class="tree-state">Cargando documentos...</p> }
             @if (errorDocumentos) {

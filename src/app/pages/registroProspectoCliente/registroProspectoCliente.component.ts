@@ -363,6 +363,11 @@ private readonly correosVerificados: Record<string, {
   private liquidacionPermitidaPublica = false;
   private accesosPermitidosPublicos = false;
   estatusPublico: number | null = null;
+  get seccionesInformativasBloqueadasPorEstatus(): boolean {
+  return !this.modoInterno &&
+    this.estatusPublico !== null &&
+    [31, 33, 34, 36].includes(this.estatusPublico);
+}
   tiposLiquidacionPermitidos: string[] = [];
 
 
@@ -711,7 +716,13 @@ this.link = params.get('link') || pathLink;
   }
 
  alternarSeccionInformativa(seccion: 'comercio' | 'datos' | 'documentos'): void {
-  if (seccion === 'datos' && this.datosGeneralesBloqueadosPorEstatus) {
+  if (
+    (seccion === 'datos' && this.datosGeneralesBloqueadosPorEstatus) ||
+    (
+      (seccion === 'datos' || seccion === 'documentos') &&
+      this.seccionesInformativasBloqueadasPorEstatus
+    )
+  ) {
     this.seccionInformativaAbierta = null;
     return;
   }
