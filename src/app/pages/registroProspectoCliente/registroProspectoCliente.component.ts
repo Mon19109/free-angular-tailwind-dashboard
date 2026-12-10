@@ -373,6 +373,16 @@ private readonly correosVerificados: Record<string, {
     return !this.modoInterno && (!this.liquidacionConsultada || this.permisosPublicosNodo !== this.nodoSeleccionado
       || !this.liquidacionPermitidaPublica || this.pasosFinalesBloqueadosPorEstatus);
   }
+
+  get mostrarLiquidacionPublica(): boolean {
+    return this.modoInterno || (
+      this.enlaceAutorizado &&
+      this.liquidacionConsultada &&
+      this.permisosPublicosNodo === this.nodoSeleccionado &&
+      !this.liquidacionPublicaBloqueada
+    );
+  }
+
   get accesosPublicosBloqueados(): boolean {
     return !this.modoInterno && (!this.liquidacionConsultada || this.permisosPublicosNodo !== this.nodoSeleccionado
       || !this.mostrarAccesosPublicos || !this.accesosPermitidosPublicos || this.pasosFinalesBloqueadosPorEstatus);

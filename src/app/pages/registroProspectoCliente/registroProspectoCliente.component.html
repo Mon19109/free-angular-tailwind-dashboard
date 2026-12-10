@@ -194,16 +194,21 @@
         <span>✓</span>
         <strong>Datos Generales</strong>
       </div>
-      <div class="flow-step done">
-        <span>✓</span>
-        <strong>Documentos</strong>
-      </div>
-      
-      @if (nodoRequiereAccesos) {
-      <div class="flow-step" [class.active]="pasoActivo === 'liquidacion'" [class.done]="liquidacionCompleta">
-        <span>{{ liquidacionCompleta ? '✓' : '4' }}</span>
-        <strong>Cuenta de Liquidación</strong>
-      </div>
+      @if (!padreAgrupadorSeleccionado) {
+  <div class="flow-step done">
+    <span>✓</span>
+    <strong>Documentos</strong>
+  </div>
+}
+    @if (nodoRequiereAccesos) {
+  @if (mostrarLiquidacionPublica) {
+    <div class="flow-step" [class.active]="pasoActivo === 'liquidacion'" [class.done]="liquidacionCompleta">
+      <span>{{ liquidacionCompleta ? '✓' : '4' }}</span>
+      <strong>Cuenta de Liquidación</strong>
+    </div>
+  }
+
+
       @if (mostrarAccesosPublicos) {
       <div class="flow-step" [class.active]="pasoActivo === 'accesos'" [class.done]="accesosCompletos">
         <span>{{ accesosCompletos ? '✓' : '5' }}</span>
@@ -352,8 +357,8 @@
           }
         </article>
         
-        @if ((!modoInterno && enlaceAutorizado) || (modoInterno && !mostrarSoloPasosFinales)) {
-        <article class="section-card info-section" [class.open]="seccionInformativaAbierta === 'documentos'" [class.done]="false">
+       @if ((!modoInterno && enlaceAutorizado && !padreAgrupadorSeleccionado) || (modoInterno && !mostrarSoloPasosFinales)) {
+          <article class="section-card info-section" [class.open]="seccionInformativaAbierta === 'documentos'" [class.done]="false">
           <button type="button" class="section-trigger" (click)="alternarSeccionInformativa('documentos')">
             <span class="section-icon"><i class="fa-solid fa-file-lines"></i></span>
             <span class="section-copy">
@@ -410,7 +415,25 @@
         </article>
         }
 
-        <ng-container *ngTemplateOutlet="seccionesFinales" />
+       @if (!modoInterno && enlaceAutorizado && padreAgrupadorSeleccionado) {
+  <div class="documentos-continuar">
+    <button
+      type="button"
+      class="button primary"
+      [disabled]="buscandoNodoDocumental || cargandoDocumentos || guardandoDatosGenerales || !!errorProspecto"
+      (click)="continuarDocumentosPublicos()">
+      {{ buscandoNodoDocumental ? 'Consultando...' : 'Continuar' }}
+    </button>
+  </div>
+
+  @if (mensajeDocumentoPublico) {
+    <p class="registration-message" role="status">
+      {{ mensajeDocumentoPublico }}
+    </p>
+  }
+}
+
+<ng-container *ngTemplateOutlet="seccionesFinales" />
       </section>
     </div>
     }
@@ -440,13 +463,11 @@
             <button type="button" class="button primary" (click)="continuarSiguienteLiquidacion()" [disabled]="buscandoLiquidacionPendiente || guardandoLiquidacion || guardando || cargandoCuenta">Continuar con la siguiente cuenta de liquidación</button>
           </div>
         }
-        @if (!modoInterno && liquidacionConsultada && pasosFinalesBloqueadosPorEstatus) {
-          <p class="registration-message" role="status">Cuenta de liquidación y Accesos a plataforma no están habilitados para el estatus actual del comercio.</p>
-        } @else if (!modoInterno && liquidacionConsultada && estatusPublico === 31 && tiposLiquidacionPermitidos.length === 0) {
-          <p class="registration-message" role="status">Completa primero la liquidación del nodo raíz para habilitar la modalidad correspondiente en este nodo.</p>
-        } @else if (!modoInterno && liquidacionConsultada && liquidacionPublicaBloqueada && !liquidacionCompleta) {
-          <p class="registration-message" role="status">La captura de la cuenta de liquidación está bloqueada. Consulta al administrador antes de volver a enviar información.</p>
-        }
+       @if (!modoInterno && mostrarLiquidacionPublica && estatusPublico === 31 && tiposLiquidacionPermitidos.length === 0) {
+  <p class="registration-message" role="status">
+    Completa primero la liquidación del nodo raíz para habilitar la modalidad correspondiente en este nodo.
+  </p>
+}
         @if (error) {
         <p class="registration-message error"><i class="fa-solid fa-circle-exclamation"></i>{{ error }}</p>
         }
@@ -456,9 +477,12 @@
         <button type="button" class="button ghost" (click)="reintentarLiquidacion()" [disabled]="cargandoCuenta || !!errorProspecto">Reintentar consulta</button>
         }
 
-        @if (nodoRequiereAccesos) {
+
+       @if (nodoRequiereAccesos) {
+  @if (mostrarLiquidacionPublica) {
        <article class="section-card" [class.liquidacion-embedded]="soloLiquidacion" [class.open]="seccionFinalAbierta === 'liquidacion' && !liquidacionPublicaBloqueada" [class.done]="liquidacionCompleta">
-          @if (!soloLiquidacion) {
+
+        @if (!soloLiquidacion) {
           <button type="button" class="section-trigger" (click)="alternarSeccionFinal('liquidacion')" [attr.aria-expanded]="seccionFinalAbierta === 'liquidacion' && !liquidacionPublicaBloqueada"[disabled]="liquidacionPublicaBloqueada || (!modoInterno && (!liquidacionConsultada || liquidacionCompleta))">
             <span class="section-icon"><i class="fa-solid fa-building-columns"></i></span>
             <span class="section-copy">
@@ -582,8 +606,9 @@
           </div>
           }
         </article>
+}
 
-        @if (!soloLiquidacion && mostrarAccesosPublicos) {
+@if (!soloLiquidacion && mostrarAccesosPublicos) {
         <article class="section-card" [class.open]="seccionFinalAbierta === 'accesos' && !accesosPublicosBloqueados" [class.done]="accesosCompletos">
           <button type="button" class="section-trigger" (click)="alternarSeccionFinal('accesos')" [attr.aria-expanded]="seccionFinalAbierta === 'accesos' && !accesosPublicosBloqueados"[disabled]="accesosPublicosBloqueados || (!modoInterno && (!liquidacionCompleta || cargandoCuenta))">
             <span class="section-icon"><i class="fa-solid fa-lock"></i></span>
