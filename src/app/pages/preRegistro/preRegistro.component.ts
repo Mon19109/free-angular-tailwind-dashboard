@@ -1429,10 +1429,11 @@ private readonly camposInfoFiscalEntidad = [
     const nodo = this.buscarNodoArbol(this.arbolNegocioForm.controls.nodoSeleccionado.value);
     return !this.esComercioUnico && nodo?.nivel === 'sucursal' && !!this.buscarEntidadPadre(nodo.id);
   }
-  get bloquearTipoPersonaSucursal(): boolean {
-    return !!this.tipoPersonaForzadaPorTexto(this.tipoComercioDescripcionActual)
-      || (this.mostrarInfoFiscalEntidadSucursal && this.datosForm.controls.mismaInfoFiscalEntidad.value);
-  }
+
+get bloquearTipoPersonaSucursal(): boolean {
+  return !!this.tipoPersonaForzadaPorTexto(this.tipoComercioDescripcionActual);
+}
+
   get mostrarContactoAccesoDescripcion(): boolean {
     return this.nivelComercioActual === this.nivelContactoAccesoActual;
   }
@@ -4004,32 +4005,22 @@ private marcarNodoCompletado(nodoId: string): void {
       apellidoMaternoRepresentante: datos['apellidoMaterno'] || '',
     };
   }
+private actualizarEstadoInfoFiscalEntidad(): void {
+  this.camposInfoFiscalEntidad.forEach(campo => {
+    const control = this.datosForm.get(campo);
+    if (!control) return;
 
-  private actualizarEstadoInfoFiscalEntidad(): void {
-    const debeBloquear = this.mostrarInfoFiscalEntidadSucursal && this.datosForm.controls.mismaInfoFiscalEntidad.value;
-    const nodo = this.buscarNodoArbol(this.arbolNegocioForm.controls.nodoSeleccionado.value);
-    const entidad = nodo ? this.buscarEntidadPadre(nodo.id) : undefined;
-    const datosEntidad = entidad ? this.obtenerDatosPorSucursal()[entidad.id] : undefined;
+    if (
+      campo === 'tipoPersona' &&
+      this.tipoPersonaForzadaPorTexto(this.tipoComercioEfectivoActual())
+    ) {
+      control.disable({ emitEvent: false });
+    } else {
+      control.enable({ emitEvent: false });
+    }
+  });
+}
 
-    const tipoPersonaEntidad = datosEntidad ? this.tipoPersonaPayload(datosEntidad['tipoPersona']) : '';
-    const tipoPersonaActual = this.tipoPersonaPayload(this.datosForm.controls.tipoPersona.value);
-    const camposBloqueables = tipoPersonaEntidad && tipoPersonaActual && tipoPersonaEntidad !== tipoPersonaActual
-      ? new Set(this.camposInfoFiscalCompartidaPersona)
-      : new Set(this.camposInfoFiscalEntidad);
-
-    this.camposInfoFiscalEntidad.forEach(campo => {
-      const control = this.datosForm.get(campo);
-      if (!control) return;
-      const entidadTieneValor = !!datosEntidad && !!this.valorTexto(datosEntidad[campo]);
-      if (campo === 'tipoPersona' && this.tipoPersonaForzadaPorTexto(this.tipoComercioEfectivoActual())) {
-        control.disable({ emitEvent: false });
-      } else if (debeBloquear && camposBloqueables.has(campo) && entidadTieneValor) {
-        control.disable({ emitEvent: false });
-      } else {
-        control.enable({ emitEvent: false });
-      }
-    });
-  }
 
   private guardarAccesosNodoActual(): void {
     if (!this.mostrarArbolWizard) return;
