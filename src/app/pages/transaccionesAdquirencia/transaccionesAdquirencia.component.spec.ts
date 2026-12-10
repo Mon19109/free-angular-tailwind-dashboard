@@ -97,6 +97,31 @@ describe('Filtros de Transacciones Adquirencia', () => {
     expect(component.validarFechas()).toBeTrue();
   });
 
+  it('consulta un mismo día conservando las horas y admite una respuesta vacía', () => {
+    component.filtros.fechaInicio = '2026-12-01 00:00';
+    component.filtros.fechaFin = '2026-12-01 12:30';
+    service.buscarTransacciones.and.returnValue(of({ content: [], totalElements: 0 }));
+    component.buscarTransacciones();
+    expect(service.buscarTransacciones).toHaveBeenCalledOnceWith(jasmine.objectContaining({
+      fechaInicio: '2026-12-01 00:00', fechaFin: '2026-12-01 12:30'
+    }));
+    expect(component.errorMessage()).toBe('');
+    expect(component.transacciones()).toEqual([]);
+    expect(component.loading()).toBeFalse();
+  });
+
+  it('muestra la causa conocida de un 502 sin exponer el mensaje del proveedor', () => {
+    component.filtros.fechaInicio = '2026-12-01 00:00';
+    component.filtros.fechaFin = '2026-12-01 12:30';
+    service.buscarTransacciones.and.returnValue(throwError(() => ({
+      status: 502, error: { code: 'ADQUIRENCIA_OPERATIONS_FORMAT_INVALID', message: 'detalle privado' }
+    })));
+    component.buscarTransacciones();
+    expect(component.errorMessage()).toContain('formato no reconocido');
+    expect(component.errorMessage()).not.toContain('detalle privado');
+    expect(component.loading()).toBeFalse();
+  });
+
   it('inicializa hoy a medianoche y hoy con la hora actual', () => {
     jasmine.clock().install();
     try {

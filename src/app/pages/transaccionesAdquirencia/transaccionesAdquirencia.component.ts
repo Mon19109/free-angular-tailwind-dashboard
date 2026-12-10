@@ -387,10 +387,17 @@ export class TransaccionesAdquirenciaComponent implements OnInit, AfterViewInit 
       error: (err) => {
         console.error('Error:', err);
         this.loading.set(false);
-        /*bootbox.alert({
-          message: 'Error al buscar transacciones',
-          locale: 'mx'
-        });*/
+        const mensajes: Record<string, string> = {
+          ADQUIRENCIA_TREE_VALIDATION_FAILED: 'No fue posible validar el árbol de los filtros seleccionados.',
+          ADQUIRENCIA_TREE_INVALID: 'El proveedor devolvió un árbol de filtros inválido.',
+          ADQUIRENCIA_OPERATIONS_FORMAT_INVALID: 'El proveedor devolvió las transacciones en un formato no reconocido.',
+          ADQUIRENCIA_OPERATIONS_REJECTED: 'El proveedor rechazó la consulta de transacciones.',
+          ADQUIRENCIA_REPEATED_PAGE: 'El proveedor repitió una página de transacciones.',
+          ADQUIRENCIA_INCOMPLETE_PAGE: 'El proveedor devolvió una página de transacciones incompleta.',
+          ADQUIRENCIA_UPSTREAM_INVALID_JSON: 'El proveedor devolvió una respuesta que no es JSON.',
+          ADQUIRENCIA_UPSTREAM_CONNECTION_FAILED: 'No fue posible conectar con el proveedor de transacciones.'
+        };
+        this.errorMessage.set(mensajes[err?.error?.code] || 'No fue posible consultar las transacciones. Intenta nuevamente.');
       }
     });
   }
