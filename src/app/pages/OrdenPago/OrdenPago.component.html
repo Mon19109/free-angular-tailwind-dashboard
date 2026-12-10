@@ -147,7 +147,10 @@
 
             <div class="form-field">
               <label>Referencia del envío</label>
-              <input type="text" formControlName="referencia">
+              <input type="text" formControlName="referencia" inputmode="numeric" minlength="6" maxlength="6">
+              <small *ngIf="formulario.get('referencia')?.touched && formulario.get('referencia')?.invalid" role="alert">
+                La referencia debe contener exactamente 6 dígitos.
+              </small>
             </div>
           </div>
 

@@ -53,6 +53,32 @@ describe('Orden de pago: carga con sesión pública', () => {
     expect(component.reenviandoToken).toBeFalse();
   });
 
+  it('bloquea referencias que no tengan exactamente seis dígitos antes de confirmar o solicitar token', () => {
+    const component = prepararOrden();
+    http.expectOne('/api/orden-pago/saldo/ORIGEN-1').flush({ balance: 500 });
+    for (const referencia of ['12345', '1234567', 'ABC123', '123 45']) {
+      component.formulario.patchValue({ referencia });
+      component.pasoActual = 2;
+      component.siguiente();
+      expect(component.pasoActual).toBe(2);
+      expect(component.formulario.get('referencia')?.invalid).toBeTrue();
+      component.finalizar();
+      http.expectNone('/api/orden-pago/enviar-token');
+    }
+  });
+
+  it('acepta seis dígitos y conserva los ceros iniciales de la referencia', () => {
+    const component = prepararOrden();
+    http.expectOne('/api/orden-pago/saldo/ORIGEN-1').flush({ balance: 500 });
+    component.formulario.patchValue({ referencia: '001234' });
+    component.pasoActual = 2;
+    component.siguiente();
+    expect(component.pasoActual).toBe(3);
+    component.finalizar();
+    http.expectOne('/api/orden-pago/enviar-token').flush({ success: true });
+    expect(component.payloadPendiente.referencia).toBe('001234');
+  });
+
   it('solo envía SPEI después de confirmar la validación del token', () => {
     const component = prepararOrden();
     http.expectOne('/api/orden-pago/saldo/ORIGEN-1').flush({ balance: 500 });

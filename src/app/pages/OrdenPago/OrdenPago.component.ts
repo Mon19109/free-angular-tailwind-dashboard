@@ -91,7 +91,7 @@ idInstitution: [''],
 nameInstitution: [''],
 importe: [''],
 concepto: [''],
-referencia: ['']
+referencia: ['', Validators.pattern(/^\d{6}$/)]
 });
 
 this.formulario.get('cuentaD')?.valueChanges.subscribe(valor => {
@@ -357,6 +357,12 @@ return false;
 return true;
 }
 
+private validarReferencia(): boolean {
+const referencia = this.formulario.get('referencia')!;
+referencia.markAsTouched();
+return referencia.valid;
+}
+
 siguiente(): void {
 this.limpiarMensajeEnvio();
 
@@ -366,6 +372,7 @@ return;
 }
 
 if (this.pasoActual === 2) {
+if (!this.validarReferencia()) return;
 if (!this.validarImporte()) return;
 if (!this.validarSaldoDisponible()) return;
 }
@@ -388,7 +395,7 @@ this.pasoActual = 1;
 return;
 }
 
-if (!this.validarImporte() || !this.validarSaldoDisponible()) {
+if (!this.validarReferencia() || !this.validarImporte() || !this.validarSaldoDisponible()) {
 this.pasoActual = 2;
 return;
 }
