@@ -145,15 +145,15 @@ readonly niveles = [
   mostrarConfirmarPassword = false;
 
   get resultadosFiltradosTabla(): Comercio[] {
-    const termino = this.busquedaTabla.trim().toLowerCase();
-    if (!termino) return this.ordenarComoArbol(this.resultados);
+  const termino = this.busquedaTabla.trim().toLowerCase();
+  if (!termino) return this.resultados;
 
-    return this.ordenarComoArbol(
-      this.resultados.filter(comercio =>
-        Object.values(comercio).some(valor => String(valor).toLowerCase().includes(termino))
-      )
-    );
-  }
+  return this.resultados.filter(comercio =>
+    Object.values(comercio).some(valor =>
+      String(valor).toLowerCase().includes(termino)
+    )
+  );
+}
 
   get comerciosPaginados(): Comercio[] {
     const inicio = (this.paginaActual - 1) * this.elementosPorPagina;
@@ -237,7 +237,7 @@ readonly niveles = [
           return;
         }
 
-        this.comercios = this.ordenarComoArbol(this.normalizarComerciosApi(respuesta.commerces ?? []));
+        this.comercios = this.normalizarComerciosApi(respuesta.commerces ?? []);
         if (!conservarVista && this.filtros.nivel !== 'todos' && !this.soloPendientesRevision && !this.tieneComerciosPorNivel(this.filtros.nivel)) {
           this.filtros.nivel = 'todos';
         }
@@ -285,19 +285,29 @@ readonly niveles = [
   }
 
   private aplicarFiltroNivel(conservarVista = false): void {
-    const nivel = this.filtros.nivel;
-    if (!conservarVista) this.limpiarFiltrosNoAplicables();
-    this.resultados = this.ordenarComoArbol(this.comercios.filter(comercio => {
-      const coincideNivel = nivel === 'todos' || nivel === 'pendientes' || nivel === 'pendiente-core'
-        || (nivel === 'prospectos' ? this.esProspectoAdmin(comercio) : this.normalizarNivel(comercio.nivel) === nivel);
+  const nivel = this.filtros.nivel;
 
-      return coincideNivel && this.coincideFiltrosJerarquia(comercio)
-        && (!this.soloPendientesRevision || this.esPendienteRevision(comercio.statusOriginal))
-        && (!this.soloPendientesAutorizacionCore || this.esPendienteAutorizacionCore(comercio.statusOriginal));
-    }));
-    if (!conservarVista) this.paginaActual = 1;
-    this.accionesAbiertas = null;
-  }
+  if (!conservarVista) this.limpiarFiltrosNoAplicables();
+
+  this.resultados = this.comercios.filter(comercio => {
+    const coincideNivel = nivel === 'todos'
+      || nivel === 'pendientes'
+      || nivel === 'pendiente-core'
+      || (nivel === 'prospectos'
+        ? this.esProspectoAdmin(comercio)
+        : this.normalizarNivel(comercio.nivel) === nivel);
+
+    return coincideNivel
+      && this.coincideFiltrosJerarquia(comercio)
+      && (!this.soloPendientesRevision
+        || this.esPendienteRevision(comercio.statusOriginal))
+      && (!this.soloPendientesAutorizacionCore
+        || this.esPendienteAutorizacionCore(comercio.statusOriginal));
+  });
+
+  if (!conservarVista) this.paginaActual = 1;
+  this.accionesAbiertas = null;
+}
 
   private limpiarFiltrosNoAplicables(): void {
     (['entidad', 'sucursal', 'caja', 'nombre', 'rfc', 'correo'] as const).forEach(filtro => {

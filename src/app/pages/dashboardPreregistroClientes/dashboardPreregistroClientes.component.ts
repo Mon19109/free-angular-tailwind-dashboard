@@ -219,15 +219,16 @@ totalesPorPaso: Record<number, number | null> = {};
   mostrarConfirmarPassword = false;
 
   get resultadosFiltradosTabla(): Comercio[] {
-    const termino = this.busquedaTabla.trim().toLowerCase();
-    if (!termino) return this.ordenarComoArbol(this.resultados);
+  const termino = this.busquedaTabla.trim().toLowerCase();
 
-    return this.ordenarComoArbol(
-      this.resultados.filter(comercio =>
-        Object.values(comercio).some(valor => String(valor).toLowerCase().includes(termino))
-      )
-    );
-  }
+  if (!termino) return this.resultados;
+
+  return this.resultados.filter(comercio =>
+    Object.values(comercio).some(valor =>
+      String(valor).toLowerCase().includes(termino)
+    )
+  );
+}
 
   get comerciosPaginados(): Comercio[] {
     const inicio = (this.paginaActual - 1) * this.elementosPorPagina;
@@ -379,8 +380,7 @@ limpiar(): void {
 }
 
 private aplicarFiltroNivel(conservarVista = false): void {
-  this.resultados = this.ordenarComoArbol(
-    this.comercios.filter(comercio => {
+  this.resultados = this.comercios.filter(comercio => {
       const pasoComercio = this.obtenerPasoPorEstatus(
         comercio.statusOriginal
       );
@@ -435,8 +435,7 @@ private aplicarFiltroNivel(conservarVista = false): void {
         coincide(comercio.correo, this.filtros.correo) &&
         this.coincideFiltrosJerarquia(comercio)
       );
-    })
-  );
+   });
 
   if (!conservarVista) this.paginaActual = 1;
   this.accionesAbiertas = null;
@@ -672,40 +671,102 @@ if (paso !== null) {
   }
 
   private ordenarComoArbol(comercios: Comercio[]): Comercio[] {
-    const nivelOrden: Record<Comercio['nivel'], number> = {
-      'Sub Afiliado': 0,
-      'Entidad': 1,
-      'Sucursal': 2,
-      'Caja': 3,
-      'Prospecto': 4
-    };
+  const identificadores = new Map<string, Comercio>();
+  const hijos = new Map<Comercio, Comercio[]>();
+  const padres = new Map<Comercio, Comercio>();
 
-    return [...comercios].sort((a, b) => {
-      const nivelDiff = nivelOrden[a.nivel] - nivelOrden[b.nivel];
-      if (nivelDiff !== 0) return nivelDiff;
+  const niveles: Record<string, number> = {
+    'SUB AFILIADO': 0,
+    'ENTIDAD': 1,
+    'SUCURSAL': 2,
+    'CAJA': 3,
+    'TERMINAL': 3
+  };
 
-      const rutaA = this.rutaOrden(a);
-      const rutaB = this.rutaOrden(b);
-      for (let i = 0; i < Math.max(rutaA.length, rutaB.length); i += 1) {
-        const diff = (rutaA[i] ?? -1) - (rutaB[i] ?? -1);
-        if (diff !== 0) return diff;
-      }
+  const obtenerId = (comercio: Comercio): string =>
+    comercio.idComercio.trim().toUpperCase();
 
-      return a.nombreComercial.localeCompare(b.nombreComercial);
-    });
+  const obtenerNivel = (comercio: Comercio): number =>
+    niveles[this.normalizarTexto(comercio.nivel)] ?? -1;
+
+  // Identificar los comercios disponibles.
+  for (const comercio of comercios) {
+    const id = obtenerId(comercio);
+
+    if (/^SUB\d+$/.test(id)) {
+      identificadores.set(id, comercio);
+    }
   }
 
-  private rutaOrden(comercio: Comercio): number[] {
-    const ruta = [comercio.nodoId, comercio.jerarquia, comercio.nombreComercial].filter(Boolean).join(' / ');
-    const entidad = this.extraerNumero(ruta, /entidad[-\s]*0?(\d+)/i);
-    const sucursal = this.extraerNumero(ruta, /sucursal[-\s]*0?(\d+)/i);
-    const caja = this.extraerNumero(ruta, /caja[-\s]*0?(\d+)/i);
+  // Relacionar cada comercio con su padre.
+  for (const comercio of comercios) {
+    const id = obtenerId(comercio);
+    const nivel = obtenerNivel(comercio);
 
-    if (comercio.nivel === 'Sub Afiliado') return [0, 0, 0];
-    if (comercio.nivel === 'Entidad') return [entidad || this.extraerNumero(comercio.nombreComercial, /(\d+)/), 0, 0];
-    if (comercio.nivel === 'Sucursal') return [entidad || 1, sucursal || this.extraerNumero(comercio.nombreComercial, /(\d+)/), 0];
-    return [entidad || 1, sucursal || 1, caja || this.extraerNumero(comercio.nombreComercial, /(\d+)/)];
+    if (nivel <= 0 || !/^SUB\d+$/.test(id)) continue;
+
+    const posiblesPadres = [...identificadores.entries()]
+      .filter(([idPadre, padre]) => {
+        if (padre === comercio) return false;
+
+        const nivelPadre = obtenerNivel(padre);
+
+        if (nivelPadre < 0 || nivelPadre >= nivel) {
+          return false;
+        }
+
+        const prefijo = idPadre.replace(/0+$/, '');
+
+        return id.startsWith(prefijo)
+          && prefijo.length < id.length;
+      })
+      .sort((a, b) =>
+        obtenerNivel(b[1]) - obtenerNivel(a[1])
+        || b[0].length - a[0].length
+      );
+
+    const padre = posiblesPadres[0]?.[1];
+
+    if (!padre) continue;
+
+    padres.set(comercio, padre);
+
+    const lista = hijos.get(padre) ?? [];
+    lista.push(comercio);
+    hijos.set(padre, lista);
   }
+
+  const resultado: Comercio[] = [];
+  const visitados = new Set<Comercio>();
+
+  const obtenerRaiz = (comercio: Comercio): Comercio => {
+    let actual = comercio;
+
+    while (padres.has(actual)) {
+      actual = padres.get(actual)!;
+    }
+
+    return actual;
+  };
+
+  const agregarNodo = (comercio: Comercio): void => {
+    if (visitados.has(comercio)) return;
+
+    visitados.add(comercio);
+    resultado.push(comercio);
+
+    for (const hijo of hijos.get(comercio) ?? []) {
+      agregarNodo(hijo);
+    }
+  };
+
+  // Conservar el orden de llegada de los grupos.
+  for (const comercio of comercios) {
+    agregarNodo(obtenerRaiz(comercio));
+  }
+
+  return resultado;
+}
 
   private extraerNumero(valor: string, patron: RegExp): number {
     const match = valor.match(patron);
