@@ -27,12 +27,17 @@ describe('Selector de entidades de Transacciones Emisión', () => {
   for (const formato of ['lista', 'rows', 'content']) {
     it(`lista entidades activas con tipo numérico o texto en ${formato}`, () => {
       const entidades = [
-        { sirioId: 'E1', name: 'Entidad uno', type: 4, active: true },
-        { sirioId: 'E2', name: 'Entidad dos', type: '4', active: true },
+        { sirioId: 'E1', name: 'Entidad uno', type: 4, active: 1 },
+        { sirioId: 'E2', name: 'Entidad dos', type: '4', active: '1' },
         { sirioId: 'INACTIVA', name: 'Inactiva', type: 4, active: false },
-        { bundle: 'SUCURSAL', bussinesName: 'Sucursal', type: 5, active: true },
-        { bundle: 'CAJA', bussinesName: 'Caja', type: 6, active: true },
-        { bundle: 'CAJA-INACTIVA', bussinesName: 'Caja inactiva', type: 6, active: false }
+        { bundle: 'SUCURSAL', bussinesName: 'Sucursal', type: 5, active: 1 },
+        { bundle: 'CAJA', bussinesName: 'Caja', type: 6, active: 1 },
+        { bundle: 'CAJA-INACTIVA', bussinesName: 'Caja inactiva', type: 6, active: false },
+        { sirioId: 'ESTADO-CERO', type: 4, active: 0 },
+        { sirioId: 'OTRO-ESTADO', type: 4, active: 2 },
+        { sirioId: 'ESTADO-BOOLEANO', type: 4, active: true },
+        { sirioId: 'SIN-ESTADO', type: 4 },
+        { sirioId: 'ESTADO-NULO', type: 4, active: null }
       ];
       http.expectOne('/api/transacciones-emision/cuentas')
         .flush(formato === 'lista' ? entidades : { [formato]: entidades });

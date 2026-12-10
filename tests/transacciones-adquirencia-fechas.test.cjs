@@ -43,3 +43,38 @@ for (const [inicio, fin, esperadoInicio, esperadoFin] of [
     assert.deepEqual(result.data.content, []);
   });
 }
+
+for (const [nombre, payload, valido] of [
+  ['content nulo con total cero', { content: null, totalElements: 0, totalPages: 0 }, true],
+  ['rows nulo con total cero', { rows: null, totalItems: 0 }, true],
+  ['content nulo anidado con total cero', { response: { content: null, totalElements: 0 } }, true],
+  ['content nulo sin total', { content: null }, false],
+  ['content nulo con resultados pendientes', { content: null, totalElements: 9 }, false],
+  ['totales contradictorios', { content: null, totalElements: 0, totalItems: 9 }, false],
+  ['error del proveedor con total cero', { success: false, content: null, totalElements: 0 }, false]
+]) {
+  test(`adquirencia en un mismo día: ${nombre}`, async t => {
+    const original = process.env.PAYARA_ANTARES_BASE_URL;
+    process.env.PAYARA_ANTARES_BASE_URL = 'https://fixture.example.invalid/';
+    t.after(() => {
+      if (original === undefined) delete process.env.PAYARA_ANTARES_BASE_URL;
+      else process.env.PAYARA_ANTARES_BASE_URL = original;
+    });
+    t.mock.method(globalThis, 'fetch', async () => Response.json(payload));
+    const req = { session: { auth: {
+      authenticated: true, pendingSms: false, expiresAt: Date.now() + 60000,
+      accessToken: 'fixture-token', user: { idUser: 7, nodeID: 'root' }
+    } } };
+    const result = service.buscarTransacciones(req, {
+      fechaInicio: '2026-12-09 00:00', fechaFin: '2026-12-09 11:34'
+    });
+    if (valido) {
+      const response = await result;
+      assert.equal(response.status, 200);
+      assert.deepEqual(response.data.content, []);
+      assert.equal(response.data.totalElements, 0);
+    } else {
+      await assert.rejects(result, { status: 502 });
+    }
+  });
+}

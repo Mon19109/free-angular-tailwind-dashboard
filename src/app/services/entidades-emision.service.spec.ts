@@ -20,12 +20,21 @@ describe('Rutas de entidades y concentradoras de Emisión', () => {
       () => TestBed.inject(TransaccionesEmisionService).obtenerCuentas(),
       () => TestBed.inject(SaldosService).obtenerEntidades()
     ]) {
-      consultar().subscribe(value => expect(value.length).toBe(1));
+      consultar().subscribe(value => expect(value.map(item => item.account))
+        .toEqual(['CUENTA-NUMERICA', 'CUENTA-TEXTO']));
       const request = http.expectOne('/api/transacciones-emision/cuentas');
       expect(request.request.withCredentials).toBeTrue();
       expect(request.request.params.keys()).toEqual([]);
       expect(request.request.headers.has('Authorization')).toBeFalse();
-      request.flush([{ type: '4', active: true, account: 'CUENTA' }]);
+      request.flush([
+        { type: '4', active: true, account: 'CUENTA-BOOLEANA' },
+        { type: '4', active: 1, account: 'CUENTA-NUMERICA' },
+        { type: '4', active: '1', account: 'CUENTA-TEXTO' },
+        { type: '4', active: 0, account: 'CUENTA-INACTIVA' },
+        { type: '4', active: 2, account: 'CUENTA-OTRO-ESTADO' },
+        { type: '4', active: null, account: 'CUENTA-NULA' },
+        { type: '4', account: 'CUENTA-SIN-ESTADO' }
+      ]);
     }
   });
 

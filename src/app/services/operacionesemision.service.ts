@@ -3,8 +3,7 @@ import { HttpClient, HttpParams, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map, catchError, tap, switchMap } from 'rxjs/operators';
 import { environment } from '../environments/environments';
-import { EntidadEmision } from './entidades-emision.service';
-import { TransaccionesEmisionService } from './transaccionesemision.service';
+import { EntidadEmision, EntidadesEmisionService } from './entidades-emision.service';
 //import { AuthService, UserSessionData } from '../services/auth.service';
 
 export interface FiltrosDetalleLiquidacion {
@@ -40,7 +39,7 @@ export interface FormularioData {
   providedIn: 'root'
 })
 export class OperacionesEmisionService {
-  private readonly transaccionesEmisionService = inject(TransaccionesEmisionService);
+  private readonly entidadesService = inject(EntidadesEmisionService);
   private apiUrl = environment.api.kashpay; // Reemplazar con tu URL base
   private apiV1Url = `${this.apiUrl}api/v1/`;
   private apiUrlCuentas = environment.api.aldebaran;
@@ -78,7 +77,7 @@ export class OperacionesEmisionService {
    */
 
   obtenerCuentas(): Observable<EntidadEmision[]> {
-    return this.transaccionesEmisionService.obtenerCuentas();
+    return this.entidadesService.obtenerEntidades([4, 5, 6], 1);
   }
 
 

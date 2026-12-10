@@ -8,7 +8,7 @@ export class SaldosService {
   private readonly url = '/api/saldos';
   constructor(private http: HttpClient) {}
   obtenerEntidades(): Observable<EntidadEmision[]> {
-    return this.entidadesService.obtenerEntidades([4, 5, 6]);
+    return this.entidadesService.obtenerEntidades([4, 5, 6], 1);
   }
   getSaldo(idSaldo: string): Observable<any> {
     return this.http.get(`${this.url}/saldo/${encodeURIComponent(idSaldo)}`, { withCredentials: true });
