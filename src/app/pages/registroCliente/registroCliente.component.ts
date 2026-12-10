@@ -1351,25 +1351,18 @@ get puedeFinalizarDocumentosBff(): boolean {
   }
 
   get seccionesCardsVisibles(): SeccionRegistro[] {
-    if (this.modoContextoBff) {
-      return this.seccionesOrdenadas.filter(seccion => {
-        if (!this.esNodoAgrupador) return true;
+  if (this.modoContextoBff) {
+    return this.seccionesOrdenadas.filter(seccion => {
+      if (!this.esNodoAgrupador) return true;
 
-        if (seccion.id === 'liquidacion') return false;
-
-        if (seccion.id === 'documentos') {
-          return !this.documentacionInicialExenta;
-        }
-
-        return true;
-      });
-    }
-
-    if (this.nivelSeleccionado === 'caja') return this.seccionesOrdenadas;
-    if (!this.mostrarSoloPasosTresCincoRegistroTemporal) return this.seccionesVisibles;
-    return this.seccionesVisibles.filter(seccion => ['liquidacion', 'accesos', 'documentos'].includes(seccion.id));
+      return !['documentos', 'liquidacion'].includes(seccion.id);
+    });
   }
 
+  if (this.nivelSeleccionado === 'caja') return this.seccionesOrdenadas;
+  if (!this.mostrarSoloPasosTresCincoRegistroTemporal) return this.seccionesVisibles;
+  return this.seccionesVisibles.filter(seccion => ['liquidacion', 'accesos', 'documentos'].includes(seccion.id));
+}
 
   get mostrarArbolRegistro(): boolean {
     if (this.modoContextoBff) return this.contextoBff?.capabilities['tree'] === true;
