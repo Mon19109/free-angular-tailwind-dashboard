@@ -80,6 +80,27 @@ verificarCorreo(
   ));
 }
 
+configurarLiquidacionAgrupadora(nodeRef: string): Observable<{
+  success: boolean;
+  complete: boolean;
+  idStatus: number;
+  statusChanged: boolean;
+}> {
+  return this.navigation.request(options =>
+    this.http.post<{
+      success: boolean;
+      complete: boolean;
+      idStatus: number;
+      statusChanged: boolean;
+    }>(
+      `/api/seguimiento-prospecto/nodos/${encodeURIComponent(nodeRef)}/liquidacion/agrupadora`,
+      {},
+      options
+    )
+  );
+}
+
+
 finalizarLiquidacion(nodeRef: string): Observable<{ success: boolean; complete: boolean; idStatus: number }> {
   return this.navigation.request(options => this.http.post<{ success: boolean; complete: boolean; idStatus: number }>(
     `/api/seguimiento-prospecto/nodos/${encodeURIComponent(nodeRef)}/liquidacion/finalizar`, {}, options

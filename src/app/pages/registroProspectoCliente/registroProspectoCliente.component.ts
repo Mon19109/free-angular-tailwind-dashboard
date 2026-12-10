@@ -364,7 +364,15 @@ private readonly correosVerificados: Record<string, {
   private accesosPermitidosPublicos = false;
   estatusPublico: number | null = null;
   tiposLiquidacionPermitidos: string[] = [];
+
+
   private reanudarEtapasPublicas = false;
+  private agrupadoraPublica = false;
+private avisoAgrupadoraMostrado = false;
+
+modalAgrupadora = false;
+configurandoLiquidacionAgrupadora = false;
+errorLiquidacionAgrupadora = '';
   get mostrarAccesosPublicos(): boolean {
     return this.modoInterno || this.estatusPublico === 36;
   }
@@ -673,6 +681,11 @@ this.link = params.get('link') || pathLink;
     this.liquidacionExistente = false;
     this.liquidacionRegistrada = false;
     this.modalLiquidacion = null;
+    this.agrupadoraPublica = false;
+    this.avisoAgrupadoraMostrado = false;
+    this.modalAgrupadora = false;
+    this.configurandoLiquidacionAgrupadora = false;
+    this.errorLiquidacionAgrupadora = '';
     this.modalAccesos = null;
     this.modalDatosGenerales = false;
     this.cartaLiquidacionArchivo = null;
@@ -1336,7 +1349,121 @@ const formData = new FormData();
 
   buscandoLiquidacionPendiente = false;
 
+  async configurarLiquidacionAgrupadora(): Promise<void> {
+  if (
+    this.modoInterno ||
+    !this.enlaceAutorizado ||
+    this.errorProspecto ||
+    !this.agrupadoraPublica ||
+    this.estatusPublico !== 31 ||
+    this.configurandoLiquidacionAgrupadora
+  ) return;
+
+  const version = this.seguimientoVersion;
+  const actual = this.nodoSeleccionado;
+
+  const vigente = () =>
+    version === this.seguimientoVersion &&
+    actual === this.nodoSeleccionado &&
+    this.enlaceAutorizado &&
+    !this.errorProspecto;
+
+  this.configurandoLiquidacionAgrupadora = true;
+  this.errorLiquidacionAgrupadora = '';
+
+  if (!this.avisoAgrupadoraMostrado) {
+    this.avisoAgrupadoraMostrado = true;
+    this.modalAgrupadora = true;
+  }
+
+  let completa = false;
+
+  try {
+    const aplanar = (nodos: NodoProspecto[]): NodoProspecto[] =>
+      nodos.flatMap(nodo => [
+        nodo,
+        ...aplanar(nodo.hijos || [])
+      ]);
+
+    const sucursales = aplanar(this.arbol).filter(nodo =>
+      Number(nodo.levelType) === 5 &&
+      nodo.id !== this.nodoRaizPublico &&
+      nodo.nivel !== 'caja'
+    );
+
+    if (!sucursales.length) {
+      throw new Error('No se encontraron sucursales autorizadas.');
+    }
+
+    for (const sucursal of sucursales) {
+      if (!vigente()) return;
+
+      const respuesta = await firstValueFrom(
+        this.seguimientoProspectoService
+          .configurarLiquidacionAgrupadora(sucursal.id)
+          .pipe(
+            takeUntil(this.nodeReadsCancelled),
+            takeUntilDestroyed(this.destroyRef)
+          )
+      );
+
+      if (!vigente()) return;
+
+      if (respuesta.success !== true) {
+        throw new Error('Liquidación no confirmada.');
+      }
+
+      if (
+        respuesta.complete === true &&
+        respuesta.idStatus === 36
+      ) {
+        completa = true;
+        break;
+      }
+    }
+
+    if (!completa) {
+      throw new Error('Configuración pendiente de confirmación.');
+    }
+
+  } catch (error) {
+    if (!vigente()) return;
+
+    this.manejarErrorAutorizacionPublica(error);
+
+    this.errorLiquidacionAgrupadora =
+      'No fue posible configurar todas las cuentas de liquidación. Reintenta para continuar.';
+
+    this.modalAgrupadora = true;
+
+  } finally {
+    if (version === this.seguimientoVersion) {
+      this.configurandoLiquidacionAgrupadora = false;
+    }
+  }
+
+ if (!completa || !vigente()) return;
+
+this.modalAgrupadora = false;
+this.reanudarEtapasPublicas = false;
+
+  if (this.nodoRaizPublico !== this.nodoSeleccionado) {
+    this.seleccionarNodo(this.nodoRaizPublico);
+  } else {
+    this.consultarLiquidacionNodo();
+  }
+}
+
+
+
   private nodoRequiereLiquidacion(nodo: NodoProspecto): boolean {
+    if (
+  !this.modoInterno &&
+  this.agrupadoraPublica &&
+  nodo.id === this.nodoRaizPublico
+) {
+  return false;
+}
     if (nodo.levelType != null) return [3, 4, 5].includes(Number(nodo.levelType));
     const nivel = this.normalizar(nodo.nivel);
     if (nivel.includes('CAJA') || nivel.includes('TERMINAL')) return false;
@@ -2030,6 +2157,10 @@ const formData = new FormData();
   }
 
   seleccionarNodo(id: string): void {
+    if (
+  !this.modoInterno &&
+  (this.configurandoLiquidacionAgrupadora || this.modalAgrupadora)
+) return;
     if (this.buscandoLiquidacionPendiente || this.guardandoDatosGenerales || this.guardando || this.guardandoLiquidacion || this.validandoArchivos || this.subiendoDocumentoPublico || this.buscandoNodoDocumental) return;
 
     if (!this.modoInterno) {
@@ -2181,7 +2312,7 @@ this.mensajeDocumentoPublico = '';
     this.permisosPublicosNodo = '';
     if (!this.modoInterno && (!this.enlaceAutorizado || this.errorProspecto)) return;
     const nodo = this.buscarNodo(this.arbol, this.nodoSeleccionado);
-    if (!nodo || (this.modoInterno ? !this.nodoRequiereAccesos : !this.nodoRequiereLiquidacion(nodo))) return;
+    if (!nodo || !this.nodoRequiereAccesos) return;
     this.liquidacionConsultada = false;
     this.liquidacionExistente = false;
     this.liquidacionRegistrada = false;
@@ -2207,9 +2338,14 @@ this.mensajeDocumentoPublico = '';
       next: respuesta => {
         if (this.consultaCuentaVersion !== version || this.nodoSeleccionado !== nodeRef || !this.enlaceAutorizado || this.errorProspecto) return;
 
+
+
         const datos = respuesta as {
-          success?: boolean;
-          dispersionAccount?: string | null;
+         success?: boolean;
+         agrupadora?: boolean;
+         liquidacionAutomaticaRequerida?: boolean;
+         dispersionAccount?: string | null;
+
           cuentaCLConfirmada?: boolean | null;
           allowedLiquidationTypes?: string[];
           status?: number | null;
@@ -2224,6 +2360,7 @@ this.mensajeDocumentoPublico = '';
         }
 
         this.estatusPublico = Number.isSafeInteger(datos.status) ? datos.status! : null;
+        this.agrupadoraPublica = datos.agrupadora === true;
         this.liquidacionPermitidaPublica = datos.permissions?.editLiquidation === true;
         this.accesosPermitidosPublicos = datos.permissions?.editAccess === true;
         this.permisosPublicosNodo = nodeRef;
@@ -2260,8 +2397,25 @@ this.mensajeDocumentoPublico = '';
         this.actualizarEstadoLiquidacion();
         this.actualizarValidadoresAccesos();
         this.pasoActivo = this.liquidacionCompleta && !this.accesosPublicosBloqueados ? 'accesos' : 'liquidacion';
-        const reanudar = this.reanudarEtapasPublicas;
-        this.reanudarEtapasPublicas = false;
+
+
+       const reanudar = this.reanudarEtapasPublicas;
+this.reanudarEtapasPublicas = false;
+
+         if (
+  this.agrupadoraPublica &&
+  datos.liquidacionAutomaticaRequerida === true &&
+  this.estatusPublico === 31
+) {
+  this.cargandoCuenta = false;
+
+  this.avisoAgrupadoraMostrado = true;
+this.modalAgrupadora = true;
+
+  return;
+}
+
+
         if (reanudar && this.estatusPublico === 31 && this.liquidacionCompleta) {
           this.cargandoCuenta = false;
           void this.continuarSiguienteLiquidacion();
@@ -2586,9 +2740,21 @@ this.mensajeDocumentoPublico = '';
     });
   }
 
-  get liquidacionCompleta(): boolean {
-    return this.liquidacionConsultada && (this.liquidacionExistente || this.liquidacionRegistrada);
+get liquidacionCompleta(): boolean {
+  if (
+    !this.modoInterno &&
+    this.agrupadoraPublica &&
+    this.nodoSeleccionado === this.nodoRaizPublico
+  ) {
+    return this.liquidacionConsultada &&
+      this.estatusPublico === 36 &&
+      this.permisosPublicosNodo === this.nodoSeleccionado &&
+      this.accesosPermitidosPublicos;
   }
+
+  return this.liquidacionConsultada &&
+    (this.liquidacionExistente || this.liquidacionRegistrada);
+}
 
   private validarLiquidacionDesdeCuenta(): void {
     const dispersion = this.texto(this.cuentaComercio?.['dispersionAccount']).trim();

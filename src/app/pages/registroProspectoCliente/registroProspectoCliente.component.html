@@ -63,6 +63,68 @@
   </div>
   }
 
+@if (modalAgrupadora) {
+  <div class="result-modal-backdrop">
+    <div class="result-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="agrupadora-modal-title"
+      aria-describedby="agrupadora-modal-description">
+
+      <div class="result-modal-body">
+
+        <i class="fa-regular result-modal-icon"
+          [class.fa-circle-info]="!errorLiquidacionAgrupadora"
+          [class.fa-circle-xmark]="!!errorLiquidacionAgrupadora"
+          [class.error]="!!errorLiquidacionAgrupadora"
+          aria-hidden="true"></i>
+
+        <h2 id="agrupadora-modal-title">
+          Cuenta de liquidación EN RED
+        </h2>
+
+        <p id="agrupadora-modal-description">
+          Por tratarse de una Entidad Agrupadora las cuentas de liquidación se configurarán automáticamente bajo la modalidad EN RED.
+        </p>
+
+        @if (configurandoLiquidacionAgrupadora) {
+          <p role="status">
+            <i class="fa-solid fa-spinner fa-spin"></i>
+            Configurando cuentas de liquidación...
+          </p>
+        }
+
+        @if (errorLiquidacionAgrupadora) {
+          <p role="alert">
+            {{ errorLiquidacionAgrupadora }}
+          </p>
+        }
+
+      </div>
+
+      <div class="result-modal-footer">
+
+        @if (errorLiquidacionAgrupadora) {
+          <button type="button"
+            class="button primary result-modal-ok"
+            [disabled]="configurandoLiquidacionAgrupadora"
+            (click)="configurarLiquidacionAgrupadora()">
+            Reintentar
+          </button>
+        } @else {
+          <button type="button"
+  class="button primary result-modal-ok"
+  [disabled]="configurandoLiquidacionAgrupadora"
+  (click)="configurarLiquidacionAgrupadora()">
+  Aceptar
+</button>
+        }
+
+      </div>
+    </div>
+  </div>
+}
+
   @if (modalLiquidacion) {
   <div class="result-modal-backdrop">
     <div class="result-modal" role="dialog" aria-modal="true" aria-labelledby="liquidacion-modal-title">
@@ -169,7 +231,8 @@
   @if (modoInterno) {
     <ng-container *ngTemplateOutlet="seccionesFinales" />
   } @else {
-  <article class="registro-card" [attr.inert]="buscandoLiquidacionPendiente || subiendoDocumentoPublico || buscandoNodoDocumental || modalDocumentoPublico || guardando || guardandoLiquidacion || guardandoDatosGenerales || modalDatosGenerales || errorProspecto || modalAccesos !== null ? '' : null">
+
+    <article class="registro-card" [attr.inert]="modalAgrupadora || configurandoLiquidacionAgrupadora || buscandoLiquidacionPendiente || subiendoDocumentoPublico || buscandoNodoDocumental || modalDocumentoPublico || guardando || guardandoLiquidacion || guardandoDatosGenerales || modalDatosGenerales || errorProspecto || modalAccesos !== null ? '' : null">
     <header class="registro-card-header">
       <div class="prospect-header-toolbar">
         <img class="prospect-header-logo" src="/kashpay_dorado.png" alt="Kashpay" />
@@ -357,7 +420,7 @@
           </div>
           }
         </article>
-        
+
        @if ((!modoInterno && enlaceAutorizado && !padreAgrupadorSeleccionado) || (modoInterno && !mostrarSoloPasosFinales)) {
           <article class="section-card info-section" [class.open]="seccionInformativaAbierta === 'documentos'" [class.done]="false">
           <button type="button" class="section-trigger" (click)="alternarSeccionInformativa('documentos')">
@@ -484,8 +547,15 @@
   [class.selected]="nodoSeleccionado === nodo.id"
   [class.leaf]="!(nodo.hijos?.length)"
   (click)="seleccionarNodo(nodo.id)"
-  [disabled]="guardando || guardandoLiquidacion || validandoArchivos > 0 || (!modoInterno && (nodo.levelType === 6 || nodo.nivel === 'caja'))">
-      <i class="fa-solid" [ngClass]="nodo.nivel === 'caja' ? 'fa-cash-register' : 'fa-folder'"></i>
+  [disabled]="configurandoLiquidacionAgrupadora ||
+  modalAgrupadora ||
+  guardando ||
+  guardandoLiquidacion ||
+  validandoArchivos > 0 ||
+  (!modoInterno && (nodo.levelType === 6 || nodo.nivel === 'caja'))">
+
+
+  <i class="fa-solid" [ngClass]="nodo.nivel === 'caja' ? 'fa-cash-register' : 'fa-folder'"></i>
       <span>{{ nodo.nivel }} - {{ nodo.nombre }}</span>
       @if (nodo.nivel !== 'caja') { <i class="fa-solid fa-circle-check documentos-validados-mark"></i> }
     </button>
@@ -497,7 +567,7 @@
 </ng-template>
 
 <ng-template #seccionesFinales>
-        
+
         @if (!modoInterno && liquidacionCompleta && estatusPublico === 31) {
           <div class="prospect-step-actions">
             <button type="button" class="button primary" (click)="continuarSiguienteLiquidacion()" [disabled]="buscandoLiquidacionPendiente || guardandoLiquidacion || guardando || cargandoCuenta">Continuar con la siguiente cuenta de liquidación</button>
