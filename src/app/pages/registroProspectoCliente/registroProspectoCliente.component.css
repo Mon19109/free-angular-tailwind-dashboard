@@ -1285,46 +1285,36 @@
 
 .datos-publicos-fieldset ::ng-deep .step-actions .button.ghost { display: none; }
 
-.documentos-continuar { display: flex; justify-content: flex-end; margin-top: 1rem; }
-
-/* Botón fijo para cerrar el seguimiento público */
-.seguimiento-cerrar-fijo {
-  position: fixed;
-  right: 24px;
-  bottom: 24px;
-  z-index: 40;
+.documentos-continuar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 1rem;
 }
 
-.seguimiento-cerrar-fijo .button {
-  display: flex;
+.documentos-continuar .seguimiento-cerrar {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
   min-width: 145px;
-  min-height: 48px;
   padding: 12px 24px;
   border: 1px solid #eab348;
   border-radius: 12px;
-  background: #111722;
+  background: transparent;
   color: #eab348;
   font-weight: 700;
   text-transform: uppercase;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
 }
 
-.seguimiento-cerrar-fijo .button:hover:not(:disabled) {
+.documentos-continuar .seguimiento-cerrar:hover:not(:disabled) {
   background: #eab348;
   color: #111722;
 }
 
-.seguimiento-cerrar-fijo .button:disabled {
+.documentos-continuar .seguimiento-cerrar:disabled {
   opacity: 0.5;
   cursor: not-allowed;
-}
-
-@media (max-width: 640px) {
-  .seguimiento-cerrar-fijo {
-    right: 16px;
-    bottom: 16px;
-  }
 }

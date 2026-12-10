@@ -218,20 +218,6 @@
       }
    </nav>
 
-@if (enlaceAutorizado && !esUltimaSucursalPublica) {
-  <div class="seguimiento-cerrar-fijo">
-    <button
-      type="button"
-      class="button ghost"
-      (click)="cerrarPagina()"
-      [disabled]="guardando || guardandoDatosGenerales ||
-        guardandoLiquidacion || subiendoDocumentoPublico ||
-        buscandoNodoDocumental || validandoArchivos > 0">
-      <i class="fa-solid fa-right-from-bracket"></i>
-      Cerrar
-    </button>
-  </div>
-}
 
 @if (cargando) {
     <section class="state-panel">
@@ -409,15 +395,31 @@
                   [mensajeCargaDocumento]="mensajeDocumentoPublico"
                   (subirDocumento)="subirDocumentoPublico($event)"
                   (verArchivo)="verDocumentoProspecto($event)"/>
-                <div class="documentos-continuar">
-                 <button
-  type="button"
-  class="button primary"
-  [disabled]="subiendoDocumentoPublico || buscandoNodoDocumental || cargandoDocumentos || !!errorProspecto || !!errorDocumentos"
-  (click)="continuarDocumentosPublicos()">
-  {{ esUltimaSucursalPublica ? 'Guardar y salir' : 'Guardar y continuar' }}
-</button>
-                </div>
+
+
+               <div class="documentos-continuar">
+  <button
+    type="button"
+    class="button primary"
+    [disabled]="subiendoDocumentoPublico || buscandoNodoDocumental || cargandoDocumentos || !!errorProspecto || !!errorDocumentos"
+    (click)="continuarDocumentosPublicos()">
+    {{ esUltimaSucursalPublica ? 'Guardar y salir' : 'Guardar y continuar' }}
+  </button>
+
+  @if (!esUltimaSucursalPublica) {
+    <button
+      type="button"
+      class="button ghost seguimiento-cerrar"
+      (click)="cerrarPagina()"
+      [disabled]="guardando || guardandoDatosGenerales ||
+        guardandoLiquidacion || subiendoDocumentoPublico ||
+        buscandoNodoDocumental || validandoArchivos > 0">
+      <i class="fa-solid fa-right-from-bracket"></i>
+      Cerrar
+    </button>
+  }
+</div>
+
               }
             } @else {
             <app-step-documentos
@@ -436,7 +438,7 @@
         </article>
         }
 
-       @if (!modoInterno && enlaceAutorizado && padreAgrupadorSeleccionado) {
+  @if (!modoInterno && enlaceAutorizado && padreAgrupadorSeleccionado) {
   <div class="documentos-continuar">
     <button
       type="button"
@@ -444,6 +446,17 @@
       [disabled]="buscandoNodoDocumental || cargandoDocumentos || guardandoDatosGenerales || !!errorProspecto"
       (click)="continuarDocumentosPublicos()">
       {{ buscandoNodoDocumental ? 'Consultando...' : 'Continuar' }}
+    </button>
+
+    <button
+      type="button"
+      class="button ghost seguimiento-cerrar"
+      (click)="cerrarPagina()"
+      [disabled]="guardando || guardandoDatosGenerales ||
+        guardandoLiquidacion || subiendoDocumentoPublico ||
+        buscandoNodoDocumental || validandoArchivos > 0">
+      <i class="fa-solid fa-right-from-bracket"></i>
+      Cerrar
     </button>
   </div>
 
