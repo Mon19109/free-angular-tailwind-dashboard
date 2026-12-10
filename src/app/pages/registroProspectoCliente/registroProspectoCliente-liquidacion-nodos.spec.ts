@@ -34,16 +34,60 @@ describe('Liquidación pública por nodo, independiente de accesos',()=>{
   await c.continuarSiguienteLiquidacion();expect(c.nodoSeleccionado).toBe('root');
   expect(api.consultarLiquidacionNodo.calls.allArgs()).toEqual([['root'],['root']]);expect(api.finalizarLiquidacion).toHaveBeenCalledOnceWith('root');expect(api.guardarAccesos).not.toHaveBeenCalled();
  });
- it('última sucursal visual vuelve a entidad pendiente; no usa nodoRegistroCompleto',async()=>{
-  c.nodoSeleccionado='s3';confirmed={s3:'NETWORK'};
-  spyOn(c,'nodoRegistroCompleto').and.throwError('No debe consultar accesos');
-  await c.continuarSiguienteLiquidacion();expect(c.nodoSeleccionado).toBe('root');
- });
- it('recarga: recupera confirmadas de otros bancos y en red por GET, sin reenviar',async()=>{
-  confirmed={root:'OTHER_BANK',s1:'NETWORK',s2:'OTHER_BANK_AND_NETWORK'};
-  c.liquidacionPorNodo={};await c.continuarSiguienteLiquidacion();expect(c.nodoSeleccionado).toBe('s3');
-  expect(api.guardarLiquidacion).not.toHaveBeenCalled();expect(api.guardarDispersionEnRed).not.toHaveBeenCalled();
- });
+ it('última sucursal vuelve a entidad pendiente cuando el BFF no confirma la finalización', async () => {
+  c.nodoSeleccionado = 's3';
+
+  confirmed = {
+    s3: 'NETWORK'
+  };
+
+  api.finalizarLiquidacion.and.returnValue(
+    of({
+      success: true,
+      complete: false,
+      idStatus: 31
+    })
+  );
+
+  spyOn(c, 'nodoRegistroCompleto')
+    .and.throwError('No debe consultar accesos');
+
+  await c.continuarSiguienteLiquidacion();
+
+  expect(api.finalizarLiquidacion)
+    .toHaveBeenCalledOnceWith('s3');
+
+  expect(c.nodoSeleccionado)
+    .toBe('root');
+
+  expect(api.guardarAccesos)
+    .not.toHaveBeenCalled();
+});
+ it('avanza directamente al siguiente nodo sin consultar todas las cuentas ni reenviar', async () => {
+  confirmed = {
+    root: 'OTHER_BANK',
+    s1: 'NETWORK',
+    s2: 'OTHER_BANK_AND_NETWORK'
+  };
+
+  c.liquidacionPorNodo = {};
+
+  await c.continuarSiguienteLiquidacion();
+
+  expect(c.nodoSeleccionado).toBe('s1');
+
+  expect(api.consultarLiquidacionNodo.calls.allArgs())
+    .toEqual([['s1']]);
+
+  expect(api.finalizarLiquidacion)
+    .not.toHaveBeenCalled();
+
+  expect(api.guardarLiquidacion)
+    .not.toHaveBeenCalled();
+
+  expect(api.guardarDispersionEnRed)
+    .not.toHaveBeenCalled();
+});
  it('mantiene bloqueo del BFF si la sucursal no tiene permiso, sin ignorarlo',async()=>{
   api.consultarLiquidacionNodo.and.returnValue(of({success:true,status:33,dispersionAccount:null,permissions:{editLiquidation:false,editAccess:false}}));
   await c.continuarSiguienteLiquidacion();expect(c.nodoSeleccionado).toBe('s1');expect(c.liquidacionPublicaBloqueada).toBeTrue();
@@ -154,8 +198,21 @@ describe('Liquidación pública por nodo, independiente de accesos',()=>{
    expect(c.nodoSeleccionado).toBe(nodes[i].id);
    confirmed[nodes[i].id]=mode;c.liquidacionConsultada=true;c.liquidacionRegistrada=true;
    await c.continuarSiguienteLiquidacion();
-   if(i<nodes.length-1){expect(status).toBe(31);expect(c.pasoActivo).toBe('liquidacion');expect(c.accesosPublicosBloqueados).toBeTrue();}
-  }
+  if (i < nodes.length - 1) {
+  expect(status).toBe(31);
+
+  expect(c.nodoSeleccionado)
+    .toBe(nodes[i + 1].id);
+
+  expect(c.pasoActivo)
+    .toBe('liquidacion');
+
+  expect(c.accesosPublicosBloqueados)
+    .toBeTrue();
+
+  expect(api.finalizarLiquidacion)
+    .not.toHaveBeenCalled();
+}}
   expect(c.nodoSeleccionado).toBe('root');expect(c.pasoActivo).toBe(mode==='NETWORK'?'accesos':'liquidacion');expect(c.accesosPublicosBloqueados).toBe(mode!=='NETWORK');
   expect(api.finalizarLiquidacion).toHaveBeenCalledTimes(1);expect(api.completar).not.toHaveBeenCalled();
   expect(api.consultarLiquidacionNodo.calls.allArgs().every((args:any[])=>nodes.some(n=>n.id===args[0]))).toBeTrue();
@@ -215,7 +272,7 @@ describe('Liquidación pública por nodo, independiente de accesos',()=>{
    dispersionAccount:id==='root'&&configured?'NETWORK':null,liquidacionCapturaExenta:id==='root',
    liquidacionAutomaticaRequerida:id==='root'&&!configured,allowedLiquidationTypes:id==='root'?[]:['NETWORK','OTHER_BANK','OTHER_BANK_AND_NETWORK'],
    permissions:{editLiquidation:id!=='root',editAccess:false}}));
-  api.configurarLiquidacionAgrupadora.and.callFake((id:string)=>{expect(id).toBe('root');configured=true;return of({success:true,complete:false,idStatus:31,statusChanged:false});});
+  api.configurarLiquidacionAgrupadora.and.callFake((id:string)=>{expect(id).toBe('root');configured=true;return of({success:true,nodeConfirmed:true,complete:false,idStatus:31,statusChanged:false});});
   c.consultarLiquidacionNodo();await settle();
   expect(api.configurarLiquidacionAgrupadora).toHaveBeenCalledOnceWith('root');
   expect(c.nodoSeleccionado).toBe('s1');expect(c.mostrarLiquidacionPublica).toBeTrue();
@@ -249,7 +306,7 @@ describe('Liquidación pública por nodo, independiente de accesos',()=>{
  it('agrupadora anidada usa su referencia, nunca configura padre ni hijos',async()=>{
   c.nodoRaizPublico='root';c.nodoSeleccionado='s1';
   Object.assign(c,{liquidacionCapturaExenta:true,liquidacionAutomaticaRequerida:true,permisosPublicosNodo:'s1',estatusPublico:31});
-  api.configurarLiquidacionAgrupadora.and.returnValue(of({success:true,complete:false,idStatus:31}));
+  api.configurarLiquidacionAgrupadora.and.returnValue(of({success:true,nodeConfirmed:true,complete:false,idStatus:31}));
   const query=spyOn(c,'consultarLiquidacionNodo');await c.configurarLiquidacionAgrupadora();
   expect(api.configurarLiquidacionAgrupadora).toHaveBeenCalledOnceWith('s1');expect(query).toHaveBeenCalledTimes(1);
  });
@@ -271,6 +328,21 @@ describe('Liquidación pública por nodo, independiente de accesos',()=>{
  });
  it('terminales públicas no pueden seleccionarse',()=>{
   c.seleccionarNodo('terminal1');expect(c.nodoSeleccionado).toBe('root');
+ });
+
+ it('confirmar agrupadora con sucursales ya guardadas no finaliza globalmente',async()=>{
+  api.consultarLiquidacionNodo.and.callFake((id:string)=>of({success:true,status:31,
+   dispersionAccount:'NETWORK',liquidacionCapturaExenta:id==='root',liquidacionAutomaticaRequerida:false,
+   permissions:{editLiquidation:id!=='root',editAccess:false}}));
+  c.consultarLiquidacionNodo();await settle();
+  expect(c.nodoSeleccionado).toBe('s1');expect(api.finalizarLiquidacion).not.toHaveBeenCalled();
+  expect(api.consultarLiquidacionNodo.calls.allArgs()).toEqual([['root'],['s1']]);
+ });
+ it('pendiente detectado durante finalización vuelve al nodo sin reenviar cuentas',async()=>{
+  confirmed={root:'NETWORK',s1:'NETWORK',s2:'NETWORK',s3:'NETWORK'};c.nodoSeleccionado='s3';
+  api.finalizarLiquidacion.and.callFake(()=>{delete confirmed['s1'];return of({success:true,complete:false,idStatus:31});});
+  await c.continuarSiguienteLiquidacion();expect(c.nodoSeleccionado).toBe('s1');
+  expect(api.guardarLiquidacion).not.toHaveBeenCalled();expect(api.guardarDispersionEnRed).not.toHaveBeenCalled();
  });
 
 });

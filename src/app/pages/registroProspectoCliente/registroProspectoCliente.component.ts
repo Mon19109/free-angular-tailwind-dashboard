@@ -1383,15 +1383,14 @@ this.modalAccesos = nodo?.nombre || 'este comercio';
     this.configuracionesAgrupadoraIntentadas.add(actual);
     this.configurandoLiquidacionAgrupadora = true;
     this.errorLiquidacionAgrupadora = '';
-    let completa = false, confirmada = false;
+    let confirmada = false;
     try {
       const respuesta = await firstValueFrom(this.seguimientoProspectoService.configurarLiquidacionAgrupadora(actual).pipe(
         takeUntil(this.nodeReadsCancelled), takeUntilDestroyed(this.destroyRef)
       ));
       if (!vigente()) return;
-      if (respuesta.success !== true) throw new Error('Liquidación no confirmada');
+      if (respuesta.success !== true || respuesta.nodeConfirmed !== true) throw new Error('Liquidación no confirmada');
       confirmada = true;
-      completa = respuesta.complete;
     } catch (error) {
       if (!vigente()) return;
       this.manejarErrorAutorizacionPublica(error);
@@ -1401,8 +1400,7 @@ this.modalAccesos = nodo?.nombre || 'este comercio';
     }
     if (!confirmada || !vigente()) return;
     // Reconsultar los permisos y NETWORK confirmado. Nunca configurar las sucursales.
-    if (completa && this.nodoRaizPublico !== actual) this.seleccionarNodo(this.nodoRaizPublico);
-    else this.consultarLiquidacionNodo();
+    this.consultarLiquidacionNodo();
   }
 
   private nodoRequiereLiquidacion(nodo: NodoProspecto): boolean {
@@ -1436,14 +1434,41 @@ this.modalAccesos = nodo?.nombre || 'este comercio';
     const node = this.nodoSeleccionado, version = this.seguimientoVersion;
     this.buscandoLiquidacionPendiente = true;
     this.error = '';
-    try {
-      const siguiente = await this.siguienteNodoLiquidacionPendiente();
-      if (node !== this.nodoSeleccionado || version !== this.seguimientoVersion || !this.enlaceAutorizado) return;
-      this.buscandoLiquidacionPendiente = false;
-      if (siguiente) {
-        this.seleccionarNodo(siguiente.id);
-        this.pasoActivo = 'liquidacion';
-      } else {
+   try {
+  const aplanar = (
+    nodos: NodoProspecto[]
+  ): NodoProspecto[] =>
+    nodos.flatMap(nodo => [
+      nodo,
+      ...aplanar(nodo.hijos || [])
+    ]);
+
+  const aplicables = aplanar(this.arbol).filter(
+    nodo => this.nodoRequiereLiquidacion(nodo)
+  );
+
+  const indice = aplicables.findIndex(
+    nodo => nodo.id === node
+  );
+
+  if (indice < 0) {
+    throw new Error('Nodo de liquidación no disponible');
+  }
+
+  const siguiente = aplicables[indice + 1];
+
+  if (
+    node !== this.nodoSeleccionado ||
+    version !== this.seguimientoVersion ||
+    !this.enlaceAutorizado
+  ) return;
+
+  this.buscandoLiquidacionPendiente = false;
+
+  if (siguiente) {
+    this.seleccionarNodo(siguiente.id);
+    this.pasoActivo = 'liquidacion';
+  } else {
         // Reanudación: la finalización del BFF solo verifica el árbol y cambia el estatus.
         // No vuelve a registrar cuentas ni archivos. Tampoco depende de los accesos.
         this.buscandoLiquidacionPendiente = true;
@@ -1453,7 +1478,14 @@ this.modalAccesos = nodo?.nombre || 'este comercio';
         if (actual.status === 31) {
           const result = await firstValueFrom(this.seguimientoProspectoService.finalizarLiquidacion(node).pipe(takeUntilDestroyed(this.destroyRef)));
           if (version !== this.seguimientoVersion || node !== this.nodoSeleccionado) return;
-          if (result.success !== true || !result.complete) throw new Error('Hay liquidaciones pendientes de confirmación');
+          if (result.success !== true) throw new Error('Liquidación no confirmada');
+          if (!result.complete) {
+            const pendiente = await this.siguienteNodoLiquidacionPendiente();
+            if (version !== this.seguimientoVersion || node !== this.nodoSeleccionado) return;
+            this.buscandoLiquidacionPendiente = false;
+            if (pendiente) { this.seleccionarNodo(pendiente.id); return; }
+            throw new Error('Hay liquidaciones pendientes de confirmación');
+          }
         }
         this.buscandoLiquidacionPendiente = false;
         const root = this.arbol[0];
@@ -2352,7 +2384,41 @@ this.reanudarEtapasPublicas = false;
           return;
         }
 
-        if ((reanudar || this.liquidacionCapturaExenta) && this.estatusPublico === 31 && this.liquidacionCompleta) {
+      if (
+  this.liquidacionCapturaExenta &&
+  this.estatusPublico === 31 &&
+  this.liquidacionCompleta
+) {
+  this.cargandoCuenta = false;
+
+  const aplanar = (
+    nodos: NodoProspecto[]
+  ): NodoProspecto[] =>
+    nodos.flatMap(n => [
+      n,
+      ...aplanar(n.hijos || [])
+    ]);
+
+  const aplicables = aplanar(this.arbol).filter(
+    n => this.nodoRequiereLiquidacion(n)
+  );
+
+  const indice = aplicables.findIndex(
+    n => n.id === this.nodoSeleccionado
+  );
+
+  if (indice >= 0) {
+    const siguiente = aplicables[indice + 1];
+
+    if (siguiente) {
+      this.seleccionarNodo(siguiente.id);
+    }
+  }
+
+  return;
+}
+
+        if (reanudar && this.estatusPublico === 31 && this.liquidacionCompleta) {
           this.cargandoCuenta = false;
           void this.continuarSiguienteLiquidacion();
         }

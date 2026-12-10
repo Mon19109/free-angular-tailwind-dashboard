@@ -82,6 +82,7 @@ verificarCorreo(
 
 configurarLiquidacionAgrupadora(nodeRef: string): Observable<{
   success: boolean;
+  nodeConfirmed: boolean;
   complete: boolean;
   idStatus: number;
   statusChanged: boolean;
@@ -89,6 +90,7 @@ configurarLiquidacionAgrupadora(nodeRef: string): Observable<{
   return this.navigation.request(options =>
     this.http.post<{
       success: boolean;
+      nodeConfirmed: boolean;
       complete: boolean;
       idStatus: number;
       statusChanged: boolean;
