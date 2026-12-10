@@ -1318,3 +1318,16 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+/* Botón Cerrar en tema claro */
+:host-context(html:not(.dark)) .documentos-continuar .seguimiento-cerrar {
+  color: #805500;
+  border-color: #946200;
+  background: transparent;
+}
+
+:host-context(html:not(.dark)) .documentos-continuar .seguimiento-cerrar:hover:not(:disabled) {
+  background: #eab348;
+  border-color: #946200;
+  color: #111722;
+}
