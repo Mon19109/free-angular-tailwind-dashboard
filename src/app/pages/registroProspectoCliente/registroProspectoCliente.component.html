@@ -73,68 +73,6 @@
   </div>
   }
 
-@if (modalAgrupadora) {
-  <div class="result-modal-backdrop">
-    <div class="result-modal"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="agrupadora-modal-title"
-      aria-describedby="agrupadora-modal-description">
-
-      <div class="result-modal-body">
-
-        <i class="fa-regular result-modal-icon"
-          [class.fa-circle-info]="!errorLiquidacionAgrupadora"
-          [class.fa-circle-xmark]="!!errorLiquidacionAgrupadora"
-          [class.error]="!!errorLiquidacionAgrupadora"
-          aria-hidden="true"></i>
-
-        <h2 id="agrupadora-modal-title">
-          Cuenta de liquidación EN RED
-        </h2>
-
-        <p id="agrupadora-modal-description">
-          Por tratarse de una Entidad Agrupadora las cuentas de liquidación se configurarán automáticamente bajo la modalidad EN RED.
-        </p>
-
-        @if (configurandoLiquidacionAgrupadora) {
-          <p role="status">
-            <i class="fa-solid fa-spinner fa-spin"></i>
-            Configurando cuentas de liquidación...
-          </p>
-        }
-
-        @if (errorLiquidacionAgrupadora) {
-          <p role="alert">
-            {{ errorLiquidacionAgrupadora }}
-          </p>
-        }
-
-      </div>
-
-      <div class="result-modal-footer">
-
-        @if (errorLiquidacionAgrupadora) {
-          <button type="button"
-            class="button primary result-modal-ok"
-            [disabled]="configurandoLiquidacionAgrupadora"
-            (click)="configurarLiquidacionAgrupadora()">
-            Reintentar
-          </button>
-        } @else {
-          <button type="button"
-  class="button primary result-modal-ok"
-  [disabled]="configurandoLiquidacionAgrupadora"
-  (click)="configurarLiquidacionAgrupadora()">
-  Aceptar
-</button>
-        }
-
-      </div>
-    </div>
-  </div>
-}
-
   @if (modalLiquidacion) {
   <div class="result-modal-backdrop">
     <div class="result-modal" role="dialog" aria-modal="true" aria-labelledby="liquidacion-modal-title">
@@ -242,7 +180,7 @@
     <ng-container *ngTemplateOutlet="seccionesFinales" />
   } @else {
 
-    <article class="registro-card" [attr.inert]="modalAgrupadora || configurandoLiquidacionAgrupadora || buscandoLiquidacionPendiente || subiendoDocumentoPublico || buscandoNodoDocumental || modalDocumentoPublico || guardando || guardandoLiquidacion || guardandoDatosGenerales || modalDatosGenerales || errorProspecto || modalAccesos !== null ? '' : null">
+    <article class="registro-card" [attr.inert]="configurandoLiquidacionAgrupadora || buscandoLiquidacionPendiente || subiendoDocumentoPublico || buscandoNodoDocumental || modalDocumentoPublico || guardando || guardandoLiquidacion || guardandoDatosGenerales || modalDatosGenerales || errorProspecto || modalAccesos !== null ? '' : null">
     <header class="registro-card-header">
       <div class="prospect-header-toolbar">
         <img class="prospect-header-logo" src="/kashpay_dorado.png" alt="Kashpay" />
@@ -572,11 +510,10 @@
   [class.leaf]="!(nodo.hijos?.length)"
   (click)="seleccionarNodo(nodo.id)"
   [disabled]="configurandoLiquidacionAgrupadora ||
-  modalAgrupadora ||
   guardando ||
   guardandoLiquidacion ||
   validandoArchivos > 0 ||
-  (!modoInterno && (nodo.levelType === 6 || nodo.nivel === 'caja'))">
+  (!modoInterno && (nodo.levelType === 6 || nodo.levelType === 7 || nodo.nivel === 'caja'))">
 
 
   <i class="fa-solid" [ngClass]="nodo.nivel === 'caja' ? 'fa-cash-register' : 'fa-folder'"></i>
@@ -597,11 +534,14 @@
             <button type="button" class="button primary" (click)="continuarSiguienteLiquidacion()" [disabled]="buscandoLiquidacionPendiente || guardandoLiquidacion || guardando || cargandoCuenta">Continuar con la siguiente cuenta de liquidación</button>
           </div>
         }
-       @if (!modoInterno && mostrarLiquidacionPublica && estatusPublico === 31 && tiposLiquidacionPermitidos.length === 0) {
-  <p class="registration-message" role="status">
-    Completa primero la liquidación del nodo raíz para habilitar la modalidad correspondiente en este nodo.
-  </p>
-}
+        @if (!modoInterno && liquidacionAutomaticaRequerida) {
+          <p class="registration-message" [class.error]="!!errorLiquidacionAgrupadora" role="status">
+            {{ errorLiquidacionAgrupadora || (configurandoLiquidacionAgrupadora ? 'Confirmando la liquidación de esta entidad agrupadora…' : 'La liquidación de esta entidad agrupadora está pendiente de confirmación.') }}
+          </p>
+          @if (!configurandoLiquidacionAgrupadora) {
+            <button type="button" class="button ghost" (click)="configurarLiquidacionAgrupadora()" [disabled]="cargandoCuenta || !!errorProspecto">Reintentar confirmación</button>
+          }
+        }
         @if (error) {
         <p class="registration-message error"><i class="fa-solid fa-circle-exclamation"></i>{{ error }}</p>
         }

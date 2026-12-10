@@ -8,7 +8,7 @@ import { RegistroProspectoClienteComponent } from './registroProspectoCliente.co
 describe('Liquidación pública por nodo, independiente de accesos',()=>{
  let c:any, api:any, confirmed:Record<string,string>;
  beforeEach(()=>{
-  api=jasmine.createSpyObj('Seguimiento',['consultarArbol','consultarLiquidacionNodo','guardarLiquidacion','guardarDispersionEnRed','guardarAccesos','consultarDocumentos','finalizarLiquidacion','completar']);
+  api=jasmine.createSpyObj('Seguimiento',['consultarArbol','consultarLiquidacionNodo','guardarLiquidacion','guardarDispersionEnRed','guardarAccesos','consultarDocumentos','finalizarLiquidacion','completar','configurarLiquidacionAgrupadora']);
   TestBed.configureTestingModule({providers:[provideHttpClient(),{provide:ActivatedRoute,useValue:{}},{provide:SeguimientoProspectoService,useValue:api}]});
   c=TestBed.runInInjectionContext(()=>new RegistroProspectoClienteComponent());
   c.enlaceAutorizado=true;c.nodoSeleccionado='root';c.liquidacionConsultada=true;c.liquidacionRegistrada=true;
@@ -206,6 +206,71 @@ describe('Liquidación pública por nodo, independiente de accesos',()=>{
   api.consultarLiquidacionNodo.and.returnValue(of(permisos(36,'root',true)));
   c.consultarLiquidacionNodo();expect(c.accesosPublicosBloqueados).toBeFalse();expect(c.pasoActivo).toBe('accesos');
   expect(c.enlaceAutorizado).toBeTrue();expect(api.completar).not.toHaveBeenCalled();
+ });
+
+ const settle = async()=>{for(let i=0;i<12;i++)await Promise.resolve();};
+ for(const tipo of [5,17]) it(`agrupadora ${tipo}: configura solo su nodo y pasa a sucursal sin modal`,async()=>{
+  c.nodoRaizPublico='root';confirmed={};let configured=false;
+  api.consultarLiquidacionNodo.and.callFake((id:string)=>of({success:true,status:31,typeOfBusiness:id==='root'?tipo:1,
+   dispersionAccount:id==='root'&&configured?'NETWORK':null,liquidacionCapturaExenta:id==='root',
+   liquidacionAutomaticaRequerida:id==='root'&&!configured,allowedLiquidationTypes:id==='root'?[]:['NETWORK','OTHER_BANK','OTHER_BANK_AND_NETWORK'],
+   permissions:{editLiquidation:id!=='root',editAccess:false}}));
+  api.configurarLiquidacionAgrupadora.and.callFake((id:string)=>{expect(id).toBe('root');configured=true;return of({success:true,complete:false,idStatus:31,statusChanged:false});});
+  c.consultarLiquidacionNodo();await settle();
+  expect(api.configurarLiquidacionAgrupadora).toHaveBeenCalledOnceWith('root');
+  expect(c.nodoSeleccionado).toBe('s1');expect(c.mostrarLiquidacionPublica).toBeTrue();
+  expect(c.tiposLiquidacionPermitidos).toEqual(['en-red','otros-bancos','otros-bancos-en-red']);
+  expect(c.accesosPublicosBloqueados).toBeTrue();expect(c.modalAgrupadora).toBeUndefined();
+ });
+ it('agrupadora NETWORK confirmada al reabrir: no vuelve a configurar',async()=>{
+  c.nodoRaizPublico='root';
+  api.consultarLiquidacionNodo.and.callFake((id:string)=>of({success:true,status:31,
+   dispersionAccount:id==='root'?'NETWORK':null,liquidacionCapturaExenta:id==='root',liquidacionAutomaticaRequerida:false,
+   permissions:{editLiquidation:id!=='root',editAccess:false}}));
+  c.consultarLiquidacionNodo();await settle();expect(c.nodoSeleccionado).toBe('s1');expect(api.configurarLiquidacionAgrupadora).not.toHaveBeenCalled();
+ });
+ it('fallo automático: sin bucle, mantiene pendiente y permite reintento explícito',async()=>{
+  api.consultarLiquidacionNodo.and.returnValue(of({success:true,status:31,dispersionAccount:null,liquidacionCapturaExenta:true,
+   liquidacionAutomaticaRequerida:true,permissions:{editLiquidation:false,editAccess:false}}));
+  api.configurarLiquidacionAgrupadora.and.returnValue(throwError(()=>({status:502})));
+  c.consultarLiquidacionNodo();await settle();
+  expect(c.liquidacionCompleta).toBeFalse();expect(c.mostrarLiquidacionPublica).toBeFalse();expect(c.errorLiquidacionAgrupadora).toBeTruthy();
+  c.consultarLiquidacionNodo();await settle();expect(api.configurarLiquidacionAgrupadora).toHaveBeenCalledTimes(1);
+  await c.configurarLiquidacionAgrupadora();expect(api.configurarLiquidacionAgrupadora).toHaveBeenCalledTimes(2);
+  expect(c.enlaceAutorizado).toBeTrue();expect(api.finalizarLiquidacion).not.toHaveBeenCalled();
+ });
+ it('configuración automática en curso no duplica solicitudes',async()=>{
+  const pending=new Subject<any>();api.configurarLiquidacionAgrupadora.and.returnValue(pending);
+  Object.assign(c,{liquidacionCapturaExenta:true,liquidacionAutomaticaRequerida:true,permisosPublicosNodo:'root',estatusPublico:31});
+  const first=c.configurarLiquidacionAgrupadora();await c.configurarLiquidacionAgrupadora();
+  expect(api.configurarLiquidacionAgrupadora).toHaveBeenCalledTimes(1);
+  pending.next({success:false});pending.complete();await first;expect(c.configurandoLiquidacionAgrupadora).toBeFalse();
+ });
+ it('agrupadora anidada usa su referencia, nunca configura padre ni hijos',async()=>{
+  c.nodoRaizPublico='root';c.nodoSeleccionado='s1';
+  Object.assign(c,{liquidacionCapturaExenta:true,liquidacionAutomaticaRequerida:true,permisosPublicosNodo:'s1',estatusPublico:31});
+  api.configurarLiquidacionAgrupadora.and.returnValue(of({success:true,complete:false,idStatus:31}));
+  const query=spyOn(c,'consultarLiquidacionNodo');await c.configurarLiquidacionAgrupadora();
+  expect(api.configurarLiquidacionAgrupadora).toHaveBeenCalledOnceWith('s1');expect(query).toHaveBeenCalledTimes(1);
+ });
+ it('modalidades independientes se recuperan sin herencia ni escrituras',()=>{
+  confirmed={root:'NETWORK',s1:'OTHER_BANK',s2:'OTHER_BANK_AND_NETWORK'};
+  api.consultarLiquidacionNodo.and.callFake((id:string)=>of({success:true,status:31,dispersionAccount:confirmed[id],cuentaCLConfirmada:true,
+    allowedLiquidationTypes:['NETWORK','OTHER_BANK','OTHER_BANK_AND_NETWORK'],permissions:{editLiquidation:true,editAccess:false}}));
+  c.consultarLiquidacionNodo();c.seleccionarNodo('s1');expect(c.liquidacionForm.controls.cuentaFueraRed.value).toBe('otros-bancos');
+  c.seleccionarNodo('s2');expect(c.liquidacionForm.controls.cuentaFueraRed.value).toBe('otros-bancos-en-red');
+  c.seleccionarNodo('root');expect(c.liquidacionForm.controls.cuentaFueraRed.value).toBe('en-red');
+  expect(api.guardarLiquidacion).not.toHaveBeenCalled();expect(api.configurarLiquidacionAgrupadora).not.toHaveBeenCalled();
+ });
+ it('agrupadora pendiente forma parte de la búsqueda de pendientes; no finaliza prematuramente',async()=>{
+  c.nodoSeleccionado='s3';confirmed={s1:'NETWORK',s2:'NETWORK',s3:'NETWORK'};
+  api.consultarLiquidacionNodo.and.callFake((id:string)=>of({success:true,status:31,dispersionAccount:confirmed[id]||null,
+    liquidacionCapturaExenta:id==='root',liquidacionAutomaticaRequerida:id==='root',permissions:{editLiquidation:id!=='root',editAccess:false}}));
+  api.configurarLiquidacionAgrupadora.and.returnValue(throwError(()=>({status:502})));
+  await c.continuarSiguienteLiquidacion();await settle();expect(c.nodoSeleccionado).toBe('root');expect(api.finalizarLiquidacion).not.toHaveBeenCalled();
+ });
+ it('terminales públicas no pueden seleccionarse',()=>{
+  c.seleccionarNodo('terminal1');expect(c.nodoSeleccionado).toBe('root');
  });
 
 });
