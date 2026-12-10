@@ -18,3 +18,40 @@
 :host .access-registro-user.active .access-role-icon {
   color: #111827;
 }
+/* Botón Cerrar del seguimiento público */
+.step-actions .acceso-cerrar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 145px;
+  padding: 12px 24px;
+  border: 1px solid #eab348;
+  border-radius: 12px;
+  background: transparent;
+  color: #eab348;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.step-actions .acceso-cerrar:hover:not(:disabled) {
+  background: #eab348;
+  color: #111722;
+}
+
+.step-actions .acceso-cerrar:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Tema claro */
+:host-context(html:not(.dark)) .step-actions .acceso-cerrar {
+  color: #805500;
+  border-color: #946200;
+  background: transparent;
+}
+
+:host-context(html:not(.dark)) .step-actions .acceso-cerrar:hover:not(:disabled) {
+  background: #eab348;
+  color: #111722;
+}

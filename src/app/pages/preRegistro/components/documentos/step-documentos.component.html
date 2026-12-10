@@ -253,14 +253,16 @@
     
     @if (flujoRevisionMD) {
   @if (accionRevisionMD) {
-    <button
-      type="button"
-      class="button primary"
-      [disabled]="deshabilitarFinalizar"
-      (click)="finalizar.emit()">
-      {{ accionRevisionMD }}
-    </button>
-  } @else {
+  <button
+    type="button"
+    class="button primary"
+    [class.mesa-registrar-dorado]="accionRevisionMD === 'Registrar'"
+    [disabled]="deshabilitarFinalizar"
+    (click)="finalizar.emit()">
+    {{ accionRevisionMD }}
+  </button>
+}
+   @else {
     <button
       type="button"
       class="button primary"

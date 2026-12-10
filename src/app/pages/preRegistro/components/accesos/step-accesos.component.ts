@@ -18,7 +18,11 @@ export interface UsuarioAccesoConfig {
 })
 export class StepAccesosComponent {
   @Input() form!: FormGroup;
+
   @Input() textoContinuar = 'Guardar y continuar';
+  @Input() mostrarAnterior = true;
+@Input() mostrarCerrar = false;
+@Input() procesandoAccesos = false;
   @Input() mostrarResumenUsuarios = false;
   @Input() usuarioActivo = '';
   @Input() usuarios: UsuarioAccesoConfig[] = [
@@ -31,6 +35,7 @@ export class StepAccesosComponent {
   ];
   @Output() continuar = new EventEmitter<void>();
   @Output() volver = new EventEmitter<void>();
+  @Output() cerrar = new EventEmitter<void>();
   @Output() usuarioActivoChange = new EventEmitter<string>();
 
   esInvalido(campo: string): boolean {

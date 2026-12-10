@@ -41,3 +41,20 @@
   border-color: #d1dbe9;
   background: #fff;
 }
+
+/* Botón Registrar en tema claro */
+:host-context(html:not(.dark)) .button.primary.mesa-registrar-dorado {
+  background: linear-gradient(180deg, #ffdc80 0%, #efb13b 100%) !important;
+  border: 1px solid #eab348 !important;
+  color: #17120a !important;
+  font-weight: 700;
+}
+
+:host-context(html:not(.dark)) .button.primary.mesa-registrar-dorado:hover:not(:disabled) {
+  background: linear-gradient(180deg, #ffe59c 0%, #f6c555 100%) !important;
+}
+
+:host-context(html:not(.dark)) .button.primary.mesa-registrar-dorado:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

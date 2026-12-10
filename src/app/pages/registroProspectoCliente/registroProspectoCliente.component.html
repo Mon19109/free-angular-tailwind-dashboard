@@ -54,7 +54,17 @@
       <div class="result-modal-body">
         <i class="fa-regular fa-circle-check result-modal-icon success" aria-hidden="true"></i>
         <h2 id="accesos-modal-title">Registro exitoso</h2>
-        <p id="accesos-modal-description">Los accesos a la plataforma de {{ modalAccesos }} se registraron correctamente.</p>
+
+      <p id="accesos-modal-description">
+  @if (!modoInterno && registroFinalizado) {
+    Todos los accesos a plataforma se registraron correctamente.
+    El registro ha finalizado.
+  } @else {
+    Los accesos a la plataforma de {{ modalAccesos }}
+    se registraron correctamente.
+  }
+</p>
+
       </div>
       <div class="result-modal-footer">
         <button type="button" class="button primary result-modal-ok" (click)="aceptarModalAccesos()" autofocus>Aceptar</button>
@@ -459,8 +469,8 @@
                   (subirDocumento)="subirDocumentoPublico($event)"
                   (verArchivo)="verDocumentoProspecto($event)"/>
 
-
-               <div class="documentos-continuar">
+@if (estatusPublico !== 36) {
+ <div class="documentos-continuar">
   <button
     type="button"
     class="button primary"
@@ -482,6 +492,7 @@
     </button>
   }
 </div>
+}
 
               }
             } @else {
@@ -501,8 +512,8 @@
         </article>
         }
 
-  @if (!modoInterno && enlaceAutorizado && padreAgrupadorSeleccionado) {
-  <div class="documentos-continuar">
+  @if (!modoInterno && enlaceAutorizado && padreAgrupadorSeleccionado && estatusPublico !== 36) {
+    <div class="documentos-continuar">
     <button
       type="button"
       class="button primary"
@@ -741,7 +752,19 @@
   [mostrarResumenUsuarios]="true"
   [usuarioActivo]="usuarioActivo"
   (usuarioActivoChange)="usuarioActivo = $event"
-  [textoContinuar]="modoInterno ? 'Enviar información' : 'Guardar y continuar'"
+
+ [textoContinuar]="modoInterno
+  ? 'Enviar información'
+  : (esUltimaSucursalPublica ? 'Guardar y cerrar' : 'Guardar y continuar')"
+
+[mostrarAnterior]="modoInterno"
+
+[mostrarCerrar]="!modoInterno && !esUltimaSucursalPublica"
+
+[procesandoAccesos]="guardando || guardandoLiquidacion || buscandoLiquidacionPendiente"
+
+(cerrar)="cerrarPagina()"
+
   [validarCorreosDisponibilidad]="!modoInterno"
   [estadosCorreos]="estadosCorreos"
   (volver)="volverLiquidacion()"

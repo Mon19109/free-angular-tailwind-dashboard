@@ -174,10 +174,41 @@
   </div>
   }
 
-  <div class="step-actions">
-    <button type="button" class="button ghost" (click)="volver.emit()">Anterior</button>
-    <button type="submit" class="button primary">{{ textoContinuar }}</button>
-  </div>
+
+ <div class="step-actions">
+
+  @if (mostrarAnterior) {
+    <button
+      type="button"
+      class="button ghost"
+      [disabled]="procesandoAccesos"
+      (click)="volver.emit()">
+      Anterior
+    </button>
+  }
+
+  <button
+    type="submit"
+    class="button primary"
+    [disabled]="procesandoAccesos">
+    {{ procesandoAccesos ? 'Guardando...' : textoContinuar }}
+  </button>
+
+  @if (mostrarCerrar) {
+    <button
+      type="button"
+      class="button ghost acceso-cerrar"
+      [disabled]="procesandoAccesos"
+      (click)="cerrar.emit()">
+      <i class="fa-solid fa-right-from-bracket"></i>
+      Cerrar
+    </button>
+  }
+
+</div>
+
+
+
 </form>
 
 <ng-template #iconoUsuario let-usuario>

@@ -1225,9 +1225,11 @@ const formData = new FormData();
         if (this.nodoSeleccionado !== nodeRef || this.consultaCuentaVersion !== version) return;
         this.accesosCompletadosPorNodo.add(nodeRef);
         this.cuentaComercio = { ...this.cuentaComercio, hasPlatformAccess: true };
-        this.registroFinalizado = completed;
-        if (completed) this.enlaceAutorizado = false;
-        if (!completed) { this.guardando = false; void this.continuarSiguienteAccesoPublico(); }
+      this.registroFinalizado = completed;
+this.guardando = false;
+
+const nodo = this.buscarNodo(this.arbol, nodeRef);
+this.modalAccesos = nodo?.nombre || 'este comercio';
       },
       error: error => {
         if (this.nodoSeleccionado !== nodeRef || this.consultaCuentaVersion !== version) return;
@@ -1333,10 +1335,22 @@ const formData = new FormData();
     } finally { this.buscandoLiquidacionPendiente = false; }
   }
 
-  aceptarModalAccesos(): void {
+ aceptarModalAccesos(): void {
     if (this.modalAccesos === null) return;
     this.modalAccesos = null;
-    if (!this.modoInterno) { void this.continuarSiguienteAccesoPublico(); return; }
+
+    if (!this.modoInterno) {
+      if (this.registroFinalizado) {
+        this.enlaceAutorizado = false;
+        this.cerrarPagina();
+        return;
+      }
+
+      void this.continuarSiguienteAccesoPublico();
+      return;
+    }
+
+
     const siguiente = this.siguienteNodoPendiente();
     if (siguiente) {
       if (this.modoInterno) this.nodoInternoChange.emit(siguiente.id);
