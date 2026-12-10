@@ -216,9 +216,24 @@
       </div>
       }
       }
-    </nav>
+   </nav>
 
-    @if (cargando) {
+@if (enlaceAutorizado && !esUltimaSucursalPublica) {
+  <div class="seguimiento-cerrar-fijo">
+    <button
+      type="button"
+      class="button ghost"
+      (click)="cerrarPagina()"
+      [disabled]="guardando || guardandoDatosGenerales ||
+        guardandoLiquidacion || subiendoDocumentoPublico ||
+        buscandoNodoDocumental || validandoArchivos > 0">
+      <i class="fa-solid fa-right-from-bracket"></i>
+      Cerrar
+    </button>
+  </div>
+}
+
+@if (cargando) {
     <section class="state-panel">
       <i class="fa-solid fa-spinner fa-spin"></i>
       <strong>Validando link...</strong>
@@ -395,7 +410,13 @@
                   (subirDocumento)="subirDocumentoPublico($event)"
                   (verArchivo)="verDocumentoProspecto($event)"/>
                 <div class="documentos-continuar">
-                  <button type="button" class="button primary" [disabled]="subiendoDocumentoPublico || buscandoNodoDocumental || cargandoDocumentos || !!errorProspecto || !!errorDocumentos" (click)="continuarDocumentosPublicos()">Guardar y continuar</button>
+                 <button
+  type="button"
+  class="button primary"
+  [disabled]="subiendoDocumentoPublico || buscandoNodoDocumental || cargandoDocumentos || !!errorProspecto || !!errorDocumentos"
+  (click)="continuarDocumentosPublicos()">
+  {{ esUltimaSucursalPublica ? 'Guardar y salir' : 'Guardar y continuar' }}
+</button>
                 </div>
               }
             } @else {
@@ -444,7 +465,13 @@
 <ng-template #treeTemplate let-nodos="nodos" let-nivel="nivel">
   @for (nodo of nodos; track nodo.id) {
   <div class="tree-row" [style.--level]="nivel">
-    <button type="button" class="tree-node" [class.selected]="nodoSeleccionado === nodo.id" [class.leaf]="!(nodo.hijos?.length)" (click)="seleccionarNodo(nodo.id)" [disabled]="guardando || guardandoLiquidacion || validandoArchivos > 0">
+    <button
+  type="button"
+  class="tree-node"
+  [class.selected]="nodoSeleccionado === nodo.id"
+  [class.leaf]="!(nodo.hijos?.length)"
+  (click)="seleccionarNodo(nodo.id)"
+  [disabled]="guardando || guardandoLiquidacion || validandoArchivos > 0 || (!modoInterno && (nodo.levelType === 6 || nodo.nivel === 'caja'))">
       <i class="fa-solid" [ngClass]="nodo.nivel === 'caja' ? 'fa-cash-register' : 'fa-folder'"></i>
       <span>{{ nodo.nivel }} - {{ nodo.nombre }}</span>
       @if (nodo.nivel !== 'caja') { <i class="fa-solid fa-circle-check documentos-validados-mark"></i> }

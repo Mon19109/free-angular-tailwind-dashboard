@@ -1822,8 +1822,13 @@ const formData = new FormData();
     if (navegar) await this.navegarDocumentosPublicos();
   }
 
-  private async navegarDocumentosPublicos(desdeAgrupadora = false): Promise<void> {
+    private async navegarDocumentosPublicos(desdeAgrupadora = false): Promise<void> {
     if (!this.enlaceAutorizado || this.buscandoNodoDocumental || this.subiendoDocumentoPublico) return;
+
+    if (!desdeAgrupadora && this.esUltimaSucursalPublica) {
+      this.cerrarPagina();
+      return;
+    }
     const aplanar = (nodes: NodoProspecto[]): NodoProspecto[] => nodes.flatMap(node => [node, ...aplanar(node.hijos || [])]);
     const nodos = aplanar(this.arbol);
     const index = nodos.findIndex(node => node.id === this.nodoSeleccionado);
@@ -1864,6 +1869,25 @@ const formData = new FormData();
     'Poder', 'Constancia fiscal', 'Firma electrónica', 'INE representante legal',
     'INE tercero', 'Carátula de estado de cuenta'
   ];
+
+    get esUltimaSucursalPublica(): boolean {
+    if (this.modoInterno || !this.enlaceAutorizado) return false;
+
+    const aplanar = (nodes: NodoProspecto[]): NodoProspecto[] =>
+      nodes.flatMap(node => [
+        node,
+        ...aplanar(node.hijos || [])
+      ]);
+
+    const sucursales = aplanar(this.arbol).filter(node =>
+      node.levelType === 5 &&
+      node.nivel !== 'caja'
+    );
+
+    return sucursales.length > 0 &&
+      sucursales[sucursales.length - 1].id === this.nodoSeleccionado;
+  }
+
   get padreAgrupadorSeleccionado(): boolean {
     const nodo = this.buscarNodo(this.arbol, this.nodoSeleccionado);
     if (this.modoInterno || !nodo || this.arbol[0]?.id !== nodo.id || nodo.levelType !== 4) return false;
@@ -2007,7 +2031,18 @@ const formData = new FormData();
 
   seleccionarNodo(id: string): void {
     if (this.buscandoLiquidacionPendiente || this.guardandoDatosGenerales || this.guardando || this.guardandoLiquidacion || this.validandoArchivos || this.subiendoDocumentoPublico || this.buscandoNodoDocumental) return;
-    if (!this.modoInterno && (!this.enlaceAutorizado || this.errorProspecto || !this.buscarNodo(this.arbol, id))) return;
+
+    if (!this.modoInterno) {
+  const nodo = this.buscarNodo(this.arbol, id);
+
+  if (
+    !this.enlaceAutorizado ||
+    this.errorProspecto ||
+    !nodo ||
+    nodo.levelType === 6 ||
+    nodo.nivel === 'caja'
+  ) return;
+}
     this.error = '';
     if (id === this.nodoSeleccionado) return;
     this.nodeReadsCancelled.next();
@@ -2782,7 +2817,7 @@ this.mensajeDocumentoPublico = '';
   'terminalID',
   'terminalUserID'
 ]) || `nodo-${index + 1}`;const hijos = this.hijosNodosArbol(nodo).map((hijo, i) => this.nodoDesdeApi(hijo, i)).filter((hijo): hijo is NodoProspecto => !!hijo);
-    
+
 return {
   id,
   nombre: this.valorNodo(nodo, ['name', 'nodeName', 'contextDescription', 'nameCommerce', 'businessName', 'tuName', 'description']) || id,
