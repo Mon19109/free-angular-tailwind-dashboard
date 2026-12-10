@@ -27,16 +27,18 @@ describe('Selector de entidades de Operaciones Emisión', () => {
     const request = http.expectOne('/api/transacciones-emision/cuentas');
     expect(request.request.withCredentials).toBeTrue();
     request.flush({ rows: [
-      { account: 'CUENTA-1', name: 'Entidad uno', type: '4', active: 1 },
-      { bundle: 'CUENTA-2', businessName: 'Entidad dos', type: 4, active: '1' },
-      { idSirio: 'SIRIO-3', name: 'Entidad tres', type: 4, active: 1 },
+      { account: 'CUENTA-1', name: 'Entidad uno', type: '4', active: true },
+      { bundle: 'CUENTA-2', businessName: 'Entidad dos', type: 4, active: true },
+      { idSirio: 'SIRIO-3', name: 'Entidad tres', type: 4, active: true },
       { account: 'INACTIVA', type: 4, active: false },
-      { bundle: 'SUCURSAL', bussinesName: 'Sucursal', type: 5, active: 1 },
-      { bundle: 'CAJA', bussinesName: 'Caja', type: 6, active: 1 },
+      { bundle: 'SUCURSAL', bussinesName: 'Sucursal', type: 5, active: true },
+      { bundle: 'CAJA', bussinesName: 'Caja', type: 6, active: true },
       { bundle: 'CAJA-INACTIVA', type: 6, active: false },
       { bundle: 'ESTADO-CERO', type: 4, active: 0 },
       { bundle: 'OTRO-ESTADO', type: 4, active: 2 },
-      { bundle: 'ESTADO-BOOLEANO', type: 4, active: true },
+      { bundle: 'ESTADO-NUMERICO', type: 4, active: 1 },
+      { bundle: 'ESTADO-TEXTO', type: 4, active: '1' },
+      { bundle: 'TRUE-TEXTO', type: 4, active: 'true' },
       { bundle: 'SIN-ESTADO', type: 4 },
       { bundle: 'ESTADO-NULO', type: 4, active: null }
     ] });
