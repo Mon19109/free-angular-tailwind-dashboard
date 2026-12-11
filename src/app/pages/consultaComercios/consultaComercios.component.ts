@@ -18,6 +18,19 @@ type EstatusComercio = string;
 type PaginaVisible = { tipo: 'pagina'; valor: number } | { tipo: 'ellipsis'; valor: '...' };
 type FiltroJerarquia = 'entidad' | 'sucursal' | 'caja';
 
+// Exclusión exclusiva de esta pantalla: el servicio también alimenta prerregistro.
+const ESTATUS_EXCLUIDOS_CONSULTA = new Set([
+  '19', '25', '26', '29', '30', '31', '33', '34', '35', '36',
+  'PENDIENTE_AUTORIZACION_CORE', 'ACCESO_A_CLIENTE',
+  'PROSPECTO_CLIENTE', 'PROSPECTO_A_CLIENTE', 'PROSPECTO_ADMIN', 'ONBOARDING',
+  'EN_REVISION_DOCUMENTACION', 'EN_VALIDACION_DOCUMENTACION',
+  'PENDIENTE_CUENTAS_LIQUIDACION', 'EN_VALIDACION_CARTA_Y_CARATULA_EDC',
+  'EN_VALIDACION_CARTA_CARATULA_EDC_Y_CATALOGOS',
+  'EN_VALIDACION_CARTA,_CARATULA_EDC_Y_CATALOGOS',
+  'PENDIENTE_DE_AFILIACION', 'EN_VALIDACION_DOCUMENTACION_MD',
+  'PENDIENTE_ACCESOS_A_PLATAFORMA'
+]);
+
 interface Comercio {
   ref?: string;
   idComercio: string;
@@ -305,7 +318,7 @@ readonly niveles = [
         || this.esPendienteAutorizacionCore(comercio.statusOriginal));
   });
 
-  if (!conservarVista) this.paginaActual = 1;
+  this.paginaActual = conservarVista ? Math.min(this.paginaActual, this.totalPaginas) : 1;
   this.accionesAbiertas = null;
 }
 
@@ -341,7 +354,11 @@ readonly niveles = [
   }
 
 private normalizarComerciosApi(commerces: ConsultaComercioApi[]): Comercio[] {
-  return commerces.map(comercio => ({
+  return commerces.filter(comercio => {
+    const status = comercio.status ?? comercio['Status'] ?? comercio['STATUS'];
+    const normalizado = this.normalizarTexto(String(status ?? '')).replace(/[\s_-]+/g, '_');
+    return !ESTATUS_EXCLUIDOS_CONSULTA.has(normalizado);
+  }).map(comercio => ({
     ref: comercio.ref,
     idComercio: comercio.displayId || 'ND',
     nivel: this.nivelDesdeAffilationLevel(comercio.nivel)

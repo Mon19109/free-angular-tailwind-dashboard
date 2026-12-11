@@ -33,6 +33,13 @@ describe('Consulta de comercios BFF', () => {
     req.flush({ success: true, commerces: [] });
     expect(storage).not.toHaveBeenCalled();
   });
+  it('conserva todos los estatus en la consulta compartida de otros módulos', () => {
+    const commerces = [19,25,26,29,30,31,33,34,35,36,27,1].map(status => ({status:String(status)}));
+    let received: unknown;
+    service.buscarComercios({}).subscribe(response => received = response.commerces);
+    http.expectOne('/api/comercios/buscar').flush({success:true, commerces});
+    expect(received).toEqual(commerces);
+  });
   it('consulta una contraseña por referencia con cookie y CSRF, sin Bearer ni GUID', () => {
     const storage = spyOn(localStorage, 'getItem').and.throwError('Storage prohibido');
     service.consultarPasswordCaja('ref-caja').subscribe({ error: error => expect(error.status).toBe(403) });
