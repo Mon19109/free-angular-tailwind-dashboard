@@ -173,7 +173,8 @@ export class AddLinkPagoService {
 
       return this.http.post(
         `${this.crearLink}order`,
-        datosTransformados
+        datosTransformados,
+        { headers: { 'X-Portal-Request': '1' } }
       );
     }
 
