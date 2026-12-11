@@ -38,7 +38,7 @@ import {
   throwError,
   toArray
 } from 'rxjs';
-import { StepAccesosComponent, UsuarioAccesoConfig } from '../preRegistro/components/accesos/step-accesos.component';
+import { StepAccesosComponent, UsuarioAccesoConfig, correosAccesoDuplicadosValidator } from '../preRegistro/components/accesos/step-accesos.component';
 import { StepComercioComponent } from '../preRegistro/components/comercio/step-comercio.component';
 import { StepDatosComponent } from '../preRegistro/components/datos-generales/step-datos.component';
 import { StepDocumentosComponent } from '../preRegistro/components/documentos/step-documentos.component';
@@ -206,7 +206,7 @@ private iniciarValidacionCorreos(): void {
   }
 }
 
-private correosAccesosDisponibles(): boolean {
+correosAccesosDisponibles(): boolean {
   if (this.modoInterno) return true;
 
   return this.usuariosAcceso.every(usuario => {
@@ -2462,6 +2462,11 @@ this.reanudarEtapasPublicas = false;
     });
   }
 
+  get validarCuentasFacTkt(): boolean {
+    return !this.modoInterno && this.usuariosAcceso.some(u => u.prefijo === 'fac')
+      && this.usuariosAcceso.some(u => u.prefijo === 'tkt');
+  }
+
   get usuariosAcceso(): UsuarioAccesoConfig[] {
     if (!this.nodoRequiereAccesos) return [];
     const tipoComercio = Number(this.cuentaComercio?.['typeOfBusiness']);
@@ -3078,6 +3083,8 @@ return {
   }
 
   private actualizarValidadoresAccesos(): void {
+    if (this.validarCuentasFacTkt) this.accesosForm.addValidators(correosAccesoDuplicadosValidator);
+    else this.accesosForm.removeValidators(correosAccesoDuplicadosValidator);
     if (!this.nodoRequiereAccesos) {
       Object.keys(this.accesosForm.controls).forEach(key => {
         const control = this.accesosForm.get(key);

@@ -1,6 +1,12 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule, FormGroup } from '@angular/forms';
+import { ReactiveFormsModule, FormGroup, ValidatorFn } from '@angular/forms';
+
+export const correosAccesoDuplicadosValidator: ValidatorFn = form => {
+  const fac = String(form.get('facCorreo')?.value ?? '').trim().toLowerCase();
+  const tkt = String(form.get('tktCorreo')?.value ?? '').trim().toLowerCase();
+  return fac && fac === tkt ? { correosAccesoDuplicados: true } : null;
+};
 
 export interface UsuarioAccesoConfig {
   prefijo: string;
@@ -18,6 +24,9 @@ export interface UsuarioAccesoConfig {
 })
 export class StepAccesosComponent {
   @Input() form!: FormGroup;
+
+  @Input() validarCuentasFacTkt = false;
+  @Input() cuentasDisponiblesConfirmadas = false;
 
   @Input() textoContinuar = 'Guardar y continuar';
   @Input() mostrarAnterior = true;
@@ -45,8 +54,19 @@ export class StepAccesosComponent {
 
   submit(): void {
     this.form.markAllAsTouched();
-    if (this.form.invalid || this.usuarios.some(usuario => this.correoBloqueado(usuario.prefijo))) return;
+    if (this.guardarDeshabilitado || this.form.invalid || this.usuarios.some(usuario => this.correoBloqueado(usuario.prefijo))) return;
     this.continuar.emit();
+  }
+
+  get correosAccesoDuplicados(): boolean {
+    return this.validarCuentasFacTkt && !!correosAccesoDuplicadosValidator(this.form);
+  }
+
+  get guardarDeshabilitado(): boolean {
+    return this.procesandoAccesos || (this.validarCuentasFacTkt && (
+      !this.form.valid || this.correosAccesoDuplicados || !this.cuentasDisponiblesConfirmadas ||
+      this.usuarios.some(usuario => !this.usuarioEstaCompleto(usuario.prefijo) || this.correoBloqueado(usuario.prefijo))
+    ));
   }
 
   campo(prefijo: string, nombre: string): string {

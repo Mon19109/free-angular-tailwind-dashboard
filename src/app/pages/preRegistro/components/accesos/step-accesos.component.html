@@ -75,11 +75,15 @@
     [formControlName]="campo(usuario.prefijo, 'Correo')"
     placeholder="ejemplo@correo.com"
     [class.invalid]="
-      esInvalido(campo(usuario.prefijo, 'Correo')) ||
+      correosAccesoDuplicados || esInvalido(campo(usuario.prefijo, 'Correo')) ||
       (validarCorreosDisponibilidad &&
         estadoCorreo(usuario.prefijo) === 'registrado')
     "
   />
+
+  @if (correosAccesoDuplicados) {
+    <small class="access-email-error" role="alert">El correo electrónico debe ser diferente para cada cuenta de acceso</small>
+  }
 
   @if (esInvalido(campo(usuario.prefijo, 'Correo'))) {
     <small>Ingresa un correo electrónico válido.</small>
@@ -190,7 +194,7 @@
   <button
     type="submit"
     class="button primary"
-    [disabled]="procesandoAccesos">
+    [disabled]="guardarDeshabilitado">
     {{ procesandoAccesos ? 'Guardando...' : textoContinuar }}
   </button>
 

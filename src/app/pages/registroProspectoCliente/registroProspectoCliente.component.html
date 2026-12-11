@@ -701,6 +701,8 @@
           <div class="section-body">
            <app-step-accesos
   [form]="accesosForm"
+  [validarCuentasFacTkt]="validarCuentasFacTkt"
+  [cuentasDisponiblesConfirmadas]="correosAccesosDisponibles()"
   [usuarios]="usuariosAcceso"
   [mostrarResumenUsuarios]="true"
   [usuarioActivo]="usuarioActivo"
