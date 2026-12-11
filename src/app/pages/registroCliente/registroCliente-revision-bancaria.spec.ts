@@ -34,7 +34,7 @@ describe('Revisión bancaria 33: progreso autorizado por nodo',()=>{
  });
  it('padre bancario intermedio guarda su revisión, avanza por nextRef y mantiene Documentos',()=>{
   const save=spyOn(api,'guardarRevisionNodo').and.returnValue(of({success:true,statusChanged:false,idStatus:33,reviewProgress:progress(),message:'Revisión guardada. Continúa.'}));
-  c.continuarDesdeDocumentos();expect(save).toHaveBeenCalledOnceWith(root,root,[{ref:'doc',status:'APPROVED'}],null,true);
+  c.continuarDesdeDocumentos();expect(save).toHaveBeenCalledOnceWith(root,root,[{ref:'doc',status:'APPROVED'}],null,false);
   expect(c.nodoSeleccionado).toBe(child);expect(c.seccionAbierta).toBe('documentos');expect(c.modalRegistro.titulo).toBe('Revisión guardada');
  });
  it('nodo NETWORK sin documentos navega sin escribir revisión ni heredar datos',()=>{
@@ -44,7 +44,7 @@ describe('Revisión bancaria 33: progreso autorizado por nodo',()=>{
  });
  it('último con pendientes anteriores regresa al padre según progreso, sin anunciar cambio de estatus',()=>{
   c.nodoSeleccionado=child;c.actaNodo=`${root}:${child}`;
-  const p=progress(child,root,true);p.canRegister=false;(p.nodes[0].pending as number[])=[17];
+  const p=progress(child,root,true);c.progresoMD=p;p.canRegister=false;(p.nodes[0].pending as number[])=[17];
   spyOn(api,'guardarRevisionNodo').and.returnValue(of({success:true,statusChanged:false,idStatus:33,reviewProgress:p,message:'Pendiente Catálogo en Padre'}));
   c.continuarDesdeDocumentos();expect(c.nodoSeleccionado).toBe(root);expect(c.seccionAbierta).toBe('documentos');
   expect(c.modalRegistro.mensaje).toContain('Padre');expect(c.modalRegistro.titulo).toBe('Revisión guardada');
@@ -73,4 +73,21 @@ describe('Revisión bancaria 33: progreso autorizado por nodo',()=>{
   c.actaStatus=30;c.nodoSeleccionado=child;c.actaNodo=`${root}:${child}`;
   expect(c.esUltimoNodoSeleccionado).toBeFalse();c.seleccionarSiguienteNodoArbol();expect(c.nodoSeleccionado).toBe(network);expect(c.seccionAbierta).toBe('comercio');
  });
+ for(const last of [false,true]) it(`separa avanzar de finalizar: último bancario=${last}`,()=>{
+  c.nodoSeleccionado=child;c.actaNodo=`${root}:${child}`;c.progresoMD=progress(child,last?null:network,last);
+  const save=spyOn(api,'guardarRevisionNodo').and.returnValue(of({success:true,statusChanged:false,idStatus:33,reviewProgress:c.progresoMD}));
+  c.continuarDesdeDocumentos();expect(save.calls.mostRecent().args[4]).toBe(last);
+ });
+ it('Guardar Borrador en último bancario nunca solicita finalización',()=>{
+  c.nodoSeleccionado=child;c.actaNodo=`${root}:${child}`;c.progresoMD=progress(child,null,true);
+  const save=spyOn(api,'guardarRevisionNodo').and.returnValue(of({success:true,statusChanged:false,idStatus:33,reviewProgress:c.progresoMD}));
+  c.guardarRevisionDocumentos();expect(save.calls.mostRecent().args[4]).toBeFalse();expect(c.nodoSeleccionado).toBe(child);
+ });
+ it('otra sucursal pendiente no bloquea Siguiente cuando el nodo actual está aprobado',()=>{
+  c.progresoMD.nodes[1].pending=[14,17];c.progresoMD.canRegister=false;
+  const save=spyOn(api,'guardarRevisionNodo').and.returnValue(of({success:true,statusChanged:false,idStatus:33,reviewProgress:c.progresoMD}));
+  expect(c.puedeFinalizarDocumentosBff).toBeTrue();c.continuarDesdeDocumentos();
+  expect(save.calls.mostRecent().args[4]).toBeFalse();expect(c.nodoSeleccionado).toBe(child);expect(c.seccionAbierta).toBe('documentos');
+ });
+
 });

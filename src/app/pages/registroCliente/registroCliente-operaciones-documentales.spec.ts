@@ -125,8 +125,9 @@ describe('Popups de operaciones documentales internas', () => {
     expect(fixture.nativeElement.textContent).not.toContain('ALMACENES KON: documentos');
     expect(fixture.nativeElement.textContent).not.toContain('IMPALA: documentos');
   });
-  it('Guardar revisión en 33 envía finalizarRevision y refleja 36 confirmado', () => {
+  it('Guardar revisión en último bancario 33 envía finalizarRevision y refleja 36 confirmado', () => {
     internal.actaStatus=33;
+    internal.progresoMD={...progress,rootStatus:33,selectedIsLast:true};
     const result=new Subject<any>();
     const request=spyOn(internal.contextoService,'guardarRevisionNodo').and.returnValue(result);
     const registrationGetter=Object.getOwnPropertyDescriptor(c,'mostrarRegistrarClienteDocumentos')!.get as jasmine.Spy;

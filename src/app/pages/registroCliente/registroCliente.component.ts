@@ -3626,7 +3626,9 @@ private consultarInformacionActa(): void {
     const vigente = () => this.contextoBff?.commerce.ref === ref && this.nodoSeleccionado === nodeRef && this.consultaCuentaActual === generation;
     this.guardandoRevisionDocumentos = true;
     this.mensajeObservacionesCliente = '';
-    this.operacionDocumental(() => this.contextoService.guardarRevisionNodo(ref, nodeRef, documents, notes || null, avanzar), () => this.guardandoRevisionDocumentos = false).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    // Avanzar es navegación; finalizar requiere que el BFF haya identificado este nodo como el último bancario.
+    const finalizarRevision = this.flujoRevisionBancaria ? avanzar && this.progresoMD?.selectedIsLast === true : avanzar;
+    this.operacionDocumental(() => this.contextoService.guardarRevisionNodo(ref, nodeRef, documents, notes || null, finalizarRevision), () => this.guardandoRevisionDocumentos = false).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: response => {
         if (!vigente()) return;
         this.guardandoRevisionDocumentos = false;
