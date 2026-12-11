@@ -3263,13 +3263,32 @@ if (this.modoContextoBff) {
   private liquidacionConfirmadaCatalogo: { nodo: string; tipo: unknown } | null = null;
   private fechasCatalogoPorNodo: Record<string, Record<string, string>> = {};
 
-  get catalogosConFecha(): string[] {
-    if (!this.modoContextoBff || this.actaNodo !== this.claveActa || this.actaStatus !== 33
-      || this.liquidacionConfirmadaCatalogo?.nodo !== this.claveActa
-      || !['OTHER_BANK', 'OTHER_BANK_AND_NETWORK'].includes(String(this.liquidacionConfirmadaCatalogo.tipo))
-      || !this.documentosBffConsultados || this.cargandoDocumentosProspecto) return [];
-    return this.documentosProspecto.filter(documento => this.esCatalogoCostos(documento)).map(documento => String(documento['ref'] || '')).filter(Boolean);
-  }
+get catalogosConFecha(): string[] {
+  if (
+    !this.modoContextoBff ||
+    !this.documentosBffConsultados ||
+    this.cargandoDocumentosProspecto
+  ) return [];
+
+  return this.documentosProspecto
+    .filter(documento => this.esCatalogoCostos(documento))
+    .map(documento => String(documento['ref'] || ''))
+    .filter(Boolean);
+}
+
+get puedeEditarFechaCatalogo(): boolean {
+  return this.modoContextoBff &&
+    this.actaNodo === this.claveActa &&
+    this.actaStatus === 33 &&
+    this.liquidacionConfirmadaCatalogo?.nodo === this.claveActa &&
+    ['OTHER_BANK', 'OTHER_BANK_AND_NETWORK'].includes(
+      String(this.liquidacionConfirmadaCatalogo.tipo)
+    ) &&
+    !this.documentacionSoloConsulta &&
+    this.puedeRevisarDocumentosBff &&
+    !this.procesandoRevisionDocumental &&
+    this.consultandoFechaCatalogo !== this.claveActa;
+}
 
   get fechasCatalogo(): Record<string, string> {
     return this.fechasCatalogoPorNodo[this.claveActa] ?? {};
@@ -3306,8 +3325,11 @@ if (this.modoContextoBff) {
   }
   capturarFechaCatalogo({ ref, fecha }: { ref: string; fecha: string }): void {
     if (this.esperarContextoBff(() => this.capturarFechaCatalogo({ ref, fecha }))) return;
-    if (this.procesandoRevisionDocumental || this.consultandoFechaCatalogo === this.claveActa
-      || this.documentacionSoloConsulta || !this.puedeRevisarDocumentosBff || !this.catalogosConFecha.includes(ref)) return;
+   
+   if (
+  !this.puedeEditarFechaCatalogo ||
+  !this.catalogosConFecha.includes(ref)
+) return;
     const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(fecha);
     const now = new Date();
     const time = [now.getHours(), now.getMinutes(), now.getSeconds()].map(value => String(value).padStart(2, '0')).join(':');

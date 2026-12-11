@@ -62,6 +62,7 @@ export class StepDocumentosComponent implements OnChanges {
   @Input() guardandoBorrador = false;
   @Input() deshabilitarFinalizar = false;
   @Input() mensajeNotificacion = '';
+  @Input() permitirEditarFechaCatalogo = false;
   @Output() seleccionarArchivo = new EventEmitter<{ event: Event; documento: DocumentoRequerido }>();
   @Output() verArchivo = new EventEmitter<DocumentoRequerido>();
   @Output() validarArchivo = new EventEmitter<{ documento: DocumentoRequerido; estado: 'APPROVED' | 'REJECTED' }>();
