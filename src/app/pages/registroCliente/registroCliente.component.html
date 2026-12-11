@@ -414,7 +414,7 @@
               [guardandoBorrador]="guardandoRevisionDocumentos"
               [deshabilitarFinalizar]="flujoRevisionMD ? (registrandoCliente || guardandoRevisionDocumentos || !accionRevisionMD) : modoContextoBff ? !puedeFinalizarDocumentosBff : registrandoCliente || guardandoRevisionDocumentos"
               [mensajeNotificacion]="modoContextoBff ? '' : mensajeObservacionesCliente"
-              [textoFinalizar]="modoContextoBff ? (registrandoCliente ? 'Registrando...' : guardandoRevisionDocumentos ? 'Guardando revisión...' : mostrarRegistrarClienteDocumentos ? 'Registrar Cliente' : (esProspectoAdminBff || esUltimoNodoSeleccionado) ? 'Guardar revisión' : 'Siguiente') : textoFinalizarDocumentos"
+              [textoFinalizar]="flujoRevisionBancaria ? textoFinalizarDocumentos : modoContextoBff ? (registrandoCliente ? 'Registrando...' : guardandoRevisionDocumentos ? 'Guardando revisión...' : mostrarRegistrarClienteDocumentos ? 'Registrar Cliente' : (esProspectoAdminBff || esUltimoNodoSeleccionado) ? 'Guardar revisión' : 'Siguiente') : textoFinalizarDocumentos"
               (seleccionarArchivo)="seleccionarArchivo($event.event, $event.documento)"
               (verArchivo)="verDocumentoProspecto($event)"
               (validarArchivo)="actualizarEstatusDocumento($event.documento, $event.estado)"

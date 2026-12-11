@@ -26,18 +26,25 @@ describe('Fecha de Catálogo de Costos',()=>{
  }
  for(const tipo of ['OTHER_BANK','OTHER_BANK_AND_NETWORK','NETWORK']) {
   it(`usa liquidación confirmada ${tipo} y estatus 33`,()=>{
-   preparar(tipo);expect(c.catalogosConFecha.length).toBe(tipo==='NETWORK'?0:1);
-   (c as any).actaStatus=36;expect(c.catalogosConFecha).toEqual([]);
+   preparar(tipo);expect(c.catalogosConFecha.length).toBe(1);
+   (c as any).actaStatus=36;expect(c.catalogosConFecha).toEqual(['documento']);expect(c.puedeEditarFechaCatalogo).toBeFalse();
   });
  }
+ for(const status of ['APPROVED','REJECTED','IN_REVIEW']) it(`fecha visible con catálogo ${status}, edición solo autorizada en 33`,()=>{
+  preparar();c.documentosProspecto[0].status=status;
+  spyOnProperty(c,'documentacionSoloConsulta','get').and.returnValue(false);
+  spyOnProperty(c,'puedeRevisarDocumentosBff','get').and.returnValue(true);
+  expect(c.catalogosConFecha).toEqual(['documento']);expect(c.puedeEditarFechaCatalogo).toBeTrue();
+  (c as any).actaStatus=36;expect(c.catalogosConFecha).toEqual(['documento']);expect(c.puedeEditarFechaCatalogo).toBeFalse();
+ });
  it('no muestra fecha sin documento, ante consulta fallida o evidencia de otro nodo',()=>{
   preparar();c.documentosProspecto=[];expect(c.catalogosConFecha).toEqual([]);
   preparar();(c as any).documentosBffConsultados=false;expect(c.catalogosConFecha).toEqual([]);
-  preparar();c.nodoSeleccionado='otro';expect(c.catalogosConFecha).toEqual([]);
+  preparar();c.nodoSeleccionado='otro';expect(c.puedeEditarFechaCatalogo).toBeFalse();
  });
  it('ignora modificaciones temporales de la cuenta y el formulario',()=>{
   preparar('NETWORK');(c as any).cuentaNodoActual={dispersionAccount:'OTHER_BANK'};
-  expect(c.catalogosConFecha).toEqual([]);
+  expect(c.catalogosConFecha).toEqual(['documento']);expect(c.puedeEditarFechaCatalogo).toBeFalse();
  });
  for (const result of ['success','http','business','unconfirmed']) it(`guarda fecha con overlay y confirmación: ${result}`,()=>{
   preparar();spyOnProperty(c,'documentacionSoloConsulta','get').and.returnValue(false);

@@ -1307,6 +1307,11 @@ get puedeFinalizarDocumentosBff(): boolean {
     || this.registrandoCliente || this.guardandoRevisionDocumentos
     || this.cargandoDocumentosProspecto || this.errorDocumentosProspecto) return false;
 
+  if (this.flujoRevisionBancaria) {
+    const selected = this.progresoMD?.nodes.find(node => node.ref === this.nodoSeleccionado);
+    if (!selected || !this.puedeVerRevisionDocumental || !this.revisionPermitidaBff) return false;
+    return selected.requiresBankReview === false ? !!this.progresoMD?.nextRef : this.puedeRevisarDocumentosBff;
+  }
   if (this.mostrarRegistrarClienteDocumentos) {
     return this.documentosValidadosParaRegistro(this.documentosProspecto);
   }
@@ -2562,6 +2567,12 @@ if (this.modoContextoBff) {
     if(this.flujoRevisionMD) { this.continuarRevisionMD(); return; }
     if (this.modoContextoBff) {
       if (!this.puedeFinalizarDocumentosBff) return;
+      if (this.flujoRevisionBancaria) {
+        const selected = this.progresoMD?.nodes.find(node => node.ref === this.nodoSeleccionado);
+        if (selected?.requiresBankReview === false) this.seleccionarSiguienteNodoArbol();
+        else this.guardarRevisionBff(true);
+        return;
+      }
       if (this.mostrarRegistrarClienteDocumentos) this.registrarClienteProspecto();
       else this.guardarRevisionDocumentos(true);
       return;
@@ -2752,12 +2763,14 @@ if (this.modoContextoBff) {
   }
 
   get esUltimoNodoSeleccionado(): boolean {
+    if (this.flujoRevisionBancaria) return this.progresoMD?.selectedIsLast === true;
     const nodos = this.nodosPlanos(this.arbol).filter(nodo => nodo.nivel !== 'caja');
     return nodos.length > 0 && nodos[nodos.length - 1]?.id === this.nodoSeleccionado;
   }
 
   get textoFinalizarDocumentos(): string {
     if (this.registrandoCliente) return 'Registrando...';
+    if (this.flujoRevisionBancaria) return this.guardandoRevisionDocumentos ? 'Guardando revisión...' : this.esUltimoNodoSeleccionado ? 'Guardar revisión' : 'Siguiente';
     if (this.esEdicionPendiente) return 'Concluir revisión';
     return this.mostrarRegistrarClienteDocumentos ? 'Registrar Cliente' : 'Siguiente';
   }
@@ -2996,6 +3009,17 @@ if (this.modoContextoBff) {
   }
 
   seleccionarSiguienteNodoArbol(): void {
+    if (this.flujoRevisionBancaria) {
+      const next = this.progresoMD?.nextRef;
+      if (!next || !this.progresoMD?.nodes.some(node => node.ref === next && node.requiresBankReview)) return;
+      const siguiente = this.buscarNodo(this.arbolServicio, next);
+      if (!siguiente || siguiente.nivel === 'caja') return;
+      this.abrirRutaNodo(this.arbolServicio, siguiente.id);
+      this.seleccionarNodo(siguiente);
+      this.seccionAbierta = this.resolverSeccionVisible('documentos');
+      this.pasoActual = this.numeroPasoPorSeccion(this.seccionAbierta);
+      return;
+    }
     const nodos = this.nodosPlanos(this.arbol);
     const indiceActual = nodos.findIndex(nodo => nodo.id === this.nodoSeleccionado);
     const siguiente = nodos.slice(indiceActual + 1).find(nodo => nodo.nivel !== 'caja');
@@ -3202,6 +3226,7 @@ if (this.modoContextoBff) {
   }
 
   progresoMD: ProgresoRevisionMD | null = null;
+  get flujoRevisionBancaria(): boolean { return this.modoContextoBff && this.actaNodo === this.claveActa && this.actaStatus === 33; }
   private revisionesMDGuardadas = new Set<string>();
   get flujoRevisionMD(): boolean { return this.modoContextoBff && this.actaNodo===this.claveActa && this.actaStatus===35; }
   
@@ -3573,7 +3598,11 @@ private consultarInformacionActa(): void {
           return;
         }
         this.contextoBff = value;
-        if (avanzar && !this.esUltimoNodoSeleccionado) this.seleccionarSiguienteNodoArbol();
+        if (avanzar && this.flujoRevisionBancaria) {
+          if (this.progresoMD?.selectedApproved && this.progresoMD.nextRef) this.seleccionarSiguienteNodoArbol();
+          else this.consultarDocumentosProspecto();
+        }
+        else if (avanzar && !this.esUltimoNodoSeleccionado) this.seleccionarSiguienteNodoArbol();
         else this.consultarDocumentosProspecto();
       },
       error: () => {
@@ -3624,6 +3653,19 @@ private consultarInformacionActa(): void {
   this.refrescarEstadoDocumentalBff();
   return;
 }
+        if (this.flujoRevisionBancaria) {
+          if (response.reviewProgress?.rootStatus !== 33) {
+            this.progresoMD = null;
+            this.mostrarModalRegistro('error', 'Verificación pendiente', 'La revisión respondió, pero no se pudo verificar el progreso bancario. Vuelve a consultar antes de continuar.');
+            this.refrescarEstadoDocumentalBff();
+            return;
+          }
+          this.progresoMD = response.reviewProgress;
+          this.mensajeObservacionesCliente = response.message || 'Revisión guardada correctamente.';
+          this.mostrarModalRegistro('success', 'Revisión guardada', this.mensajeObservacionesCliente);
+          this.refrescarEstadoDocumentalBff(avanzar);
+          return;
+        }
         if (alGuardar) { alGuardar(); return; }
         this.mostrarModalRegistro('success', 'Operación exitosa', response.message || 'Revisión guardada correctamente.');
         this.refrescarEstadoDocumentalBff(avanzar);

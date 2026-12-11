@@ -84,8 +84,8 @@ export interface ComercioInformacionResponse { success: boolean; information: Re
 export interface ComercioPldResponse { success: boolean; pld: Array<{ rfc: string | null; nombre: string | null;
   fechaRegistro: string | null; coincidenciaListas: string | null; categoria: string | null; fuente: string | null }>; }
 export interface ProgresoRevisionMD {
-  rootStatus: number; selectedApproved: boolean; nextRef: string | null; canRegister: boolean;
-  nodes: Array<{ref:string;name:string|null;pending:number[];documentationExempt?:boolean}>;
+  rootStatus: number; selectedApproved: boolean; nextRef: string | null; canRegister: boolean; selectedIsLast?: boolean;
+  nodes: Array<{ref:string;name:string|null;pending:number[];documentationExempt?:boolean;requiresBankReview?:boolean}>;
 }
 export interface ComercioRevisionPermisos {
   credentialsEligible?: boolean;
