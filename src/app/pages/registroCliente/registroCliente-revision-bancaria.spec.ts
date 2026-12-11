@@ -90,4 +90,14 @@ describe('Revisión bancaria 33: progreso autorizado por nodo',()=>{
   expect(save.calls.mostRecent().args[4]).toBeFalse();expect(c.nodoSeleccionado).toBe(child);expect(c.seccionAbierta).toBe('documentos');
  });
 
+ for(const status of [34,36]) for(const last of [false,true]) it(`guardar y avanzar ${status}, último=${last}: bandera false y Documentos abierto`,()=>{
+  c.actaStatus=status;c.nodoSeleccionado=last?network:child;c.actaNodo=`${root}:${c.nodoSeleccionado}`;
+  c.seccionAbierta='documentos';
+  c.arbolServicio[0].hijos.splice(1,0,{id:'terminal',nivel:'referenciador',levelType:7,nombre:'Terminal'});
+  spyOnProperty(c,'mostrarRegistrarClienteDocumentos','get').and.returnValue(false);
+  const request=spyOn(api,'guardarRevisionNodo').and.returnValue(of({success:true}));
+  c.continuarDesdeDocumentos();expect(request.calls.mostRecent().args[4]).toBeFalse();
+  expect(c.nodoSeleccionado).toBe(network);expect(c.seccionAbierta).toBe('documentos');expect(c.modalRegistro.titulo).not.toBe('Estatus actualizado');
+ });
+
 });

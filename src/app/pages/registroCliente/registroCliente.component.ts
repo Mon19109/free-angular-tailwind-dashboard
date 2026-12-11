@@ -3008,7 +3008,7 @@ if (this.modoContextoBff) {
     return [];
   }
 
-  seleccionarSiguienteNodoArbol(): void {
+  seleccionarSiguienteNodoArbol(conservarDocumentos = false): void {
     if (this.flujoRevisionBancaria) {
       const next = this.progresoMD?.nextRef;
       if (!next || !this.progresoMD?.nodes.some(node => node.ref === next && node.requiresBankReview)) return;
@@ -3022,12 +3022,12 @@ if (this.modoContextoBff) {
     }
     const nodos = this.nodosPlanos(this.arbol);
     const indiceActual = nodos.findIndex(nodo => nodo.id === this.nodoSeleccionado);
-    const siguiente = nodos.slice(indiceActual + 1).find(nodo => nodo.nivel !== 'caja');
+    const siguiente = nodos.slice(indiceActual + 1).find(nodo => nodo.nivel !== 'caja' && (!conservarDocumentos || ![6,7].includes(nodo.levelType ?? -1)));
     if (!siguiente) return;
 
     this.abrirRutaNodo(this.arbol, siguiente.id);
     this.seleccionarNodo(siguiente);
-    this.seccionAbierta = this.resolverSeccionVisible('comercio');
+    this.seccionAbierta = this.resolverSeccionVisible(conservarDocumentos ? 'documentos' : 'comercio');
     this.pasoActual = this.numeroPasoPorSeccion(this.seccionAbierta);
   }
 
@@ -3602,7 +3602,7 @@ private consultarInformacionActa(): void {
           if (this.progresoMD?.selectedApproved && this.progresoMD.nextRef) this.seleccionarSiguienteNodoArbol();
           else this.consultarDocumentosProspecto();
         }
-        else if (avanzar && !this.esUltimoNodoSeleccionado) this.seleccionarSiguienteNodoArbol();
+        else if (avanzar && !this.esUltimoNodoSeleccionado) this.seleccionarSiguienteNodoArbol(true);
         else this.consultarDocumentosProspecto();
       },
       error: () => {
@@ -3627,7 +3627,7 @@ private consultarInformacionActa(): void {
     this.guardandoRevisionDocumentos = true;
     this.mensajeObservacionesCliente = '';
     // Avanzar es navegación; finalizar requiere que el BFF haya identificado este nodo como el último bancario.
-    const finalizarRevision = this.flujoRevisionBancaria ? avanzar && this.progresoMD?.selectedIsLast === true : avanzar;
+    const finalizarRevision = this.flujoRevisionBancaria && avanzar && this.progresoMD?.selectedIsLast === true;
     this.operacionDocumental(() => this.contextoService.guardarRevisionNodo(ref, nodeRef, documents, notes || null, finalizarRevision), () => this.guardandoRevisionDocumentos = false).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: response => {
         if (!vigente()) return;
