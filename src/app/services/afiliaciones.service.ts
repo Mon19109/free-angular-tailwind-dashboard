@@ -24,9 +24,10 @@ export interface ArbolAfiliacion {
   treeRevision: string;
 }
 export interface ProgresoAfiliacion {
+  message?: string;
   success: boolean;
   treeRevision: string;
-  nodes: { index: number; complete: boolean }[];
+  nodes: { index: number; requiresAffiliation: boolean; complete: boolean }[];
   complete: boolean;
   finalized: boolean;
   canFinalize: boolean;
@@ -79,11 +80,13 @@ export class AfiliacionesService {
   private progresoVerificado(response: ProgresoAfiliacion): ProgresoAfiliacion {
     if (response?.success !== true || typeof response.treeRevision !== 'string' || !response.treeRevision
       || !Array.isArray(response.nodes) || !response.nodes.length || response.nodes.length > 1000
-      || response.nodes.some((node, index) => node.index !== index || typeof node.complete !== 'boolean')
+      || response.nodes.some((node, index) => node.index !== index || typeof node.complete !== 'boolean' || typeof node.requiresAffiliation !== 'boolean'
+        || (!node.requiresAffiliation && node.complete))
       || [response.complete, response.finalized, response.canFinalize, response.transitionPending].some(value => typeof value !== 'boolean')
-      || response.complete !== response.nodes.every(node => node.complete)
-      || (response.finalized && (!response.complete || response.canFinalize || response.transitionPending))
-      || (response.canFinalize && (!response.complete || response.transitionPending))) throw new Error('Progreso no confirmado');
+      || response.complete !== response.nodes.every(node => !node.requiresAffiliation || node.complete)
+      || (response.message !== undefined && typeof response.message !== 'string')
+      || (response.finalized && (!response.complete || response.canFinalize || response.transitionPending || !response.nodes.some(node => node.requiresAffiliation)))
+      || (response.canFinalize && (!response.complete || response.transitionPending || !response.nodes.some(node => node.requiresAffiliation)))) throw new Error('Progreso no confirmado');
     return response;
   }
   progreso(ref: string) {

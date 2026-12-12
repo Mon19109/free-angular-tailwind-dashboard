@@ -56,10 +56,38 @@ export class RegistroAfiliacionComponent implements OnInit {
   private contextoInvalido = false;
   private recuperacion?: Observable<void>;
   private retencion?: Observable<unknown>;
+  private avanzarTrasGuardar = false;
+  private reconciliando = false;
 
   afiliacionCompletada(nodo: NodoAfiliacion): boolean {
     const index = this.nodosOrdenados.findIndex(item => item.ref === nodo.ref);
-    return this.progreso?.nodes[index]?.complete === true;
+    return this.progreso?.nodes[index]?.requiresAffiliation === true && this.progreso.nodes[index].complete;
+  }
+  noRequiereAfiliacion(nodo: NodoAfiliacion): boolean {
+    const index = this.nodosOrdenados.findIndex(item => item.ref === nodo.ref);
+    return [6, 7].includes(nodo.levelType) || this.progreso?.nodes[index]?.requiresAffiliation === false;
+  }
+  afiliacionPendiente(nodo: NodoAfiliacion): boolean {
+    const index = this.nodosOrdenados.findIndex(item => item.ref === nodo.ref);
+    const progress = this.progreso?.nodes[index];
+    return !this.noRequiereAfiliacion(nodo) && progress?.requiresAffiliation === true && !progress.complete;
+  }
+  get afiliacionRegistrada(): boolean { return this.verificado && this.registros.length === 2; }
+  get hayOtrosPendientes(): boolean {
+    return !!this.progreso?.nodes.some(n => n.requiresAffiliation && !n.complete && this.nodosOrdenados[n.index]?.ref !== this.nodoSeleccionado);
+  }
+  get nodoAplicableSeleccionado(): boolean {
+    const index = this.nodosOrdenados.findIndex(n => n.ref === this.nodoSeleccionado);
+    return this.progreso?.nodes[index]?.requiresAffiliation === true;
+  }
+  volver(): void {
+    if (this.procesando || this.guardando || this.recuperandoContexto) return;
+    if (this.cambiosPendientes && !window.confirm('Hay cambios sin guardar. ¿Deseas salir sin guardarlos?')) return;
+    void this.router.navigate(['/dashboard_preregistro_clientes']);
+  }
+  get puedeFinalizar(): boolean {
+    return !!this.progreso?.canFinalize && !this.finalizado && !this.procesando && !this.guardando
+      && !this.recuperandoContexto && !this.contextoInvalido && !this.errorRecuperacion && !this.resultado && !this.cambiosPendientes;
   }
   private conContexto<T>(operacion: () => Observable<T>): Observable<T> {
     return this.refresh.esperarRenovacion().pipe(switchMap(() => this.asegurarContexto()),
@@ -134,11 +162,11 @@ export class RegistroAfiliacionComponent implements OnInit {
       && !this.finalizado && !!this.progreso && !this.progreso.transitionPending && this.registros.length === 2
       && !!this.progreso.nodes[this.nodosOrdenados.findIndex(n => n.ref === this.nodoSeleccionado)]?.complete;
   }
-  get haySiguiente(): boolean { return !!this.progreso?.nodes.some(n => !n.complete); }
+  get haySiguiente(): boolean { return !!this.progreso?.nodes.some(n => n.requiresAffiliation && !n.complete); }
   siguiente(): void {
     if (!this.puedeContinuar || !this.progreso) return;
     const actual = this.nodosOrdenados.findIndex(n => n.ref === this.nodoSeleccionado);
-    const pendientes = this.progreso.nodes.filter(n => !n.complete);
+    const pendientes = this.progreso.nodes.filter(n => n.requiresAffiliation && !n.complete);
     const destino = pendientes.find(n => n.index > actual) ?? pendientes[0];
     if (destino) {
       this.nodosColapsados.clear();
@@ -146,8 +174,11 @@ export class RegistroAfiliacionComponent implements OnInit {
     }
   }
   cerrarResultado(): void {
+    const failed = this.resultado?.exito === false;
     this.resultado = null;
     if (this.finalizado) void this.router.navigate(['/dashboard_preregistro_clientes']);
+    else if (this.avanzarTrasGuardar) { this.avanzarTrasGuardar = false; this.siguiente(); }
+    else if (failed) this.reconciliarLecturas();
   }
   private aplicarProgreso(response: ProgresoAfiliacion): boolean {
     if (response.treeRevision !== this.revisionArbol || response.nodes.length !== this.nodosOrdenados.length) {
@@ -160,11 +191,12 @@ export class RegistroAfiliacionComponent implements OnInit {
     if (this.finalizado) {
       this.bloqueado = true;
       this.resultado = { exito: true, titulo: 'Registro de afiliación completado',
-        mensaje: 'Las afiliaciones de todos los niveles del comercio se registraron correctamente. El comercio se encuentra pendiente de autorización CORE.' };
+        mensaje: 'Las afiliaciones de todos los nodos que requieren afiliación se registraron correctamente. El comercio se encuentra pendiente de autorización CORE.' };
     } else if (response.transitionPending) {
       this.bloqueado = true;
       this.aviso = 'La finalización está pendiente de confirmación. Consulta el progreso; no es necesario volver a registrar las afiliaciones.';
     }
+    if (response.message) this.aviso = response.message;
     return true;
   }
   consultarProgreso(): void {
@@ -174,18 +206,27 @@ export class RegistroAfiliacionComponent implements OnInit {
       next: response => {
         this.procesando = false; this.guardando = false;
         if (this.aplicarProgreso(response) && !this.finalizado && !response.transitionPending) {
-          this.procesando = false;
-          this.consultar();
+          const pending = this.nodosOrdenados.find(n => n.ref === this.nodoSeleccionado && this.afiliacionPendiente(n))
+            ?? this.nodosOrdenados.find(n => this.afiliacionPendiente(n));
+          if (pending) this.cambiarNodo(pending);
+          else {
+            this.bloqueado = true;
+            this.aviso = response.message || (response.nodes.some(n => n.requiresAffiliation)
+              ? 'Todas las afiliaciones requeridas están confirmadas.'
+              : 'Ningún nodo requiere afiliación. No se modificó el estatus del comercio.');
+            const existing = this.nodosOrdenados.find(n => this.afiliacionCompletada(n));
+            if (existing) { const aviso = this.aviso; this.cambiarNodo(existing); this.aviso = aviso; }
+          }
         }
       },
       error: error => { this.procesando = false; this.guardando = false; this.falloOperacion(error); }
     });
   }
   finalizar(): void {
-    if (!this.puedeContinuar || !this.progreso?.canFinalize) return;
+    if (!this.puedeFinalizar) return;
     this.procesando = true; this.guardando = true; this.textoCarga = 'Finalizando afiliaciones...';
     this.conContexto(() => this.afiliaciones.finalizar(this.referenciaComercio)).pipe(takeUntilDestroyed(this.destroyRef),
-      finalize(() => { this.procesando = false; this.guardando = false; this.recuperarSiPendiente(); })).subscribe({
+      finalize(() => { this.guardando = false; if (!this.reconciliando) this.procesando = false; this.recuperarSiPendiente(); })).subscribe({
       next: response => {
         if (this.aplicarProgreso(response) && !response.finalized) {
           this.aviso = response.transitionPending ? 'La transición está pendiente de confirmación. Consulta el progreso antes de continuar.'
@@ -203,14 +244,14 @@ export class RegistroAfiliacionComponent implements OnInit {
   nivelNodo(nodo: NodoAfiliacion): string { return ({3:'Subafiliado',4:'Entidad',5:'Sucursal',6:'Caja',7:'Terminal'} as Record<number,string>)[nodo.levelType]; }
   alternarNodo(ref: string): void { this.nodosColapsados.has(ref) ? this.nodosColapsados.delete(ref) : this.nodosColapsados.add(ref); }
   seleccionarNodo(nodo: NodoArbolAfiliacion): void {
-    if (this.recuperandoContexto || this.errorRecuperacion || this.guardando || this.finalizado || this.resultado || nodo.ref === this.nodoSeleccionado) return;
+    if (this.noRequiereAfiliacion(nodo) || !this.progreso || this.recuperandoContexto || this.errorRecuperacion || this.guardando || this.finalizado || this.resultado || nodo.ref === this.nodoSeleccionado) return;
     if (this.cambiosPendientes) { this.nodoPendiente = nodo; return; }
     this.cambiarNodo(nodo);
   }
   confirmarCambioNodo(): void {
     const nodo = this.nodoPendiente;
     this.nodoPendiente = null;
-    if (nodo && !this.guardando && !this.recuperandoContexto) this.cambiarNodo(nodo);
+    if (nodo && !this.noRequiereAfiliacion(nodo) && this.progreso && !this.guardando && !this.recuperandoContexto) this.cambiarNodo(nodo);
   }
   private cambiarNodo(nodo: NodoArbolAfiliacion): void {
     this.nodoSeleccionado = nodo.ref;
@@ -264,12 +305,15 @@ export class RegistroAfiliacionComponent implements OnInit {
   }
 
   get puedeGuardar(): boolean {
-    return !this.recuperandoContexto && !this.contextoInvalido && !this.finalizado && !this.progreso?.transitionPending && !this.procesando && this.verificado && !this.bloqueado && !this.resultado &&
+    const selected = this.nodosOrdenados.find(n => n.ref === this.nodoSeleccionado);
+    return !!selected && this.nodoAplicableSeleccionado && (this.registros.length === 0 || this.registros.length === 2 && this.cambiosPendientes) && !this.recuperandoContexto && !this.contextoInvalido && !this.errorRecuperacion && !this.finalizado && !this.progreso?.transitionPending && !this.procesando && this.verificado && !this.bloqueado && !this.resultado &&
       [this.afiliacionProsa, this.giroProsa, this.afiliacionAmex, this.giroAmex].every(value => !!value.trim() && value.length <= 128);
   }
 
   consultar(): void {
     if (this.guardando || this.finalizado) return;
+    const selected = this.nodosOrdenados.find(n => n.ref === this.nodoSeleccionado);
+    if (selected && this.noRequiereAfiliacion(selected)) { this.consultarProgreso(); return; }
     if (!this.nodoSeleccionado) { this.resultado = null; this.cargarArbol(); return; }
     const version = ++this.version;
     this.consulta?.unsubscribe();
@@ -295,9 +339,9 @@ export class RegistroAfiliacionComponent implements OnInit {
     this.procesando = true;
     this.resultado = null;
     this.guardando = true;
-    this.textoCarga = method === 'POST' ? 'Guardando afiliaciones...' : 'Actualizando afiliaciones...';
+    this.textoCarga = method === 'POST' ? (this.hayOtrosPendientes ? 'Guardando afiliación...' : 'Finalizando afiliación...') : 'Actualizando afiliación...';
     this.conContexto(() => this.afiliaciones.guardar(this.referenciaComercio, method, payload, this.revision, this.nodoSeleccionado)).pipe(
-      takeUntilDestroyed(this.destroyRef), finalize(() => { this.procesando = false; this.guardando = false; this.recuperarSiPendiente(); })
+      takeUntilDestroyed(this.destroyRef), finalize(() => { this.guardando = false; if (!this.reconciliando) this.procesando = false; this.recuperarSiPendiente(); })
     ).subscribe({
       next: response => {
         this.aplicar(response);
@@ -307,11 +351,53 @@ export class RegistroAfiliacionComponent implements OnInit {
         }
         if (response.progress && !this.aplicarProgreso(response.progress)) return;
         if (this.finalizado) return;
-        if (!response.progress) this.progreso = null;
+        if (!response.progress) {
+          this.progreso = null;
+          this.reconciliarLecturas(true);
+          return;
+        }
+        if (response.progress.transitionPending || response.progress.complete && !response.progress.finalized) {
+          this.resultado = { exito: false, titulo: 'Afiliación registrada; finalización pendiente',
+            mensaje: response.progress.message || 'Los datos están registrados. La finalización aún no está confirmada; no se repetirán las escrituras.' };
+          return;
+        }
+        this.avanzarTrasGuardar = !!response.progress && !response.progress.transitionPending && this.haySiguiente;
         this.resultado = { exito: true, titulo: method === 'POST' ? 'Registro exitoso' : 'Actualización exitosa',
           mensaje: response.progressUnavailable ? response.message : method === 'POST' ? 'Las afiliaciones se guardaron correctamente' : 'Las afiliaciones se actualizaron correctamente' };
       },
       error: error => { if (!error?.recuperacionContexto) this.progreso = null; this.falloOperacion(error); }
+    });
+  }
+
+  private reconciliarLecturas(desdeGuardado = false): void {
+    if (this.contextoInvalido || this.recuperandoContexto || (this.guardando && !desdeGuardado)) return;
+    this.reconciliando = true;
+    const draft = [this.afiliacionAmex, this.giroAmex, this.afiliacionProsa, this.giroProsa];
+    this.procesando = true;
+    this.textoCarga = 'Confirmando estado de afiliación...';
+    this.conContexto(() => this.afiliaciones.progreso(this.referenciaComercio)).pipe(
+      switchMap(progress => {
+        if (!this.aplicarProgreso(progress) || progress.finalized || progress.transitionPending || !this.nodoAplicableSeleccionado) return of(null);
+        return this.afiliaciones.consultar(this.referenciaComercio, this.nodoSeleccionado);
+      }), takeUntilDestroyed(this.destroyRef),
+      finalize(() => { this.reconciliando = false; this.procesando = false; this.recuperarSiPendiente(); })
+    ).subscribe({
+      next: response => {
+        if (response) {
+          this.aplicar(response);
+          if (!response.affiliations.length) [this.afiliacionAmex, this.giroAmex, this.afiliacionProsa, this.giroProsa] = draft;
+          if (this.progreso?.message) this.aviso = this.progreso.message;
+        }
+        if (desdeGuardado && !this.finalizado) {
+          this.resultado = { exito: false, titulo: 'Afiliación registrada; finalización pendiente',
+            mensaje: this.progreso?.message || 'Los datos se guardaron. La finalización no está confirmada; no se repetirán las escrituras.' };
+        }
+      },
+      error: () => {
+        this.progreso = null; this.bloqueado = true;
+        this.aviso = 'No fue posible confirmar el estado. La captura se conserva. Vuelve a ingresar desde el Dashboard para recuperar el proceso.';
+        if (desdeGuardado) this.resultado = { exito: false, titulo: 'Finalización no confirmada', mensaje: this.aviso };
+      }
     });
   }
 

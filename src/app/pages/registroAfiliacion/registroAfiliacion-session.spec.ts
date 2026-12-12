@@ -11,8 +11,8 @@ describe('Afiliaciones: indicadores confirmados y renovación de contexto', () =
   const next = [0,1,2,3].map(i => `22222222-2222-4222-8222-22222222222${i}`);
   const base = (ref=refs[0]) => `/api/comercios/${ref}`;
   const nodeUrl = (ref=refs[0], node=refs[0]) => `${base(ref)}/afiliaciones?nodeRef=${node}`;
-  const tree = (ids=refs) => ({success:true,commerce:{ref:ids[0]},treeRevision:'v1',selectedIndex:0,tree:ids.map((ref,i)=>({ref,name:`Nodo ${i}`,levelType:[4,5,6,7][i],depth:i,status:34}))});
-  const progress = {success:true,treeRevision:'v1',nodes:refs.map((_,index)=>({index,complete:index<3})),complete:false,canFinalize:false,finalized:false,transitionPending:false};
+  const tree = (ids=refs) => ({success:true,commerce:{ref:ids[0]},treeRevision:'v1',selectedIndex:0,tree:ids.map((ref,i)=>({ref,name:`Nodo ${i}`,levelType:[4,5,5,7][i],depth:i,status:34}))});
+  const progress = {success:true,treeRevision:'v1',nodes:refs.map((_,index)=>({index,requiresAffiliation:index<3,complete:index===2})),complete:false,canFinalize:false,finalized:false,transitionPending:false};
   const saved = {success:true,name:'Nodo',revision:'saved-revision',writeBlocked:false,message:'',affiliations:[
     {id:1,processor:'AMEX',number:'001',businessLine:'002'}, {id:2,processor:'PROSA',number:'003',businessLine:'004'}]};
   beforeEach(async () => {
@@ -33,11 +33,11 @@ describe('Afiliaciones: indicadores confirmados y renovación de contexto', () =
   }
   it('indicadores provienen del progreso al entrar, permanecen sin selección y usan el estilo verde claro/oscuro',()=>{
     const nodes=fixture.nativeElement.querySelectorAll('.tree-node');expect(nodes.length).toBe(4);
-    expect(nodes[0].classList.contains('validated')).toBeTrue();expect(nodes[1].querySelector('.fa-circle-check')).not.toBeNull();
+    expect(nodes[0].classList.contains('validated')).toBeFalse();expect(nodes[2].querySelector('.fa-circle-check')).not.toBeNull();
     expect(nodes[3].querySelector('.fa-circle-check')).toBeNull();component.afiliacionAmex='solo captura';fixture.detectChanges();expect(nodes[3].classList.contains('validated')).toBeFalse();
     const dark=document.documentElement.classList.contains('dark');
-    try {document.documentElement.classList.remove('dark');fixture.detectChanges();expect(getComputedStyle(nodes[1]).backgroundColor).toBe('rgb(236, 253, 243)');
-      document.documentElement.classList.add('dark');fixture.detectChanges();expect(getComputedStyle(nodes[1]).backgroundColor).toBe('rgba(34, 197, 94, 0.16)');
+    try {document.documentElement.classList.remove('dark');fixture.detectChanges();expect(getComputedStyle(nodes[2]).backgroundColor).toBe('rgb(236, 253, 243)');
+      document.documentElement.classList.add('dark');fixture.detectChanges();expect(getComputedStyle(nodes[2]).backgroundColor).toBe('rgba(34, 197, 94, 0.16)');
     } finally {document.documentElement.classList.toggle('dark',dark);}
   });
   it('renovar conserva comercio, sucursal, captura sin guardar, progreso y panel; GET y PUT usan referencias nuevas',()=>{
@@ -46,7 +46,7 @@ describe('Afiliaciones: indicadores confirmados y renovación de contexto', () =
     refresh();refreshed();restore(1);
     expect(component.nodoSeleccionado).toBe(next[1]);expect(component.referenciaComercio).toBe(next[0]);expect(component.afiliacionAmex).toBe('borrador');
     expect(component.cambiosPendientes).toBeTrue();expect(component.arbolMinimizado).toBeTrue();expect(component.nodosColapsados.has(next[1])).toBeTrue();
-    expect(component.afiliacionCompletada(component.arbol[0])).toBeTrue();expect(component.puedeGuardar).toBeTrue();
+    expect(component.afiliacionCompletada(component.arbol[0])).toBeFalse();expect(component.puedeGuardar).toBeTrue();
     component.guardar();const write=http.expectOne(nodeUrl(next[0],next[1]));expect(write.request.method).toBe('PUT');expect(write.request.body.revision).toBe('saved-revision');
     write.flush({...saved,affiliations:saved.affiliations.map(n=>n.processor==='AMEX'?{...n,number:'borrador'}:n),progress});component.resultado=null;
     component.consultar();http.expectOne(nodeUrl(next[0],next[1])).flush(saved);expect(component.verificado).toBeTrue();
@@ -108,14 +108,14 @@ describe('Afiliaciones: indicadores confirmados y renovación de contexto', () =
     http.expectOne(`${base(next[0])}/arbol?contexto=afiliaciones`).flush(tree(next));
     http.expectNone(r=>r.method==='POST');expect(component.giroAmex).toBe('borrador');expect(component.puedeGuardar).toBeTrue();
   });
-  it('terminal pendiente pasa a verde inmediatamente al confirmar guardado y conserva verde sin selección',()=>{
-    component.seleccionarNodo(component.arbol[0].hijos[0].hijos[0].hijos[0]);http.expectOne(nodeUrl(refs[0],refs[3])).flush({...saved,affiliations:[]});
-    component.afiliacionAmex='001';component.giroAmex='002';component.afiliacionProsa='003';component.giroProsa='004';
-    fixture.detectChanges();expect(fixture.nativeElement.querySelectorAll('.tree-node.validated').length).toBe(3);
-    component.guardar();http.expectOne(nodeUrl(refs[0],refs[3])).flush({...saved,progress:{...progress,nodes:progress.nodes.map(n=>({...n,complete:true})),complete:true,canFinalize:true}});
-    fixture.detectChanges();expect(fixture.nativeElement.querySelectorAll('.tree-node.validated').length).toBe(4);expect(fixture.nativeElement.querySelectorAll('.documentos-validados-mark').length).toBe(4);
-    component.cerrarResultado();component.seleccionarNodo(component.arbol[0]);http.expectOne(nodeUrl()).flush(saved);
-    fixture.detectChanges();expect(fixture.nativeElement.querySelectorAll('.tree-node.validated').length).toBe(4);
+  it('terminal no requiere afiliación: permanece visible sin marca de afiliado ni solicitudes',()=>{
+    const terminal=component.arbol[0].hijos[0].hijos[0].hijos[0];
+    component.seleccionarNodo(terminal);fixture.detectChanges();
+    expect(component.nodoSeleccionado).toBe(refs[0]);
+    expect(component.afiliacionCompletada(terminal)).toBeFalse();
+    expect(component.noRequiereAfiliacion(terminal)).toBeTrue();
+    expect(fixture.nativeElement.textContent).toContain('No requiere afiliación');
+    http.expectNone(r=>true);
   });
 
 });

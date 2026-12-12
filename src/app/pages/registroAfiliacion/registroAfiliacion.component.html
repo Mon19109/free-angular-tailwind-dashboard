@@ -68,18 +68,22 @@
         </div>
 
         <p *ngIf="aviso" class="afiliacion-aviso" role="status">{{ aviso }}</p>
+        <p *ngIf="afiliacionRegistrada" class="afiliacion-registrada"><i class="fa-solid fa-circle-check"></i> Afiliación registrada</p>
         <div class="afiliacion-actions">
-          <button *ngIf="errorRecuperacion" type="button" class="btn-actualizar" [disabled]="procesando || recuperandoContexto || !!resultado"
-            (click)="reintentarContexto()">Reintentar recuperación</button>
-          <button *ngIf="!verificado || bloqueado" type="button" class="btn-actualizar"
-            [disabled]="procesando || !!resultado" (click)="consultar()">Consultar nuevamente</button>
-          <button type="button" class="btn-actualizar" [disabled]="!puedeGuardar" (click)="guardar()">
-            Actualizar datos
+          <button *ngIf="nodoAplicableSeleccionado && !afiliacionRegistrada && !finalizado" type="button"
+            class="btn-actualizar" [class.accion-continuar]="hayOtrosPendientes" [class.accion-finalizar]="!hayOtrosPendientes"
+            [disabled]="!puedeGuardar" (click)="guardar()">
+            <i class="fa-solid" [ngClass]="hayOtrosPendientes ? 'fa-arrow-right' : 'fa-check'"></i>
+            {{ guardando ? 'Guardando afiliación...' : hayOtrosPendientes ? 'Guardar y continuar' : 'Guardar y finalizar' }}
           </button>
-          <button *ngIf="puedeContinuar && haySiguiente" type="button" class="btn-actualizar" (click)="siguiente()">Siguiente</button>
-          <button *ngIf="puedeContinuar && progreso?.canFinalize" type="button" class="btn-actualizar" (click)="finalizar()">Finalizar afiliación</button>
-          <button *ngIf="!finalizado && (!progreso || progreso.transitionPending)" type="button" class="btn-actualizar"
-            [disabled]="procesando || !!resultado" (click)="consultarProgreso()">Consultar progreso</button>
+          <button *ngIf="afiliacionRegistrada && !finalizado" type="button" class="btn-actualizar accion-editar"
+            [disabled]="!puedeGuardar" (click)="guardar()"><i class="fa-solid fa-pen"></i> Actualizar afiliación</button>
+          <button *ngIf="afiliacionRegistrada && haySiguiente && !finalizado" type="button" class="btn-actualizar accion-siguiente"
+            [disabled]="!puedeContinuar" (click)="siguiente()"><i class="fa-solid fa-arrow-right"></i> Siguiente</button>
+          <button *ngIf="progreso?.canFinalize && !finalizado" type="button" class="btn-actualizar accion-finalizar"
+            [disabled]="!puedeFinalizar" (click)="finalizar()"><i class="fa-solid fa-check"></i> Finalizar afiliación</button>
+          <button type="button" class="btn-actualizar accion-volver" [disabled]="procesando || guardando || recuperandoContexto"
+            (click)="volver()"><i class="fa-solid fa-arrow-left"></i> Volver</button>
         </div>
 
       </section>
@@ -111,10 +115,10 @@
           [attr.aria-expanded]="!nodosColapsados.has(nodo.ref)" [attr.aria-label]="'Expandir o contraer ' + nodo.name">
           <i class="fa-solid" [ngClass]="nodosColapsados.has(nodo.ref) ? 'fa-chevron-right' : 'fa-chevron-down'"></i>
         </button>
-        <button type="button" class="tree-node" [class.selected]="nodoSeleccionado === nodo.ref" [class.validated]="afiliacionCompletada(nodo)" [class.leaf]="!nodo.hijos.length"
-          [attr.aria-current]="nodoSeleccionado === nodo.ref ? 'true' : null" [disabled]="guardando || recuperandoContexto || errorRecuperacion" (click)="seleccionarNodo(nodo)">
+        <button type="button" class="tree-node" [class.selected]="nodoSeleccionado === nodo.ref" [class.validated]="afiliacionCompletada(nodo)" [class.pending]="afiliacionPendiente(nodo)" [class.leaf]="!nodo.hijos.length"
+          [attr.aria-current]="nodoSeleccionado === nodo.ref ? 'true' : null" [disabled]="guardando || recuperandoContexto || errorRecuperacion || !progreso || noRequiereAfiliacion(nodo)" (click)="seleccionarNodo(nodo)">
           <i class="fa-solid" [ngClass]="nodo.levelType === 6 ? 'fa-cash-register' : 'fa-folder'"></i>
-          <span>{{ nivelNodo(nodo) }} - {{ nodo.name || 'Nombre no disponible' }}</span>
+          <span>{{ nivelNodo(nodo) }} - {{ nodo.name || 'Nombre no disponible' }}<small *ngIf="noRequiereAfiliacion(nodo)"> — No requiere afiliación</small></span>
           <i *ngIf="afiliacionCompletada(nodo)" class="fa-solid fa-circle-check documentos-validados-mark" title="Afiliación completada" aria-label="Afiliación completada"></i>
         </button>
       </div>
