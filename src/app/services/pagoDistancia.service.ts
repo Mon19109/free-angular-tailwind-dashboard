@@ -27,6 +27,7 @@ export class PagoDistanciaService {
       ...formData,
       sirioID: this.sessionAuth.getSessionValue('entitySonID') || ''
     }, {
+      headers: { 'X-Portal-Request': '1' },
       context: new HttpContext().set(SKIP_AUTH_TOKEN, true)
     });
   }

@@ -130,7 +130,7 @@ export class AddLinkPagoService {
       const datosTransformados = {
         user: this.sessionAuth.getSessionValue('mail') || '',
         amount: Number(String(formData.monto ?? '').replace(/,/g, '')),
-        sirioID: this.sessionAuth.getSessionValue('entitySonID') || '',
+        sirioID: this.sessionAuth.getSessionValue('sirioID') || '',
         paymentType: 1,
         retrievalReferenceCode: String(Math.floor(Date.now() / 1000)),
         currency: '484',
