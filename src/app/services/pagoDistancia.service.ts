@@ -25,7 +25,7 @@ export class PagoDistanciaService {
     // Preserve original public method; BFF builds the upstream search payload.
     return this.http.post<any>(`${this.bffUrl}/buscar-ordenes`, {
       ...formData,
-      sirioID: this.sessionAuth.getSessionValue('entitySonID') || ''
+      sirioID: this.sessionAuth.getSessionValue('sirioID') || ''
     }, {
       headers: { 'X-Portal-Request': '1' },
       context: new HttpContext().set(SKIP_AUTH_TOKEN, true)
