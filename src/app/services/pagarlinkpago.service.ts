@@ -51,7 +51,10 @@ export class PagarLinkPagoService {
   }
 
   obtenerOrden(referencia: string): Observable<any> {
-    return this.http.get(`${this.bff}/orden/${encodeURIComponent(referencia)}`, { withCredentials: true });
+    return this.http.get(`${this.bff}/orden/${encodeURIComponent(referencia)}`, {
+      withCredentials: true,
+      headers: { 'X-Portal-Request': '1' }
+    });
   }
 
   obtenerBalance(sirioId: string): Observable<any> {
