@@ -616,7 +616,7 @@ text-overflow: clip;
 
 /* Acciones exclusivas de afiliación; los colores no afectan otras pantallas. */
 :host .afiliacion-actions .accion-continuar { background: #d5a643; color: #20180a; border: 1px solid #d5a643; }
-:host .afiliacion-actions .accion-finalizar { background: #15803d; color: #fff; border: 1px solid #15803d; }
+:host .afiliacion-actions .accion-finalizar { background: #d5a643; color: #20180a; border: 1px solid #d5a643; }
 :host .afiliacion-actions .accion-editar { background: #1d4ed8; color: #fff; border: 1px solid #1d4ed8; }
 :host .afiliacion-actions .accion-siguiente { background: transparent; color: var(--af-gold); border: 1px solid var(--af-gold); }
 :host .afiliacion-actions .accion-volver { background: #4b5563; color: #fff; border: 1px solid #6b7280; }
