@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.spec.json",
+  "include": [
+    "src/**/*.d.ts",
+    "src/app/pages/registroCliente/registroCliente-codigo-postal.spec.ts",
+    "src/app/pages/registroCliente/registroCliente-catalogos-edicion.spec.ts",
+    "src/app/pages/registroCliente/registroCliente-contexto.spec.ts",
+    "src/app/pages/registroCliente/registroCliente-colonia.spec.ts",
+    "src/app/pages/consultaComercios/consultaComercios.component.spec.ts",
+    "src/app/pages/dashboardPreregistroClientes/dashboardPreregistroClientes.etapas.spec.ts",
+    "src/app/pages/preRegistro/preRegistro-domicilios-giro.spec.ts",
+    "src/app/pages/registroProspectoCliente/registroProspectoCliente.seguimiento.spec.ts",
+    "src/app/services/consulta-comercios.service.spec.ts"
+  ]
+}

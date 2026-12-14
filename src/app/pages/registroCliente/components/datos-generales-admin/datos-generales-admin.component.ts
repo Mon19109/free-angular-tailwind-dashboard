@@ -137,7 +137,8 @@ export class DatosGeneralesAdminComponent {
   }
 
   seleccionarColoniaFiscal(colonia: string): void {
-    const localidad = this.localidadesFiscal.find(item => item.colonia === colonia);
+    const matches = this.localidadesFiscal.filter(item => item.colonia === colonia);
+    const localidad = matches.length === 1 ? matches[0] : undefined;
     this.seleccionarLocalidadFiscal.emit(localidad?.idLocalidad ? String(localidad.idLocalidad) : '');
   }
 

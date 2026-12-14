@@ -174,7 +174,7 @@
     <div class="form-grid cols-2">
       @if (tiene('codigoPostal')) {
       <div class="field"><label for="codigoPostal">Código Postal <b>*</b></label>
-        <input maxlength="10" id="codigoPostal" inputmode="numeric" formControlName="codigoPostal" [class.invalid]="esInvalido('codigoPostal')" />
+        <input maxlength="5" id="codigoPostal" inputmode="numeric" formControlName="codigoPostal" [class.invalid]="esInvalido('codigoPostal')" />
         @if (esInvalido('codigoPostal')) { <small>{{ mensajeCampo('codigoPostal') }}</small> }
       </div>
       }
