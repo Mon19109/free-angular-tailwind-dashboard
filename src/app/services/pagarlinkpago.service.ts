@@ -65,7 +65,11 @@ export class PagarLinkPagoService {
   }
 
   validarBin(bin: string, amount: number): Observable<any> {
-    return this.http.get(`${this.bff}/msi`, { params: { bin, amount: String(amount) }, withCredentials: true });
+    return this.http.get(`${this.bff}/msi`, {
+      params: { bin, amount: String(amount) },
+      withCredentials: true,
+      headers: { 'X-Portal-Request': '1' }
+    });
   }
 
   precargarUbicacion(): Observable<UbicacionPago> {
