@@ -101,7 +101,7 @@ export class DatosGeneralesAdminComponent {
   }
 
   get localidadesRepresentanteOptions(): Option[] {
-    return this.localidadesRepresentante
+    return this.catalogosLectura.conservarValorActual(this.localidadesRepresentante
       .map(localidad => {
         const colonia = localidad.colonia ?? '';
         return {
@@ -109,16 +109,16 @@ export class DatosGeneralesAdminComponent {
           value: colonia
         };
       })
-      .filter(option => option.value);
+      .filter(option => option.value), this.form.get('coloniaRepresentante')?.value);
   }
 
   get usarSelectorColoniaRepresentante(): boolean {
     if ((this.form.get('codigoPostalRepresentante')?.value || '').length !== 5) return false;
+    if (this.form.get('locationIDRepresentante')?.enabled) return true;
     if (!this.conservarColoniaRepresentante) return true;
     const colonia = this.form.get('coloniaRepresentante')?.value || '';
-    const opciones = this.localidadesRepresentanteOptions;
     // No modificar el control al cargar opciones: conservar también la captura manual.
-    return opciones.length > 0 && (!colonia || opciones.some(opcion => opcion.value === colonia));
+    return this.localidadesRepresentante.length > 0 && (!colonia || this.localidadesRepresentante.some(opcion => opcion.colonia === colonia));
   }
 
   get placeholderColoniaFiscal(): string {
@@ -143,12 +143,14 @@ export class DatosGeneralesAdminComponent {
   }
 
   seleccionarColoniaComercial(colonia: string): void {
-    const localidad = this.localidadesComercial.find(item => item.colonia === colonia);
+    const matches = this.localidadesComercial.filter(item => item.colonia === colonia);
+    const localidad = matches.length === 1 ? matches[0] : undefined;
     this.seleccionarLocalidadComercial.emit(localidad?.idLocalidad ? String(localidad.idLocalidad) : '');
   }
 
   seleccionarColoniaRepresentante(colonia: string): void {
-    const localidad = this.localidadesRepresentante.find(item => item.colonia === colonia);
+    const matches = this.localidadesRepresentante.filter(item => item.colonia === colonia);
+    const localidad = matches.length === 1 ? matches[0] : undefined;
     this.seleccionarLocalidadRepresentante.emit(localidad?.idLocalidad ? String(localidad.idLocalidad) : '');
   }
 

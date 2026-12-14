@@ -43,6 +43,12 @@ import { ArbolNodoApi, ArbolNodosService } from '../../services/arbol-nodos.serv
 import { ActivarProspectoService } from '../../services/activar-prospecto.service';
 
 type NivelNodo = 'sub-afiliado' | 'referenciador' | 'entidad' | 'sucursal' | 'caja';
+type DomicilioInterno = 'DF' | 'DC' | 'REP';
+const GEOGRAFIA_DOMICILIOS = {
+  DF: { cp: 'codigoPostal', colonia: 'colonia', localidad: 'localidad', municipio: 'municipio', estado: 'entidadFederativa', id: 'locationID' },
+  DC: { cp: 'codigoPostalComercial', colonia: 'coloniaComercial', localidad: 'localidadComercial', municipio: 'municipioComercial', estado: 'entidadFederativaComercial', id: 'locationIDComercial' },
+  REP: { cp: 'codigoPostalRepresentante', colonia: 'coloniaRepresentante', municipio: 'municipioRepresentante', estado: 'estadoRepresentante', id: 'locationIDRepresentante' }
+} as const;
 type ModoReserva = 'NINGUNO' | 'MANUAL' | 'TRANSACCIONAL' | 'AUTOMÁTICO' | 'COMPLETO';
 type TipoPersonaBeneficiario = 'fisica' | 'moral';
 type PrefijoAccesoRegistro = 'admin' | 'fac' | 'tkt' | 'controlador' | 'supervisor';
@@ -179,7 +185,7 @@ get esPerfilConsulta11(): boolean {
 
   cancelarEdicionDatosNodo(): void {
     if (this.guardandoDatosNodo) return;
-    this.limpiarBusquedaPostalFiscal();
+    this.limpiarBusquedasPostales();
     this.datosForm.patchValue(this.datosAntesEdicion, { emitEvent: false });
     this.editandoDatosNodo = false;
     this.datosForm.markAsPristine();
@@ -246,28 +252,26 @@ get esPerfilConsulta11(): boolean {
     const nodeRef = this.nodoSeleccionado;
     if (!ref || !this.editandoDatosNodo || !this.puedeEditarDatosNodo || this.guardandoDatosNodo) return;
     const actuales = this.datosForm.getRawValue();
-    const geografia = ['codigoPostal', 'colonia', 'localidad', 'municipio', 'entidadFederativa', 'locationID'] as const;
-    const geografiaModificada = geografia.some(campo => actuales[campo] !== this.datosAntesEdicion[campo]);
-    if (this.codigoPostalFiscalEditado || geografiaModificada) {
-      const localidad = this.localidadPorId(this.localidadesFiscal, actuales.locationID);
-      if (this.cargandoLocalidadesFiscal || this.datosForm.controls.codigoPostal.invalid || !localidad
-        || !/^\d{5}$/.test(actuales.codigoPostal) || !geografia.every(campo => typeof actuales[campo] === 'string')
-        || actuales.colonia !== this.coloniaLocalidad(localidad)
-        || actuales.localidad !== this.nombreLocalidadFiscal(localidad)
-        || actuales.municipio !== this.municipioLocalidad(localidad)
-        || actuales.entidadFederativa !== this.estadoLocalidad(localidad)
-        || !geografia.every(campo => this.camposEdicionBff.includes(campo))) {
-        this.datosForm.controls.codigoPostal.markAsTouched();
-        this.mensajeActualizacionDatos = 'Consulta un código postal válido y selecciona su colonia. El domicilio debe estar autorizado para edición.';
-        return;
-      }
-    }
     const cambios = Object.fromEntries(Object.entries(actuales).filter(([campo, valor]) =>
       this.camposEdicionBff.includes(campo) && valor !== this.datosAntesEdicion[campo]));
-    if (geografiaModificada) {
-      for (const campo of geografia) {
-        cambios[campo] = actuales[campo];
+    for (const tipo of ['DF', 'DC', 'REP'] as const) {
+      const geo = GEOGRAFIA_DOMICILIOS[tipo];
+      const campos = Object.values(geo);
+      const modificada = campos.some(campo => actuales[campo] !== this.datosAntesEdicion[campo]);
+      if (!modificada && !this.postalEditado(tipo)) continue;
+      const matches = this.localidadesDomicilio(tipo).filter(row => this.idLocalidad(row) === actuales[geo.id]);
+      const localidad = matches.length === 1 ? matches[0] : null;
+      if (this.postalCargando(tipo) || this.datosForm.get(geo.cp)?.invalid || !localidad
+        || !/^\d{5}$/.test(actuales[geo.cp]) || !campos.every(campo => typeof actuales[campo] === 'string')
+        || !this.coincideGeografia(tipo, actuales, localidad)
+        || !campos.every(campo => this.camposEdicionBff.includes(campo))) {
+        this.datosForm.get(geo.cp)?.markAsTouched();
+        const nombre = tipo === 'DF' ? 'fiscal' : tipo === 'DC' ? 'comercial' : 'del representante legal';
+        this.mensajeActualizacionDatos = `Consulta un código postal válido y selecciona su colonia para el domicilio ${nombre}. El domicilio debe estar autorizado para edición.`;
+        return;
       }
+      // El BFF valida cada selección geográfica como un conjunto indivisible.
+      if (modificada) for (const campo of campos) cambios[campo] = actuales[campo];
     }
     if (!Object.keys(cambios).length) { this.mensajeActualizacionDatos = 'No hay cambios para guardar.'; return; }
     const invalidos = Object.keys(cambios).filter(campo => this.datosForm.get(campo)?.invalid);
@@ -309,7 +313,7 @@ get esPerfilConsulta11(): boolean {
       }
     });
   }
- 
+
   private readonly preRegistroService = inject(PreRegistroService);
   private readonly arbolNodosService = inject(ArbolNodosService);
   private readonly activarProspectoService = inject(ActivarProspectoService);
@@ -340,7 +344,7 @@ get esPerfilConsulta11(): boolean {
     return this.modoContextoBff ? !this.renovandoContextoBff && !this.contextoIrrecuperable && this.sesionPortal.hasValidSession()
       && (role === 2 || role === '2') : this.esMesaDigitalSesion;
   }
-  
+
    private todosNodosEnEstatus19(nodos: NodoRegistro[]): boolean {
   return nodos.length > 0 && nodos.every(nodo =>
     nodo.status === 19 &&
@@ -368,7 +372,7 @@ get puedeEnviarCredenciales(): boolean {
   return this.credencialesElegiblesBff && this.documentosCredencialesAprobadosBff
     && (['comercio', 'datos', 'liquidacion', 'accesos'] as const).every(id => this.pasoTerminado(id));
 }
-  
+
 enviarCredenciales(): void {
     if (this.esperarContextoBff(() => this.enviarCredenciales())) return;
   if (!this.puedeEnviarCredenciales) return;
@@ -432,6 +436,10 @@ enviarCredenciales(): void {
   private consultaCuentaActual = 0;
   private consultaPostalFiscal?: Subscription;
   private codigoPostalFiscalEditado = false;
+  private consultaPostalComercial?: Subscription;
+  private consultaPostalRepresentante?: Subscription;
+  private codigoPostalComercialEditado = false;
+  private codigoPostalRepresentanteEditado = false;
   cargandoArbol = false;
   errorCuentaComercio = '';
   descripcionRegimenFiscal = '';
@@ -729,7 +737,7 @@ enviarCredenciales(): void {
     this.consultaPldBff?.unsubscribe();
     this.consultaDocumentosBff?.unsubscribe();
     this.consultaCuentaBff?.unsubscribe();
-    this.limpiarBusquedaPostalFiscal();
+    this.limpiarBusquedasPostales();
     ++this.consultaCuentaActual;
     ++this.consultaSipreladActual;
     this.cuentaNodoActual = null;
@@ -772,7 +780,7 @@ enviarCredenciales(): void {
     if (!ref || !nodeRef || !this.buscarNodo(this.arbolServicio, nodeRef)) return;
     if (cambiosEsperados) this.cambiosNoConfirmados = structuredClone(cambiosEsperados);
     this.consultaCuentaBff?.unsubscribe();
-    this.limpiarBusquedaPostalFiscal();
+    this.limpiarBusquedasPostales();
     this.editandoDatosNodo = false;
     this.contextoSeleccionado.idSirio = '';
     this.datosForm.disable({ emitEvent: false });
@@ -808,21 +816,20 @@ enviarCredenciales(): void {
         this.codigoEdicionBff = this.codigoBffSeguro(respuesta.permissions?.editUnavailableCode);
         const privados = /(?:id$|^id|guid|sirio|token|password)/i;
         this.camposEdicionBff = (Array.isArray(respuesta.permissions?.editFields) ? respuesta.permissions.editFields : []).filter(campo =>
-          typeof campo === 'string' && Object.hasOwn(this.datosForm.controls, campo) && (!privados.test(campo) || ['actividadId', 'giroId', 'locationID'].includes(campo)));
+          typeof campo === 'string' && Object.hasOwn(this.datosForm.controls, campo) && (!privados.test(campo) || ['actividadId', 'giroId', 'locationID', 'locationIDComercial', 'locationIDRepresentante'].includes(campo)));
         // El BFF resuelve el catálogo; Angular sólo recibe la descripción.
         const tipoComercio = typeof cuenta['tipoComercio'] === 'string' && cuenta['tipoComercio'].trim()
           ? cuenta['tipoComercio'] : 'No disponible';
         // La verificación nunca debe reutilizar la captura local como evidencia del GET.
-        if (cambiosEsperados) this.datosForm.reset({}, { emitEvent: false });
+        this.datosForm.reset({}, { emitEvent: false });
         this.pintarCuentaComercio(cuenta, tipoComercio);
         if (this.modoContextoBff && this.puedeEditarDatosNodo) {
   this.editarDatosNodo();
 }
-        if (cambiosEsperados && !Object.hasOwn(cambiosEsperados, 'locationID')) this.confirmarCambiosCuentaBff(cambiosEsperados);
         const mensajeVerificacion = this.mensajeActualizacionDatos;
         this.editarDatosNodo();
         this.mensajeActualizacionDatos = mensajeVerificacion;
-        this.cargarLocalidadesFiscalRegistrado(cambiosEsperados);
+        this.cargarLocalidadesRegistradas(cambiosEsperados);
       },
       error: error => {
         if (!vigente()) return;
@@ -1178,7 +1185,7 @@ this.actaConsultada = '';
       if (!value) return;
       this.contextoBff = value;
       const c = value.commerce;
-      
+
       this.contextoSeleccionado = {
   idComercio: c.ref,
   idSirio: '',
@@ -1193,8 +1200,18 @@ this.actaConsultada = '';
   }
 
   constructor() {
-    this.datosForm.controls.codigoPostal.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+    this.datosForm.controls.codigoPostal.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(cp => this.buscarCodigoPostalFiscalInterno(cp));
+
+    this.datosForm.controls.codigoPostalComercial.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(cp => this.buscarCodigoPostalAdicionalInterno(cp, 'DC'));
+
+    this.datosForm.controls.codigoPostalRepresentante.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(cp => this.buscarCodigoPostalAdicionalInterno(cp, 'REP'));
+
     this.cargarContextoBff();
     this.destroyRef.onDestroy(() => clearTimeout(this.vigenciaTimer));
     inject(SessionRefreshService).renovada$.pipe(takeUntilDestroyed(this.destroyRef))
@@ -1301,7 +1318,7 @@ this.actaConsultada = '';
   codigoEdicionBff = '';
   codigoRevisionBff = '';
   codigoNotificacionBff = '';
-  
+
   get puedeRevisarDocumentosBff(): boolean {
   if (this.esPerfilConsulta11) return false;
 
@@ -1842,7 +1859,7 @@ get puedeFinalizarDocumentosBff(): boolean {
     this.descripcionRegimenFiscal = this.valorCuenta(cuenta, ['fiscalRegimeDescription']);
 
     const direccionFiscal = this.direccionCuenta(cuenta, 'DF');
-    const direccionComercial = this.direccionCuenta(cuenta, 'DC') || direccionFiscal;
+    const direccionComercial = this.direccionCuenta(cuenta, 'DC') || (this.modoContextoBff ? null : direccionFiscal);
     const contactoRepresentante = this.contactoCuenta(cuenta, 1);
     const contactoComercial = this.contactoCuenta(cuenta, 2);
     const tieneContactoComercial = Object.keys(contactoComercial).length > 0;
@@ -1856,7 +1873,7 @@ get puedeFinalizarDocumentosBff(): boolean {
     const email = this.valorCuenta(cuenta, ['email', 'correo', 'mail']);
     const phone = this.valorCuenta(cuenta, ['phoneNumber', 'phone', 'telefono']);
     const tipoPersona = this.tipoPersonaDesdeCuenta(cuenta, rfc);
-   
+
    const niveles: Record<number, string> = {
   3: 'Sub Afiliado',
   4: 'Entidad',
@@ -1990,7 +2007,7 @@ if (this.modoContextoBff) {
     typeof cuenta['hasPlatformAccess'] === 'boolean'
       ? cuenta['hasPlatformAccess']
       : null;
-} 
+}
     if (!this.modoContextoBff) {
       this.asegurarUsuarioAccesoActivo();
       this.actualizarModoEdicionNodo(this.nodoSeleccionado);
@@ -2249,18 +2266,43 @@ if (this.modoContextoBff) {
 
   private limpiarBusquedaPostalFiscal(): void {
     this.consultaPostalFiscal?.unsubscribe();
+    this.consultaPostalFiscal = undefined;
     this.localidadesFiscal = [];
     this.cargandoLocalidadesFiscal = false;
     this.codigoPostalFiscalEditado = false;
   }
+
+
+private limpiarBusquedaPostalAdicional(tipo: 'DC' | 'REP'): void {
+  if (tipo === 'DC') {
+    this.consultaPostalComercial?.unsubscribe();
+    this.consultaPostalComercial = undefined;
+    this.localidadesComercial = [];
+    this.cargandoLocalidadesComercial = false;
+    this.codigoPostalComercialEditado = false;
+    return;
+  }
+
+  this.consultaPostalRepresentante?.unsubscribe();
+  this.consultaPostalRepresentante = undefined;
+  this.localidadesRepresentante = [];
+  this.cargandoLocalidadesRepresentante = false;
+  this.codigoPostalRepresentanteEditado = false;
+}
+
+private limpiarBusquedasPostales(): void {
+  this.limpiarBusquedaPostalFiscal();
+  this.limpiarBusquedaPostalAdicional('DC');
+  this.limpiarBusquedaPostalAdicional('REP');
+}
+
 
   private nombreLocalidadFiscal(localidad: CodigoPostalLocalizacion): string {
     // Same contract as the administrative BFF: district and location are colonia.
     return this.coloniaLocalidad(localidad);
   }
 
-  private confirmarCambiosCuentaBff(cambios: Record<string, unknown>): void {
-    const recibidos = this.datosForm.getRawValue() as Record<string, unknown>;
+  private confirmarCambiosCuentaBff(cambios: Record<string, unknown>, recibidos: Record<string, unknown>): void {
     const confirmado = Object.entries(cambios).every(([campo, valor]) => recibidos[campo] === valor);
     this.mensajeActualizacionDatos = confirmado ? 'Datos actualizados correctamente.'
       : 'No fue posible confirmar todos los cambios. Se muestran los datos devueltos por el servicio.';
@@ -2290,50 +2332,96 @@ if (this.modoContextoBff) {
       municipio: this.municipioLocalidad(row).trim(), estado: this.estadoLocalidad(row).trim() }));
   }
 
-  private cargarLocalidadesFiscalRegistrado(cambiosEsperados?: Record<string, unknown>): void {
-    const datos = this.datosForm.getRawValue();
-    const confirmar = () => {
-      if (cambiosEsperados && Object.hasOwn(cambiosEsperados, 'locationID')) this.confirmarCambiosCuentaBff(cambiosEsperados);
-    };
-    if (!this.puedeEditarDatosNodo || !this.camposEdicionBff.includes('locationID')) { confirmar(); return; }
-    // The GET does not publish this catalog ID. Never reuse a previous capture.
-    this.datosForm.controls.locationID.setValue('', { emitEvent: false });
-    this.datosAntesEdicion['locationID'] = '';
-    if (!/^\d{5}$/.test(datos.codigoPostal)) { confirmar(); return; }
+  private localidadesDomicilio(tipo: DomicilioInterno): CodigoPostalLocalizacion[] {
+    return tipo === 'DF' ? this.localidadesFiscal : tipo === 'DC' ? this.localidadesComercial : this.localidadesRepresentante;
+  }
+
+  private postalEditado(tipo: DomicilioInterno): boolean {
+    return tipo === 'DF' ? this.codigoPostalFiscalEditado : tipo === 'DC' ? this.codigoPostalComercialEditado : this.codigoPostalRepresentanteEditado;
+  }
+
+  private postalCargando(tipo: DomicilioInterno): boolean {
+    return tipo === 'DF' ? this.cargandoLocalidadesFiscal : tipo === 'DC' ? this.cargandoLocalidadesComercial : this.cargandoLocalidadesRepresentante;
+  }
+
+  private establecerCargaPostal(tipo: DomicilioInterno, valor: boolean): void {
+    if (tipo === 'DF') this.cargandoLocalidadesFiscal = valor;
+    else if (tipo === 'DC') this.cargandoLocalidadesComercial = valor;
+    else this.cargandoLocalidadesRepresentante = valor;
+  }
+
+  private coincideGeografia(tipo: DomicilioInterno, datos: Record<string, unknown>, row: CodigoPostalLocalizacion): boolean {
+    const geo = GEOGRAFIA_DOMICILIOS[tipo];
+    return datos[geo.colonia] === this.coloniaLocalidad(row)
+      && datos[geo.municipio] === this.municipioLocalidad(row)
+      && datos[geo.estado] === this.estadoLocalidad(row)
+      && (!('localidad' in geo) || datos[geo.localidad] === this.coloniaLocalidad(row));
+  }
+
+  private cargarLocalidadesRegistradas(cambiosEsperados?: Record<string, unknown>): void {
+    // Evidencia independiente del formulario editable y del payload enviado.
+    const recibidos: Record<string, unknown> = { ...this.datosForm.getRawValue() };
+    for (const geo of Object.values(GEOGRAFIA_DOMICILIOS)) {
+      recibidos[geo.id] = '';
+      this.datosForm.get(geo.id)?.setValue('', { emitEvent: false });
+      this.datosAntesEdicion[geo.id] = '';
+    }
+    const pendientes = new Set<DomicilioInterno>((['DF', 'DC', 'REP'] as const).filter(tipo => {
+      const geo = GEOGRAFIA_DOMICILIOS[tipo];
+      return this.puedeEditarDatosNodo && this.camposEdicionBff.includes(geo.id)
+        && /^\d{5}$/.test(String(recibidos[geo.cp] || ''));
+    }));
     const consulta = this.consultaCuentaActual;
     const nodo = this.nodoSeleccionado;
+    const ref = this.contextoBff?.commerce.ref;
     const vigente = () => consulta === this.consultaCuentaActual && nodo === this.nodoSeleccionado
-      && !this.codigoPostalFiscalEditado && this.datosForm.controls.codigoPostal.value === datos.codigoPostal;
-    this.cargandoLocalidadesFiscal = true;
-    this.consultaPostalFiscal = this.localidadesService.obtenerPorCodigoPostal(datos.codigoPostal).pipe(
-      takeUntilDestroyed(this.destroyRef)
-    ).subscribe({
-      next: rows => {
-        if (!vigente()) return;
-        this.cargandoLocalidadesFiscal = false;
-        this.localidadesFiscal = this.localidadesFiscalValidas(rows, datos.codigoPostal);
-        const matches = this.localidadesFiscal.filter(row => this.coloniaLocalidad(row) === datos.colonia
-          && this.nombreLocalidadFiscal(row) === datos.localidad && this.municipioLocalidad(row) === datos.municipio
-          && this.estadoLocalidad(row) === datos.entidadFederativa);
-        if (matches.length === 1 && this.localidadesFiscal.filter(row => this.idLocalidad(row) === this.idLocalidad(matches[0])).length === 1) {
-          const id = this.idLocalidad(matches[0]);
-          this.datosForm.controls.locationID.setValue(id, { emitEvent: false });
-          this.datosAntesEdicion['locationID'] = id;
-        }
-        confirmar();
-      },
-      error: () => {
-        if (!vigente()) return;
-        this.cargandoLocalidadesFiscal = false;
-        // An optional initial lookup must not prevent unrelated edits.
-        confirmar();
-      },
-    });
+      && ref === this.contextoBff?.commerce.ref;
+    const confirmar = () => {
+      if (cambiosEsperados && pendientes.size === 0 && vigente()) this.confirmarCambiosCuentaBff(cambiosEsperados, recibidos);
+    };
+    confirmar();
+    for (const tipo of [...pendientes]) {
+      const geo = GEOGRAFIA_DOMICILIOS[tipo];
+      const cp = String(recibidos[geo.cp]);
+      const capturaVigente = () => vigente() && !this.postalEditado(tipo)
+        && this.datosForm.get(geo.cp)?.value === cp;
+      this.establecerCargaPostal(tipo, true);
+      const suscripcion = this.localidadesService.obtenerPorCodigoPostal(cp).pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: rows => {
+            if (!capturaVigente()) return;
+            this.establecerCargaPostal(tipo, false);
+            const localidades = this.localidadesFiscalValidas(rows, cp);
+            if (tipo === 'DF') this.localidadesFiscal = localidades;
+            else if (tipo === 'DC') this.localidadesComercial = localidades;
+            else this.localidadesRepresentante = localidades;
+            const matches = localidades.filter(row => this.coincideGeografia(tipo, recibidos, row));
+            if (matches.length === 1 && localidades.filter(row => this.idLocalidad(row) === this.idLocalidad(matches[0])).length === 1) {
+              const id = this.idLocalidad(matches[0]);
+              recibidos[geo.id] = id;
+              this.datosForm.get(geo.id)?.setValue(id, { emitEvent: false });
+              this.datosAntesEdicion[geo.id] = id;
+            }
+            pendientes.delete(tipo);
+            confirmar();
+          },
+          error: () => {
+            if (!capturaVigente()) return;
+            this.establecerCargaPostal(tipo, false);
+            // La consulta inicial opcional no bloquea cambios de calle o teléfono.
+            pendientes.delete(tipo);
+            confirmar();
+          }
+        });
+      if (tipo === 'DF') this.consultaPostalFiscal = suscripcion;
+      else if (tipo === 'DC') this.consultaPostalComercial = suscripcion;
+      else this.consultaPostalRepresentante = suscripcion;
+    }
   }
 
   private buscarCodigoPostalFiscalInterno(cp: string): void {
     const control = this.datosForm.controls.codigoPostal;
-    if (!this.modoContextoBff || !this.editandoDatosNodo || !this.puedeEditarDatosNodo || control.disabled) return;
+    if (!this.modoContextoBff || !this.editandoDatosNodo || !this.puedeEditarDatosNodo || control.disabled || this.guardandoDatosNodo) return;
     this.limpiarBusquedaPostalFiscal();
     this.codigoPostalFiscalEditado = true;
     this.pintarLocalidadFiscal(null);
@@ -2347,8 +2435,9 @@ if (this.modoContextoBff) {
     }
     const consulta = this.consultaCuentaActual;
     const nodo = this.nodoSeleccionado;
+    const ref = this.contextoBff?.commerce.ref;
     const vigente = () => consulta === this.consultaCuentaActual && nodo === this.nodoSeleccionado
-      && control.value === cp && this.editandoDatosNodo;
+      && ref === this.contextoBff?.commerce.ref && control.value === cp && this.editandoDatosNodo && this.puedeEditarDatosNodo;
     this.cargandoLocalidadesFiscal = true;
     this.consultaPostalFiscal = this.localidadesService.obtenerPorCodigoPostal(cp).pipe(
       takeUntilDestroyed(this.destroyRef)
@@ -2371,6 +2460,128 @@ if (this.modoContextoBff) {
       }
     });
   }
+
+
+private pintarLocalidadRepresentante(
+  localidad: CodigoPostalLocalizacion | null
+): void {
+  this.datosForm.patchValue({
+    coloniaRepresentante: localidad
+      ? this.coloniaLocalidad(localidad) : '',
+    municipioRepresentante: localidad
+      ? this.municipioLocalidad(localidad) : '',
+    estadoRepresentante: localidad
+      ? this.estadoLocalidad(localidad) : '',
+    locationIDRepresentante: localidad
+      ? this.idLocalidad(localidad) : ''
+  }, { emitEvent: false });
+}
+
+private buscarCodigoPostalAdicionalInterno(
+  cp: string,
+  tipo: 'DC' | 'REP'
+): void {
+  const comercial = tipo === 'DC';
+
+  const control = comercial
+    ? this.datosForm.controls.codigoPostalComercial
+    : this.datosForm.controls.codigoPostalRepresentante;
+
+  if (
+    !this.modoContextoBff ||
+    !this.editandoDatosNodo ||
+    !this.puedeEditarDatosNodo ||
+    control.disabled ||
+    this.guardandoDatosNodo
+  ) return;
+
+  this.limpiarBusquedaPostalAdicional(tipo);
+
+  if (comercial) {
+    this.codigoPostalComercialEditado = true;
+    this.pintarLocalidadComercial(null);
+  } else {
+    this.codigoPostalRepresentanteEditado = true;
+    this.pintarLocalidadRepresentante(null);
+  }
+
+  const errorPostal = (mensaje: string) => {
+    control.setErrors({
+      ...control.errors,
+      codigoPostalServicio: mensaje
+    });
+    control.markAsTouched();
+  };
+
+  if (!/^\d{5}$/.test(cp)) {
+    errorPostal('Ingresa un código postal de cinco dígitos.');
+    return;
+  }
+
+  const consulta = this.consultaCuentaActual;
+  const nodo = this.nodoSeleccionado;
+  const ref = this.contextoBff?.commerce.ref;
+
+  const vigente = () =>
+    consulta === this.consultaCuentaActual &&
+    nodo === this.nodoSeleccionado &&
+    ref === this.contextoBff?.commerce.ref &&
+    control.value === cp &&
+    this.editandoDatosNodo &&
+    this.puedeEditarDatosNodo;
+
+  const cargando = (valor: boolean) => {
+    if (comercial) {
+      this.cargandoLocalidadesComercial = valor;
+    } else {
+      this.cargandoLocalidadesRepresentante = valor;
+    }
+  };
+
+  cargando(true);
+
+  const suscripcion = this.localidadesService
+    .obtenerPorCodigoPostal(cp)
+    .pipe(takeUntilDestroyed(this.destroyRef))
+    .subscribe({
+      next: respuesta => {
+        if (!vigente()) return;
+
+        cargando(false);
+
+        const localidades =
+          this.localidadesFiscalValidas(respuesta, cp);
+
+        if (comercial) {
+          this.localidadesComercial = localidades;
+        } else {
+          this.localidadesRepresentante = localidades;
+        }
+
+        if (!localidades.length) {
+          errorPostal(
+            'No se encontraron colonias para este código postal.'
+          );
+        }
+      },
+      error: () => {
+        if (!vigente()) return;
+
+        cargando(false);
+
+        errorPostal(
+          'No fue posible consultar el código postal. Vuelve a ingresarlo para reintentar.'
+        );
+      }
+    });
+
+  if (comercial) {
+    this.consultaPostalComercial = suscripcion;
+  } else {
+    this.consultaPostalRepresentante = suscripcion;
+  }
+}
+
 
   private consultarLocalidadRepresentante(direccion: Record<string, unknown> | null): void {
     if (this.modoContextoBff) return;
@@ -2452,13 +2663,39 @@ if (this.modoContextoBff) {
       : addressType === 'DC'
         ? this.localidadesComercial
         : this.localidadesRepresentante;
-    if (this.modoContextoBff && addressType === 'DF') {
-      if (!this.editandoDatosNodo || !this.puedeEditarDatosNodo) return;
-      const matches = localidades.filter(row => this.idLocalidad(row) === idLocalidad);
-      this.codigoPostalFiscalEditado = true;
-      this.pintarLocalidadFiscal(matches.length === 1 ? matches[0] : null);
-      return;
-    }
+
+if (this.modoContextoBff) {
+  if (
+    !this.editandoDatosNodo ||
+    !this.puedeEditarDatosNodo ||
+    this.guardandoDatosNodo
+  ) return;
+
+  const matches = localidades.filter(
+    row => this.idLocalidad(row) === idLocalidad
+  );
+
+  const localidad = matches.length === 1
+    ? matches[0]
+    : null;
+
+  if (addressType === 'DF') {
+    this.codigoPostalFiscalEditado = true;
+    this.pintarLocalidadFiscal(localidad);
+    return;
+  }
+
+  if (addressType === 'DC') {
+    this.codigoPostalComercialEditado = true;
+    this.pintarLocalidadComercial(localidad);
+    return;
+  }
+
+  this.codigoPostalRepresentanteEditado = true;
+  this.pintarLocalidadRepresentante(localidad);
+  return;
+}
+
     const localidad = this.localidadPorId(localidades, idLocalidad);
     if (!localidad) return;
 
@@ -2610,7 +2847,7 @@ if (this.modoContextoBff) {
       if (!seleccionado) return;
       this.limpiarDetalleBff();
       this.nodoSeleccionado = seleccionado.id;
-      
+
    const nivel = seleccionado.nivel === 'sub-afiliado' ? 'Sub Afiliado'
   : seleccionado.nivel === 'referenciador' ? 'Referenciador'
   : seleccionado.nivel === 'entidad' ? 'Entidad'
@@ -3385,7 +3622,7 @@ if (this.modoContextoBff) {
   get flujoRevisionBancaria(): boolean { return this.modoContextoBff && this.actaNodo === this.claveActa && this.actaStatus === 33; }
   private revisionesMDGuardadas = new Set<string>();
   get flujoRevisionMD(): boolean { return this.modoContextoBff && this.actaNodo===this.claveActa && this.actaStatus===35; }
-  
+
  get accionRevisionMD(): 'Continuar' | 'Registrar' | null {
   if (
     !this.flujoRevisionMD ||
@@ -3506,7 +3743,7 @@ get puedeEditarFechaCatalogo(): boolean {
   }
   capturarFechaCatalogo({ ref, fecha }: { ref: string; fecha: string }): void {
     if (this.esperarContextoBff(() => this.capturarFechaCatalogo({ ref, fecha }))) return;
-   
+
    if (
   !this.puedeEditarFechaCatalogo ||
   !this.catalogosConFecha.includes(ref)
@@ -3515,7 +3752,7 @@ get puedeEditarFechaCatalogo(): boolean {
     const now = new Date();
     const time = [now.getHours(), now.getMinutes(), now.getSeconds()].map(value => String(value).padStart(2, '0')).join(':');
     const timestamp = match ? `${match[3]}-${match[2]}-${match[1]}T${time}` : '';
-   
+
     const hoy = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/Mexico_City',
   year: 'numeric',
@@ -3569,8 +3806,8 @@ private solicitudActa = 0;
   this.actaNodo === this.claveActa &&
   this.actaPermitida;
   }
-  
-  
+
+
 
 guardarInformacionActa(): void {
     if (this.esperarContextoBff(() => this.guardarInformacionActa())) return;

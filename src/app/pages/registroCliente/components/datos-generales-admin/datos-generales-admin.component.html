@@ -310,7 +310,7 @@
         @if (esInvalido('numeroInteriorRepresentante')) { <small>{{ mensajeCampo('numeroInteriorRepresentante') }}</small> }
       </div>
       <div class="field"><label for="codigoPostalRepresentante">Código Postal <b>*</b></label>
-        <input maxlength="10" id="codigoPostalRepresentante" inputmode="numeric" formControlName="codigoPostalRepresentante"
+        <input maxlength="5" id="codigoPostalRepresentante" inputmode="numeric" formControlName="codigoPostalRepresentante"
           [class.invalid]="esInvalido('codigoPostalRepresentante')" />
         @if (esInvalido('codigoPostalRepresentante')) { <small>{{ mensajeCampo('codigoPostalRepresentante') }}</small> }
       </div>
@@ -388,7 +388,7 @@
 
       <div class="field">
         <label for="codigoPostalComercial">Código Postal <b>*</b></label>
-        <input maxlength="10" id="codigoPostalComercial" inputmode="numeric" formControlName="codigoPostalComercial"
+        <input maxlength="5" id="codigoPostalComercial" inputmode="numeric" formControlName="codigoPostalComercial"
           [class.invalid]="esInvalido('codigoPostalComercial')">
         @if (esInvalido('codigoPostalComercial')) { <small>{{ mensajeCampo('codigoPostalComercial') }}</small> }
       </div>

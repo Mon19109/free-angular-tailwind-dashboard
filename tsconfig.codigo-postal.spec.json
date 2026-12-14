@@ -3,6 +3,7 @@
   "include": [
     "src/**/*.d.ts",
     "src/app/pages/registroCliente/registroCliente-codigo-postal.spec.ts",
+    "src/app/pages/registroCliente/registroCliente-domicilios-internos.spec.ts",
     "src/app/pages/registroCliente/registroCliente-catalogos-edicion.spec.ts",
     "src/app/pages/registroCliente/registroCliente-contexto.spec.ts",
     "src/app/pages/registroCliente/registroCliente-colonia.spec.ts",
