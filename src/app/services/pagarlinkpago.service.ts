@@ -99,7 +99,7 @@ export class PagarLinkPagoService {
         return this.http.post(
           `${this.bff}/transaccion`,
           payloadConUbicacion,
-          { withCredentials: true }
+          { withCredentials: true, headers: { 'X-Portal-Request': '1' } }
         );
       })
     );
