@@ -374,6 +374,7 @@ export class TransaccionesAdquirenciaComponent implements OnInit, AfterViewInit 
     }
 
     this.exportMenuAbierto = false;
+    this.errorMessage.set('');
     this.loading.set(true);
     this.showTable.set(false);
     
@@ -388,6 +389,8 @@ export class TransaccionesAdquirenciaComponent implements OnInit, AfterViewInit 
         console.error('Error:', err);
         this.loading.set(false);
         const mensajes: Record<string, string> = {
+          ADQUIRENCIA_UPSTREAM_TIMEOUT: 'El proveedor no respondio a tiempo. Reduce el rango de fechas e intenta nuevamente.',
+          ADQUIRENCIA_RESULT_LIMIT: 'Hay demasiadas transacciones. Reduce el rango de fechas.',
           ADQUIRENCIA_TREE_VALIDATION_FAILED: 'No fue posible validar el árbol de los filtros seleccionados.',
           ADQUIRENCIA_TREE_INVALID: 'El proveedor devolvió un árbol de filtros inválido.',
           ADQUIRENCIA_OPERATIONS_FORMAT_INVALID: 'El proveedor devolvió las transacciones en un formato no reconocido.',
@@ -397,7 +400,9 @@ export class TransaccionesAdquirenciaComponent implements OnInit, AfterViewInit 
           ADQUIRENCIA_UPSTREAM_INVALID_JSON: 'El proveedor devolvió una respuesta que no es JSON.',
           ADQUIRENCIA_UPSTREAM_CONNECTION_FAILED: 'No fue posible conectar con el proveedor de transacciones.'
         };
-        this.errorMessage.set(mensajes[err?.error?.code] || 'No fue posible consultar las transacciones. Intenta nuevamente.');
+        this.errorMessage.set(mensajes[err?.error?.code || err?.code] || (err?.status === 504
+          ? 'La consulta excedio el tiempo de espera del servidor. Reduce el rango de fechas e intenta nuevamente.'
+          : 'No fue posible consultar las transacciones. Intenta nuevamente.'));
       }
     });
   }

@@ -31,4 +31,60 @@ describe('Transacciones Adquirencia: sesion del servidor', () => {
       http.expectOne(`/api/transacciones-adquirencia/${path}/nodo%2Fseleccionado`).flush([]);
     });
   }
+  it('descarga las paginas por peticiones separadas y emite el listado completo una sola vez', () => {
+    let result: any;
+    let emissions = 0;
+    service.buscarTransacciones({ fechaInicio: '2026-12-01T12:00' }).subscribe(value => { result = value; emissions++; });
+    const first = http.expectOne('/api/transacciones-adquirencia/buscar');
+    expect(first.request.body.page).toBe(0);
+    expect(first.request.body.size).toBe(100);
+    expect(first.request.body.paged).toBeTrue();
+    expect(first.request.body.fechaInicio).toBe('2026-12-01 12:00');
+    expect(first.request.withCredentials).toBeTrue();
+    expect(first.request.headers.get('X-Portal-Request')).toBe('1');
+    first.flush({ content: [{ idOperation: 1 }], last: false });
+    expect(emissions).toBe(0);
+    const second = http.expectOne('/api/transacciones-adquirencia/buscar');
+    expect(second.request.body.page).toBe(1);
+    second.flush({ content: [{ idOperation: 2 }], last: true });
+    expect(emissions).toBe(1);
+    expect(result.content.map((row: any) => row.idOperation)).toEqual([1, 2]);
+    expect(result.totalElements).toBe(2);
+  });
+
+  it('rechaza paginas repetidas y no publica un listado parcial', () => {
+    let failure: any;
+    let emissions = 0;
+    service.buscarTransacciones({}).subscribe({ next: () => emissions++, error: error => failure = error });
+    http.expectOne('/api/transacciones-adquirencia/buscar').flush({ content: [{ idOperation: 1 }], last: false });
+    http.expectOne('/api/transacciones-adquirencia/buscar').flush({ content: [{ idOperation: 1 }], last: false });
+    expect(failure.code).toBe('ADQUIRENCIA_REPEATED_PAGE');
+    expect(emissions).toBe(0);
+  });
+
+  it('detiene la descarga si falla una pagina, y conserva el error HTTP', () => {
+    let failure: any;
+    let emissions = 0;
+    service.buscarTransacciones({}).subscribe({ next: () => emissions++, error: error => failure = error });
+    http.expectOne('/api/transacciones-adquirencia/buscar').flush({ content: [{ idOperation: 1 }], last: false });
+    http.expectOne('/api/transacciones-adquirencia/buscar').flush('<html>504</html>', { status: 504, statusText: 'Gateway Timeout' });
+    expect(failure.status).toBe(504);
+    expect(emissions).toBe(0);
+  });
+
+  it('cancela la peticion activa al cancelar la suscripcion', () => {
+    const subscription = service.buscarTransacciones({}).subscribe();
+    const request = http.expectOne('/api/transacciones-adquirencia/buscar');
+    subscription.unsubscribe();
+    expect(request.cancelled).toBeTrue();
+  });
+
+  it('mantiene el limite de registros de las exportaciones', () => {
+    let failure: any;
+    service.buscarTransacciones({}).subscribe({ error: error => failure = error });
+    http.expectOne('/api/transacciones-adquirencia/buscar').flush({
+      content: Array.from({ length: 10001 }, (_, idOperation) => ({ idOperation })), last: true
+    });
+    expect(failure.code).toBe('ADQUIRENCIA_RESULT_LIMIT');
+  });
 });

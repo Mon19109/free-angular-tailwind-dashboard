@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, defer, EMPTY, expand, map, last } from 'rxjs';
 
 export interface FiltrosTransaccion {
   subafiliado?: string;
@@ -141,7 +141,33 @@ export class TransaccionesAdquirenciaService {
      fechaInicio: filtros.fechaInicio?.replace('T', ' '),
      fechaFin: filtros.fechaFin?.replace('T', ' ')
    };
-   return this.http.post(`${this.base}/buscar`,payload,this.requestOptions);
+   // Cada pagina viaja en una peticion independiente para no acumular toda la
+   // descarga dentro del tiempo de espera del gateway.
+   return defer(() => {
+     const content: Transaccion[] = [];
+     const seen = new Set<string>();
+     const fail = (code: string): never => { throw Object.assign(new Error(code), { code }); };
+     const loadPage = (page: number) => this.http.post<any>(`${this.base}/buscar`, {
+       ...payload, paged: true, page, size: 100
+     }, this.requestOptions).pipe(map(result => {
+       if (!Array.isArray(result?.content) || typeof result.last !== 'boolean') {
+         return fail('ADQUIRENCIA_OPERATIONS_FORMAT_INVALID');
+       }
+       const rows: Transaccion[] = result.content;
+       if (!rows.length && !result.last) return fail('ADQUIRENCIA_INCOMPLETE_PAGE');
+       const fingerprint = JSON.stringify(rows);
+       if (rows.length && seen.has(fingerprint)) return fail('ADQUIRENCIA_REPEATED_PAGE');
+       if (content.length + rows.length > 10000 || page >= 1000) return fail('ADQUIRENCIA_RESULT_LIMIT');
+       if (rows.length) seen.add(fingerprint);
+       content.push(...rows);
+       return { page, last: result.last as boolean };
+     }));
+     return loadPage(0).pipe(
+       expand(result => result.last ? EMPTY : loadPage(result.page + 1), 1),
+       last(),
+       map(() => ({ content, totalElements: content.length, totalPages: 1, number: 0, size: content.length, last: true }))
+     );
+   });
  }
  verTicket(data:TicketRequest):Observable<TicketResponse>{return this.http.post<TicketResponse>(`${this.base}/ticket`,data,this.requestOptions);}
  
