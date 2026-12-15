@@ -241,7 +241,7 @@ export class PagarLinkPagoComponent implements OnInit {
           this.mensajeTarjetas = 'No fue posible obtener el merchanID del cliente.';
           return;
         }
-        this.pagarLinkPagoService.obtenerTarjetas(this.merchantId).subscribe({
+        this.pagarLinkPagoService.obtenerTarjetas(this.merchantId, this.referencia).subscribe({
           next: resultado => {
             const datos = resultado?.rows ?? resultado?.data ?? resultado;
             const lista = Array.isArray(datos) ? datos : datos?.tokens ?? datos?.cards ?? [];

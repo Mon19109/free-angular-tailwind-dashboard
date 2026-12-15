@@ -45,8 +45,11 @@ export class PagarLinkPagoService {
     });
   }
 
-  obtenerTarjetas(merchanID: string): Observable<any> {
-    return this.http.get(`${this.bff}/tarjetas`, { params: { merchanID }, withCredentials: true });
+  obtenerTarjetas(merchanID: string, reference: string): Observable<any> {
+    return this.http.get(`${this.bff}/tarjetas`, {
+      params: { merchanID, reference }, withCredentials: true,
+      headers: { 'X-Portal-Request': '1' }
+    });
   }
 
   obtenerIp(): Observable<{ ip: string }> {
