@@ -38,8 +38,11 @@ export class PagarLinkPagoService {
     });
   }
 
-  obtenerCliente(customerIdentifier: string): Observable<any> {
-    return this.http.get(`${this.bff}/cliente`, { params: { customerIdentifier }, withCredentials: true });
+  obtenerCliente(customerIdentifier: string, reference: string): Observable<any> {
+    return this.http.get(`${this.bff}/cliente`, {
+      params: { customerIdentifier, reference }, withCredentials: true,
+      headers: { 'X-Portal-Request': '1' }
+    });
   }
 
   obtenerTarjetas(merchanID: string): Observable<any> {

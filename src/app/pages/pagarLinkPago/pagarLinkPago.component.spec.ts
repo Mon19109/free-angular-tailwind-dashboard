@@ -53,7 +53,7 @@ describe('PagarLinkPagoComponent', () => {
     expect(service.precargarUbicacion).toHaveBeenCalledTimes(1);
     expect(component.latitud).toBe('19.43');
     expect(component.longitud).toBe('-99.13');
-    expect(service.obtenerCliente).toHaveBeenCalledWith('CLIENTE-1');
+    expect(service.obtenerCliente).toHaveBeenCalledWith('CLIENTE-1', 'REF-1');
     expect(service.obtenerTarjetas).toHaveBeenCalledOnceWith('MERCHANT-9');
   });
 

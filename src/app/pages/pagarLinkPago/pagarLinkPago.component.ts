@@ -233,7 +233,7 @@ export class PagarLinkPagoComponent implements OnInit {
     const identificador = String(this.orden.customerInfo.clientIdentifier ?? '');
     if (!identificador) return;
     this.cargandoTarjetas = true;
-    this.pagarLinkPagoService.obtenerCliente(identificador).subscribe({
+    this.pagarLinkPagoService.obtenerCliente(identificador, this.referencia).subscribe({
       next: response => {
         this.merchantId = this.obtenerMerchantId(response);
         if (!this.merchantId) {
