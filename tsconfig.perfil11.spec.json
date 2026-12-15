@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.perfil12.spec.json",
+  "include": [
+    "src/**/*.d.ts",
+    "src/app/pages/registroCliente/registroCliente-perfil11.spec.ts",
+    "src/app/guards/perfil12.spec.ts",
+    "src/app/shared/layout/app-sidebar/app-sidebar.component.spec.ts",
+    "src/app/pages/registroCliente/registroCliente-acta.spec.ts",
+    "src/app/pages/registroCliente/registroCliente-carga-documentos.spec.ts",
+    "src/app/pages/registroCliente/registroCliente-fecha-catalogo.spec.ts",
+    "src/app/pages/registroCliente/registroCliente-notificaciones.spec.ts",
+    "src/app/pages/registroAfiliacion/*.spec.ts"
+  ]
+}

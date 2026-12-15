@@ -137,7 +137,7 @@ export class RegistroClienteComponent {
    camposEdicionBff: string[] = [];
   private edicionAutorizadaBff = false;
   get mostrarEditarDatosNodo(): boolean {
-    if (this.esPerfil12) return false;
+    if (this.esPerfil12 || this.esPerfilConsulta11) return false;
     return this.modoContextoBff ? this.puedeVerRevisionDocumental : this.puedeEditarDatosNodo;
   }
 
@@ -352,7 +352,7 @@ get esPerfilConsulta11(): boolean {
   get puedeVerRevisionDocumental(): boolean {
     const role = this.sesionPortal.getUserData()?.idRol;
     return this.modoContextoBff ? !this.renovandoContextoBff && !this.contextoIrrecuperable && this.sesionPortal.hasValidSession()
-      && (role === 2 || role === '2' || this.esPerfil12) : this.esMesaDigitalSesion;
+      && (role === 2 || role === '2' || this.esPerfil12 || this.esPerfilConsulta11) : this.esMesaDigitalSesion;
   }
 
    private todosNodosEnEstatus19(nodos: NodoRegistro[]): boolean {
@@ -717,6 +717,14 @@ enviarCredenciales(): void {
   private consultaDocumentosBff?: Subscription;
 
   private limpiarDetalleBff(): void {
+    if (this.esPerfilConsulta11) {
+      this.actaPermitida = false;
+      this.actaNodo = '';
+      this.actaConsultada = '';
+      this.cargandoActa = false;
+      this.errorConsultaActa11 = null;
+      ++this.solicitudActa;
+    }
     this.permisosPerfil12 = null;
     this.subiendoDocumento = false;
     this.mensajeCargaDocumento = '';
@@ -1338,17 +1346,15 @@ this.actaConsultada = '';
 
   get puedeRevisarDocumentosBff(): boolean {
   if (this.esPerfil12) return false;
-  if (this.esPerfilConsulta11) return false;
 
   return this.modoContextoBff && !this.documentacionInicialExenta && this.puedeVerRevisionDocumental && this.revisionPermitidaBff
     && !!this.nodoSeleccionado && !this.cargandoDocumentosProspecto
     && !this.guardandoRevisionDocumentos && !this.registrandoCliente
-    && !this.errorDocumentosProspecto && this.documentosProspecto.length > 0;
+    && !this.errorDocumentosProspecto && (this.documentosProspecto.length > 0 || (this.esPerfilConsulta11 && this.documentosBffConsultados));
 }
 
   get puedeNotificarBff(): boolean {
   if (this.esPerfil12) return false;
-  if (this.esPerfilConsulta11) return false;
 
   return this.modoContextoBff && this.nivelSeleccionado !== 'caja'
     && this.puedeVerRevisionDocumental && this.notificacionPermitidaBff
@@ -1362,7 +1368,6 @@ this.actaConsultada = '';
   }
 get puedeFinalizarDocumentosBff(): boolean {
   if (this.esPerfil12) return false;
-  if (this.esPerfilConsulta11) return false;
 
   if (!this.modoContextoBff || this.renovandoContextoBff || this.contextoIrrecuperable
     || this.registrandoCliente || this.guardandoRevisionDocumentos
@@ -1382,7 +1387,6 @@ get puedeFinalizarDocumentosBff(): boolean {
 
   get documentacionSoloConsulta(): boolean {
   if (this.esPerfil12) return !this.perfil12En33;
-  if (this.esPerfilConsulta11) return true;
 
   return this.modoContextoBff
     ? !(this.puedeVerRevisionDocumental &&
@@ -3176,7 +3180,7 @@ if (this.modoContextoBff) {
   }
 
   get mostrarRegistrarClienteDocumentos(): boolean {
-    if (this.esPerfil12) return false;
+    if (this.esPerfil12 || this.esPerfilConsulta11) return false;
     if (this.esProspectoAdminBff) return this.revisionListaParaRegistrarBff;
     if (this.modoContextoBff) return this.puedeVerRevisionDocumental && this.registroPermitidoBff && this.esUltimoNodoSeleccionado;
     return this.habilitarMesaDigitalEdicion && this.mostrarMesaDigitalProspecto && this.esUltimoNodoSeleccionado;
@@ -3642,7 +3646,7 @@ if (this.modoContextoBff) {
       && [25,26,30,35].includes(this.actaStatus ?? -1) && this.padreExentoDocumentacionBff;
   }
   continuarPadreAgrupador(): void {
-    if (!this.documentacionInicialExenta || this.procesandoRevisionDocumental || !this.puedeVerRevisionDocumental || this.esPerfilConsulta11) return;
+    if (!this.documentacionInicialExenta || this.procesandoRevisionDocumental || !this.puedeVerRevisionDocumental) return;
     if (this.flujoRevisionMD) this.continuarRevisionMD();
     else this.seleccionarSiguienteNodoArbol();
   }
@@ -3658,7 +3662,6 @@ if (this.modoContextoBff) {
     !this.progresoMD ||
     this.cargandoDocumentosProspecto ||
     this.errorDocumentosProspecto ||
-    this.esPerfilConsulta11 ||
     !this.puedeVerRevisionDocumental ||
     !this.revisionPermitidaBff
   ) return null;
@@ -3724,6 +3727,7 @@ get catalogosConFecha(): string[] {
 }
 
 get puedeEditarFechaCatalogo(): boolean {
+  if (this.esPerfilConsulta11) return false;
   return this.modoContextoBff &&
     this.actaNodo === this.claveActa &&
     this.actaStatus === 33 &&
@@ -3932,7 +3936,7 @@ guardarInformacionActa(): void {
 }
 
 private consultarInformacionActa(): void {
-  if (!this.mostrarActaConstitutiva) return;
+  if (!this.mostrarActaConstitutiva || (this.esPerfilConsulta11 && this.cargandoActa)) return;
 
   const ref = this.contextoBff!.commerce.ref;
   const node = this.nodoSeleccionado;
@@ -3941,6 +3945,7 @@ private consultarInformacionActa(): void {
 
   this.cargandoActa = true;
   this.actaConsultada = '';
+  if (this.esPerfilConsulta11) this.errorConsultaActa11 = null;
 
   this.consultaDuranteOperacion(() => this.contextoService.consultarInformacionActa(ref, node))
     .pipe(
@@ -3962,6 +3967,10 @@ private consultarInformacionActa(): void {
           respuesta?.success !== true ||
           typeof respuesta.articlesOfIncorporation !== 'string'
         ) {
+          if (this.esPerfilConsulta11) {
+            this.errorConsultaActa11 = {key, message:'No fue posible confirmar la información del acta constitutiva. Reintenta la consulta antes de guardar.'};
+            return;
+          }
           if (this.procesandoRevisionDocumental && this.modalRegistro.visible && this.modalRegistro.tipo === 'error') return;
           this.mostrarModalRegistro(
             'error',
@@ -3980,6 +3989,10 @@ private consultarInformacionActa(): void {
           this.solicitudActa !== solicitud
         ) return;
 
+        if (this.esPerfilConsulta11) {
+          this.errorConsultaActa11 = {key, message:'No fue posible consultar la información del acta constitutiva. Reintenta la consulta antes de guardar.'};
+          return;
+        }
         if (this.procesandoRevisionDocumental && this.modalRegistro.visible && this.modalRegistro.tipo === 'error') return;
         this.mostrarModalRegistro(
           'error',
@@ -3990,6 +4003,13 @@ private consultarInformacionActa(): void {
     });
 }
 
+private errorConsultaActa11: {key:string;message:string} | null = null;
+get mensajeConsultaActa11(): string {
+  return this.esPerfilConsulta11 && this.errorConsultaActa11?.key === this.claveActa ? this.errorConsultaActa11.message : '';
+}
+reintentarConsultaActa11(): void {
+  if (this.esPerfilConsulta11 && !this.cargandoActa && !this.guardandoActa) this.consultarInformacionActa();
+}
 
   get estatusDocumentalBff(): string {
     const status = this.contextoBff?.commerce.status?.trim() || '';
@@ -4042,7 +4062,7 @@ private consultarInformacionActa(): void {
     const nodeRef = this.nodoSeleccionado;
     if (!ref || this.registrandoCliente || !this.puedeRevisarDocumentosBff) return;
     const documents = this.documentosProspecto.map(doc => ({ ref: String(doc['ref'] ?? ''), status: this.estatusDocumentoParaEnvio(doc) }));
-    if (!documents.length || documents.length > 100 || documents.some(doc => !doc.ref || !['APPROVED', 'REJECTED', 'IN_REVIEW'].includes(doc.status))) return;
+    if ((!documents.length && !this.esPerfilConsulta11) || documents.length > 100 || documents.some(doc => !doc.ref || !['APPROVED', 'REJECTED', 'IN_REVIEW'].includes(doc.status))) return;
     const notes = this.observacionesInternasMesaDigital.trim();
     if (notes.length > 4096) { this.mensajeObservacionesCliente = 'Las observaciones no deben superar 4096 caracteres.'; return; }
     const generation = this.consultaCuentaActual;

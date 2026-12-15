@@ -50,9 +50,12 @@ export class StepDocumentosComponent implements OnChanges {
   @Input() resultadoSiprelad = 'No se encontraron registros relacionados con PLD';
   @Input() resultadosSiprelad: SipreladResultado[] = [];
   @Input() flujoRevisionMD = false;
+  @Input() cierreDocumental = false;
   @Input() accionRevisionMD: 'Continuar'|'Registrar'|null = null;
   @Input() pendientesRevisionMD = '';
   @Input() mostrarActaConstitutiva = false;
+  @Input() mensajeConsultaActa = '';
+  @Output() reintentarConsultaActa = new EventEmitter<void>();
   @Input() actaConstitutiva = '';
   @Input() guardandoActa = false;
   @Output() actaConstitutivaChange = new EventEmitter<string>();
