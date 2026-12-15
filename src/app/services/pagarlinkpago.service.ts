@@ -32,9 +32,10 @@ export class PagarLinkPagoService {
     return this.http.post(`${this.bff}/tarjetas`, tarjeta, { withCredentials: true });
   }
 
-  obtenerDetalleTarjeta(merchanID: string, cardToken: string): Observable<any> {
+  obtenerDetalleTarjeta(merchanID: string, cardToken: string, reference: string): Observable<any> {
     return this.http.get(`${this.bff}/tarjetas/detalle`, {
-      params: new HttpParams().set('merchanID', merchanID).set('cardToken', cardToken), withCredentials: true
+      params: new HttpParams().set('merchanID', merchanID).set('cardToken', cardToken).set('reference', reference),
+      withCredentials: true, headers: { 'X-Portal-Request': '1' }
     });
   }
 

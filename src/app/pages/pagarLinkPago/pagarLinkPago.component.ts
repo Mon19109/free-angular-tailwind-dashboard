@@ -193,7 +193,7 @@ export class PagarLinkPagoComponent implements OnInit {
     this.mensajeBin = '';
     if (this.usaTarjetaGuardada) {
       this.cargandoDetalleTarjeta = true;
-      this.detalleTarjetaSubscription = this.pagarLinkPagoService.obtenerDetalleTarjeta(this.merchantId, this.tarjetaSeleccionada).subscribe({
+      this.detalleTarjetaSubscription = this.pagarLinkPagoService.obtenerDetalleTarjeta(this.merchantId, this.tarjetaSeleccionada, this.referencia).subscribe({
         next: response => {
           const datos = response?.rows ?? response?.data ?? response;
           const detalle = Array.isArray(datos) ? datos[0] : datos;
@@ -215,7 +215,7 @@ export class PagarLinkPagoComponent implements OnInit {
             address: String(instrumento?.address ?? facturacion?.address1 ?? facturacion?.address ?? ''),
             ciudad: String(instrumento?.city ?? facturacion?.locality ?? facturacion?.city ?? ''),
             cp: String(instrumento?.postalCode ?? facturacion?.postalCode ?? ''),
-            estado: String(instrumento?.locality ?? facturacion?.administrativeArea ?? facturacion?.state ?? ''),
+            estado: String(instrumento?.locality ?? instrumento?.state ?? facturacion?.administrativeArea ?? facturacion?.state ?? ''),
             pais: String(instrumento?.country ?? facturacion?.country ?? 'Mexico')
           }, { emitEvent: false });
           this.actualizarValidacionCvv();
@@ -413,12 +413,13 @@ export class PagarLinkPagoComponent implements OnInit {
     const numeroTarjeta = String(this.usaTarjetaGuardada
       ? instrumento?.card ?? tarjetaDetalle?.number ?? this.formulario.controls.numCard.value
       : this.formulario.controls.numCard.value || '').replace(/\D/g, '');
-    if (!/^\d{13,19}$/.test(numeroTarjeta)) {
+    if (!this.usaTarjetaGuardada && !/^\d{13,19}$/.test(numeroTarjeta)) {
       this.errorPago = 'No fue posible obtener el número completo de la tarjeta.';
       return;
     }
 
     const payload = {
+      ...(this.usaTarjetaGuardada ? { savedCardToken: this.tarjetaSeleccionada, savedCardMerchantID: this.merchantId } : {}),
       messagetype: 90,
       posEntryMode: 6,
       amount: this.esPagoMixto ? this.total : this.subtotal,
@@ -451,7 +452,7 @@ export class PagarLinkPagoComponent implements OnInit {
         ip: this.ip || cliente.ip || this.orden?.ip || ''
       },
       cardData: {
-        cardNumber: numeroTarjeta,
+        cardNumber: this.usaTarjetaGuardada ? '' : numeroTarjeta,
         cvv: this.formulario.controls.ccv.value || '',
         cardholderName: this.formulario.controls.nameCard.value || '',
         expirationYear,

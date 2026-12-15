@@ -133,7 +133,7 @@ describe('PagarLinkPagoComponent', () => {
     ] }));
     service.obtenerDetalleTarjeta.and.returnValue(of({ rows: {
       paymentInstrument: {
-        card: '5204166074560691', name: 'Monica Aviles', expirationDate: '12-29',
+        card: '**** **** **** 0691', name: 'Monica Aviles', expirationDate: '12-29',
         address: 'Enramada 123', city: 'Mex', postalCode: '57440', locality: 'Estado de Mexico', country: 'Mexico'
       }
     } }));
@@ -141,9 +141,9 @@ describe('PagarLinkPagoComponent', () => {
     component.ngOnInit();
     component.seleccionarTarjeta({ target: { value: 'TOKEN-1' } } as unknown as Event);
 
-    expect(service.obtenerDetalleTarjeta).toHaveBeenCalledOnceWith('MERCHANT-9', 'TOKEN-1');
+    expect(service.obtenerDetalleTarjeta).toHaveBeenCalledOnceWith('MERCHANT-9', 'TOKEN-1', 'REF-1');
     expect(component.formulario.controls.nameCard.value).toBe('Monica Aviles');
-    expect(component.formulario.controls.numCard.value).toBe('5204-1660-7456-0691');
+    expect(component.formulario.controls.numCard.value).toBe('****-****-****-0691');
     expect(component.formulario.controls.vencimiento.value).toBe('12/29');
     expect(component.formulario.controls.address.value).toBe('Enramada 123');
     expect(component.formulario.controls.ciudad.value).toBe('Mex');
@@ -161,10 +161,12 @@ describe('PagarLinkPagoComponent', () => {
 
     const payload = service.procesarTransaccion.calls.mostRecent().args[0] as any;
     expect(payload.cardData).toEqual(jasmine.objectContaining({
-      cardNumber: '5204166074560691', cvv: '123', cardholderName: 'Monica Aviles',
+      cardNumber: '', cvv: '123', cardholderName: 'Monica Aviles',
       expirationMonth: '12', expirationYear: '29'
     }));
     expect(payload.cardData.cardToken).toBeUndefined();
+    expect(payload.savedCardToken).toBe('TOKEN-1');
+    expect(payload.savedCardMerchantID).toBe('MERCHANT-9');
     expect(payload.itInformation).toEqual(jasmine.objectContaining({ latitude: '19.43', longitude: '-99.13' }));
     expect(payload.promotion).toEqual({ qtyPay: 1, planID: 0, graceNumbers: 0 });
   });
