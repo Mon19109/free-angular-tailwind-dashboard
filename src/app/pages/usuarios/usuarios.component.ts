@@ -72,9 +72,35 @@ export class UsuariosComponent implements OnInit {
 
   get entidadesSelectOptions() {
     return this.entidades.map(entidad => ({
-      label: [entidad.bundle, entidad.bussinesName].filter(Boolean).join(' - '),
-      value: entidad.bundle
+      label: this.textoEntidad(entidad),
+      value: this.valorEntidad(entidad)
     }));
+  }
+
+valorEntidad(cuenta: any): string {
+    return String(
+      cuenta?.sirioId ??
+      cuenta?.sirioID ??
+      cuenta?.idSirio ??
+      cuenta?.account ??
+      cuenta?.bundle ??
+      cuenta?.issueId ??
+      cuenta?.entitySonID ??
+      cuenta?.entitySonId ??
+      cuenta?.affiliationId ??
+      cuenta?.fatherID ??
+      cuenta?.fatherId ??
+      cuenta?.idEntity ??
+      cuenta?.idEntidad ??
+      cuenta?.id ??
+      ''
+    );
+  }
+
+  textoEntidad(cuenta: any): string {
+    const id = this.valorEntidad(cuenta);
+    const nombre = cuenta?.bussinesName || cuenta?.businessName || cuenta?.name || cuenta?.nombre || '';
+    return [id, nombre].filter(Boolean).join(' - ');
   }
 
   seleccionados: number[] = [];
@@ -120,7 +146,7 @@ export class UsuariosComponent implements OnInit {
     // Cargar cuentas
     this.usuariosService.obtenerEntidades().subscribe({
       next: (data) => {
-        this.entidades = data.filter(entidad => entidad?.type === 4 && entidad?.active === true);
+        this.entidades = data;
       },
       error: (error) => {
         console.error('Error al cargar cuentas:', error);
