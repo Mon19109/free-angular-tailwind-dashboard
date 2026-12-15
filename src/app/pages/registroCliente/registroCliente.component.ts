@@ -137,6 +137,7 @@ export class RegistroClienteComponent {
    camposEdicionBff: string[] = [];
   private edicionAutorizadaBff = false;
   get mostrarEditarDatosNodo(): boolean {
+    if (this.esPerfil12) return false;
     return this.modoContextoBff ? this.puedeVerRevisionDocumental : this.puedeEditarDatosNodo;
   }
 
@@ -151,7 +152,16 @@ get esPerfilConsulta11(): boolean {
   return this.sesionPortal.hasValidSession()
     && Number(this.sesionPortal.getSessionValue('idPerfil')) === 11;
 }
+  get esPerfil12(): boolean { return Number(this.sesionPortal.getSessionValue('idPerfil')) === 12; }
+  private permisosPerfil12: { nodo: string; upload: boolean; notes: boolean; date: boolean } | null = null;
+  private get perfil12En33(): boolean {
+    return this.esPerfil12 && this.puedeVerRevisionDocumental && this.actaNodo === this.claveActa
+      && this.permisosPerfil12?.nodo === this.claveActa && this.actaStatus === 33
+      && this.documentosBffConsultados && !this.cargandoDocumentosProspecto && !this.errorDocumentosProspecto;
+  }
+  get puedeComentarPerfil12(): boolean { return this.perfil12En33 && this.permisosPerfil12?.notes === true; }
   get puedeEditarDatosNodo(): boolean {
+  if (this.esPerfil12) return false;
   if (this.esPerfilConsulta11) return false;
 
   if (this.modoContextoBff) {
@@ -342,7 +352,7 @@ get esPerfilConsulta11(): boolean {
   get puedeVerRevisionDocumental(): boolean {
     const role = this.sesionPortal.getUserData()?.idRol;
     return this.modoContextoBff ? !this.renovandoContextoBff && !this.contextoIrrecuperable && this.sesionPortal.hasValidSession()
-      && (role === 2 || role === '2') : this.esMesaDigitalSesion;
+      && (role === 2 || role === '2' || this.esPerfil12) : this.esMesaDigitalSesion;
   }
 
    private todosNodosEnEstatus19(nodos: NodoRegistro[]): boolean {
@@ -353,6 +363,7 @@ get esPerfilConsulta11(): boolean {
 }
 
 get puedeEnviarCredenciales(): boolean {
+  if (this.esPerfil12) return false;
   if (this.esPerfilConsulta11) return false;
 
   if (!this.modoContextoBff || !this.puedeVerRevisionDocumental ||
@@ -706,6 +717,7 @@ enviarCredenciales(): void {
   private consultaDocumentosBff?: Subscription;
 
   private limpiarDetalleBff(): void {
+    this.permisosPerfil12 = null;
     this.subiendoDocumento = false;
     this.mensajeCargaDocumento = '';
     this.cambiosNoConfirmados = null;
@@ -913,6 +925,7 @@ this.actaConsultada = '';
         delete this.documentosConfirmadosBffPorNodo[nodeRef];
       }
       this.documentosBffConsultados = false;
+      this.permisosPerfil12 = null;
       if (this.nivelSeleccionado === 'caja') return;
       this.revisionPermitidaBff = false;
       this.registroPermitidoBff = false;
@@ -960,6 +973,10 @@ this.actaConsultada = '';
   this.actaConsultada = this.claveActa;
 }
           this.revisionPermitidaBff = respuesta.permissions?.reviewDocuments === true;
+          this.permisosPerfil12 = { nodo: this.claveActa,
+            upload: respuesta.permissions?.uploadCostCatalog === true,
+            notes: respuesta.permissions?.editInternalObservations === true,
+            date: respuesta.permissions?.editCostCatalogDate === true };
           this.notificacionPermitidaBff = respuesta.permissions?.sendObservations === true;
           this.credencialesElegiblesBff = respuesta.permissions?.credentialsEligible === true;
           this.documentosCredencialesAprobadosBff = respuesta.permissions?.credentialsDocumentsApproved === true;
@@ -1320,6 +1337,7 @@ this.actaConsultada = '';
   codigoNotificacionBff = '';
 
   get puedeRevisarDocumentosBff(): boolean {
+  if (this.esPerfil12) return false;
   if (this.esPerfilConsulta11) return false;
 
   return this.modoContextoBff && !this.documentacionInicialExenta && this.puedeVerRevisionDocumental && this.revisionPermitidaBff
@@ -1329,6 +1347,7 @@ this.actaConsultada = '';
 }
 
   get puedeNotificarBff(): boolean {
+  if (this.esPerfil12) return false;
   if (this.esPerfilConsulta11) return false;
 
   return this.modoContextoBff && this.nivelSeleccionado !== 'caja'
@@ -1342,6 +1361,7 @@ this.actaConsultada = '';
       && !this.cargandoDocumentosProspecto && !this.errorDocumentosProspecto;
   }
 get puedeFinalizarDocumentosBff(): boolean {
+  if (this.esPerfil12) return false;
   if (this.esPerfilConsulta11) return false;
 
   if (!this.modoContextoBff || this.renovandoContextoBff || this.contextoIrrecuperable
@@ -1361,6 +1381,7 @@ get puedeFinalizarDocumentosBff(): boolean {
 }
 
   get documentacionSoloConsulta(): boolean {
+  if (this.esPerfil12) return !this.perfil12En33;
   if (this.esPerfilConsulta11) return true;
 
   return this.modoContextoBff
@@ -3155,6 +3176,7 @@ if (this.modoContextoBff) {
   }
 
   get mostrarRegistrarClienteDocumentos(): boolean {
+    if (this.esPerfil12) return false;
     if (this.esProspectoAdminBff) return this.revisionListaParaRegistrarBff;
     if (this.modoContextoBff) return this.puedeVerRevisionDocumental && this.registroPermitidoBff && this.esUltimoNodoSeleccionado;
     return this.habilitarMesaDigitalEdicion && this.mostrarMesaDigitalProspecto && this.esUltimoNodoSeleccionado;
@@ -3437,11 +3459,13 @@ if (this.modoContextoBff) {
     const cargados = new Set(this.documentosProspecto.map(documento =>
       this.documentoCatalogoDesdeProspecto(documento, this.nombreDocumentoDesdeProspecto(documento))?.numero
     ));
-    return this.documentos.filter(documento => !cargados.has(documento.numero)
+    return this.documentos.filter(documento => (!this.esPerfil12 || documento.numero === 17) && !cargados.has(documento.numero)
       && (!this.modoContextoBff || documento.numero <= 14 || !!documentoAdicional(documento.numero)));
   }
 
   get puedeSubirDocumentoBff(): boolean {
+    if (this.esPerfil12) return this.perfil12En33 && this.permisosPerfil12?.upload === true
+      && !this.cargandoCuentaComercio && !this.procesandoRevisionDocumental;
     return this.modoContextoBff && !this.documentacionInicialExenta && this.puedeVerRevisionDocumental && this.revisionPermitidaBff
       && this.nivelSeleccionado !== 'caja' && !!this.contextoBff?.commerce.ref && !!this.nodoSeleccionado
       && this.documentosBffConsultados && !this.errorDocumentosProspecto
@@ -3708,7 +3732,7 @@ get puedeEditarFechaCatalogo(): boolean {
       String(this.liquidacionConfirmadaCatalogo.tipo)
     ) &&
     !this.documentacionSoloConsulta &&
-    this.puedeRevisarDocumentosBff &&
+    (this.esPerfil12 ? this.perfil12En33 && this.permisosPerfil12?.date === true : this.puedeRevisarDocumentosBff) &&
     !this.procesandoRevisionDocumental &&
     this.consultandoFechaCatalogo !== this.claveActa;
 }
@@ -4012,6 +4036,7 @@ private consultarInformacionActa(): void {
   }
 
   private guardarRevisionBff(avanzar: boolean, alGuardar?: () => void): void {
+    if (this.esPerfil12) { if (!avanzar) this.guardarComentariosPerfil12(); return; }
     if (this.esperarContextoBff(() => this.guardarRevisionBff(avanzar, alGuardar))) return;
     const ref = this.contextoBff?.commerce.ref;
     const nodeRef = this.nodoSeleccionado;
@@ -4181,7 +4206,33 @@ private consultarInformacionActa(): void {
     });
   }
 
+  private guardarComentariosPerfil12(): void {
+    if (this.esperarContextoBff(() => this.guardarComentariosPerfil12())) return;
+    if (!this.puedeComentarPerfil12 || this.procesandoRevisionDocumental) return;
+    const notes = this.observacionesInternasMesaDigital.trim();
+    if (notes.length > 4096) return;
+    const ref = this.contextoBff!.commerce.ref, node = this.nodoSeleccionado, generation = this.consultaCuentaActual;
+    const vigente = () => ref === this.contextoBff?.commerce.ref && node === this.nodoSeleccionado && generation === this.consultaCuentaActual;
+    this.guardandoRevisionDocumentos = true;
+    this.operacionDocumental(() => this.contextoService.guardarRevisionNodo(ref, node, [], notes || null, false),
+      () => { if (vigente()) this.guardandoRevisionDocumentos = false; }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: response => {
+        if (!vigente()) return;
+        this.mostrarModalRegistro(response.success === true ? 'success' : 'error', 'Comentarios internos',
+          response.success === true ? 'Comentarios guardados sin enviar notificaciones.' : 'El guardado no fue confirmado.');
+        this.consultarDocumentosProspecto();
+      },
+      error: () => {
+        if (!vigente()) return;
+        this.permisosPerfil12 = null;
+        this.mostrarModalRegistro('error', 'Comentarios no guardados', 'Consulta nuevamente el comercio para verificar los permisos vigentes.');
+        this.consultarDocumentosProspecto();
+      }
+    });
+  }
+
   guardarRevisionDocumentos(finalizarDespues = false, alGuardar?: () => void): void {
+    if (this.esPerfil12) { if (!finalizarDespues) this.guardarComentariosPerfil12(); return; }
     if (this.procesandoRevisionDocumental) return;
     if (this.modoContextoBff) { this.guardarRevisionBff(finalizarDespues); return; }
     if (!this.esMesaDigitalSesion || !this.habilitarMesaDigitalEdicion) return;

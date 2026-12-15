@@ -40,6 +40,8 @@ export class StepDocumentosComponent implements OnChanges {
   @Input() mostrarAccionesAdministrativas = true;
   @Input() mostrarObservacionesConsulta = false;
   @Input() permitirRevision = true;
+  @Input() accionesRestringidas = false;
+  @Input() permitirComentariosInternos = false;
   @Input() permitirNotificacion = true;
   @Input() emailSoloLectura = false;
   @Input() emailMaxLength = 100;

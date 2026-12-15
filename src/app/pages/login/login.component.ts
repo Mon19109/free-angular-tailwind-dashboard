@@ -82,7 +82,7 @@ export class LoginComponent implements OnInit {
     }
 
     this.authService.validarSesion().subscribe(s => {
-      if (s.authenticated) this.router.navigate(['/dashboard']);
+      if (s.authenticated) this.router.navigate([Number(this.authService.getSessionValue('idPerfil')) === 12 ? '/dashboard_preregistro_clientes' : '/dashboard']);
     });
     this.authService.obtenerIp().subscribe({
       next: ip => { this.ip = ip; this.errorIp = false; },
@@ -209,7 +209,7 @@ export class LoginComponent implements OnInit {
       next: (result: any) => {
         if (result.success && result.authenticated && this.authService.hasValidSession()) {
           this.loginForm.controls['passwordLogin'].reset();
-          this.router.navigate(['/dashboard']);
+          this.router.navigate([Number(this.authService.getSessionValue('idPerfil')) === 12 ? '/dashboard_preregistro_clientes' : '/dashboard']);
           this.errorMessage = '';
           this.tokenValue = '';
           this.tokenErrorMessage = '';

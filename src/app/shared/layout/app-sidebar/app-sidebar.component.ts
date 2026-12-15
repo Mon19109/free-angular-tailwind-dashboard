@@ -66,7 +66,7 @@ export class AppSidebarComponent {
   ];
 
   get panelPrincipalItems(): NavItem[] {
-    return this.idPerfil === 11 ? [] : this.allPanelPrincipalItems;
+    return [11, 12].includes(this.idPerfil) ? [] : this.allPanelPrincipalItems;
   }
 
   private readonly allMenuSections: MenuSection[] = [
@@ -358,6 +358,12 @@ export class AppSidebarComponent {
   }  
 
   private actualizarMenu(): void {
+    if (this.idPerfil === 12) {
+      this.menuSections = this.allMenuSections.map(section => ({ ...section,
+        items: section.items.filter(item => this.auth.hasValidSession() && item.access === 'dashboardPreregistroClientes')
+      })).filter(section => section.items.length > 0);
+      return;
+    }
     if (this.idPerfil === 11) {
       this.menuSections = this.allMenuSections.map(section => ({
         ...section,

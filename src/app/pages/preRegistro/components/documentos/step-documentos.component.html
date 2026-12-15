@@ -83,7 +83,7 @@
         <span>Nombre del Documento</span>
         <span>Estado</span>
         <span>Ver Archivo</span>
-        @if (mostrarAccionesAdministrativas) { <span>Validación</span> }
+        @if (mostrarAccionesAdministrativas && !accionesRestringidas) { <span>Validación</span> }
       </div>
 
       @for (documento of documentos; track documento.numero; let i = $index) {
@@ -100,7 +100,7 @@
             (click)="verDocumento(documento)">
             <i class="fa-solid fa-file-arrow-down"></i> Ver
           </button>
-          @if (mostrarAccionesAdministrativas) {
+          @if (mostrarAccionesAdministrativas && !accionesRestringidas) {
           <div class="mesa-switch" role="group" aria-label="Validación de documento">
             <button
               type="button"
@@ -167,10 +167,11 @@
   cdkTextareaAutosize
   [cdkAutosizeMinRows]="1"
   [value]="observacionesInternas"
-  [readOnly]="soloConsulta || !permitirRevision"
+  [readOnly]="soloConsulta || !(permitirRevision || permitirComentariosInternos)"
   (input)="observacionesInternasChange.emit($any($event.target).value)">
 </textarea>
       </label>
+      @if (!accionesRestringidas) {
       <label class="mesa-email-field">
         <span>Enviar por Email</span>
         <div class="mesa-email-control">
@@ -183,6 +184,7 @@
             (input)="emailNotificacionChange.emit($any($event.target).value)">
         </div>
       </label>
+      }
     </div>
     }
     @if (mostrarActaConstitutiva && mostrarAccionesAdministrativas && !cargaPublica) {
@@ -239,6 +241,11 @@
     </button>
       }
 
+      @if (accionesRestringidas) {
+        @if (permitirComentariosInternos) {
+          <button type="button" class="button ghost" [disabled]="guardandoBorrador" (click)="guardarBorrador.emit()">Guardar comentarios internos</button>
+        }
+      } @else {
       <button
         type="button"
         class="button primary"
@@ -287,6 +294,7 @@
   </button>
 }
 
+      }
       }
     </div>
     <ng-container *ngTemplateOutlet="cargaDocumento" />

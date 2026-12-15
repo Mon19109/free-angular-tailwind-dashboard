@@ -83,7 +83,7 @@ totalesPorPaso: Record<number, number | null> = {};
   readonly accionesInternasHabilitadas = false;
 
   get mostrarAcciones(): boolean {
-  return this.obtenerIdRolSesion() === 2;
+  return this.esPerfil12 || this.obtenerIdRolSesion() === 2;
 }
   constructor(
   private router: Router,
@@ -833,7 +833,7 @@ if (paso !== null) {
 
    if (accion === 'editarInformacion') {
   if (
-    !(this.puedeEditarInformacion || this.esPerfilConsulta11) ||
+    !(this.puedeEditarInformacion || this.esPerfilConsulta11 || this.esPerfil12) ||
     !comercio.ref
   ) return;
 
@@ -1018,6 +1018,7 @@ if (paso !== null) {
 }
 
   puedeInactivar(comercio: Comercio): boolean {
+    if (this.esPerfil12) return false;
     const idRolSesion = this.obtenerIdRolSesion();
     const idRolComercio = this.idRolPorNivel(comercio.nivel);
 
@@ -1025,15 +1026,17 @@ if (paso !== null) {
   }
 
   puedeDarBaja(): boolean {
+    if (this.esPerfil12) return false;
     return this.obtenerIdRolSesion() === 2;
   }
 
   puedeConsultarPassword(comercio: Comercio): boolean {
+    if (this.esPerfil12) return false;
     return this.accionesInternasHabilitadas && [2, 3, 4, 5].includes(this.obtenerIdRolSesion()) && comercio.nivel === 'Caja';
   }
 
  etiquetaInformacion(comercio: Comercio): string {
-  return Number(this.auth.getSessionValue('idPerfil')) === 11
+  return this.esPerfil12 || Number(this.auth.getSessionValue('idPerfil')) === 11
     ? 'Consultar Comercio'
     : this.esAdministradorSesion()
       ? 'Editar Comercio'
@@ -1041,8 +1044,9 @@ if (paso !== null) {
 }
 
  get puedeEditarInformacion(): boolean {
-  return this.obtenerIdRolSesion() === 2;
+  return this.esPerfil12 || this.obtenerIdRolSesion() === 2;
 }
+get esPerfil12(): boolean { return this.auth.hasValidSession() && Number(this.auth.getSessionValue('idPerfil')) === 12; }
 get esPerfilConsulta11(): boolean {
   return this.auth.hasValidSession()
     && Number(this.auth.getSessionValue('idPerfil')) === 11;

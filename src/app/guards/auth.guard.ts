@@ -15,6 +15,10 @@ export class AuthGuard implements CanActivate, CanActivateChild {
       if (!session.authenticated || !this.auth.hasValidSession()) {
         return this.timeout.mostrarModal() ? false : this.router.createUrlTree(['/']);
       }
+      if (Number(session.usuario?.['idPerfil']) === 12) {
+        return ['dashboard_preregistro_clientes', 'registro_cliente', 'registro_afiliacion'].includes(route.routeConfig?.path ?? '')
+          || this.router.createUrlTree(['/dashboard_preregistro_clientes']);
+      }
    const roles = route.data['roles'] as number[] | undefined;
 
 const esPerfil11 =

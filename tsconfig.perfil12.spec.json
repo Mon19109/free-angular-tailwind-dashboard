@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.spec.json",
+  "include": [
+    "src/**/*.d.ts",
+    "src/app/guards/perfil12.spec.ts",
+    "src/app/guards/auth-guard.spec.ts",
+    "src/app/pages/login/login.component.spec.ts",
+    "src/app/shared/layout/app-sidebar/app-sidebar.component.spec.ts",
+    "src/app/pages/dashboardPreregistroClientes/dashboardPreregistroClientes.etapas.spec.ts",
+    "src/app/pages/registroCliente/registroCliente-carga-documentos.spec.ts",
+    "src/app/pages/registroCliente/registroCliente-fecha-catalogo.spec.ts",
+    "src/app/pages/registroAfiliacion/*.spec.ts"
+  ]
+}

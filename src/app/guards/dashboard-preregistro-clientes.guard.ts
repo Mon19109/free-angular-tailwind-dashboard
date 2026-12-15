@@ -18,7 +18,8 @@ export const dashboardPreregistroClientesGuard: CanActivateFn = (route) => {
       const permitido =
   auth.hasValidSession() &&
   (
-    (idRol === 2 && idPerfil !== 11) ||
+    (idRol === 2 && ![11, 12].includes(idPerfil)) ||
+    (idPerfil === 12 && (esDashboard || route.routeConfig?.path === 'registro_afiliacion')) ||
     (idPerfil === 11 && esDashboard)
   );
 

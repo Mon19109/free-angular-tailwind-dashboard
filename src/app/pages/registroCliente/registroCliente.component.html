@@ -357,7 +357,7 @@
               </ng-container>
             </div>
 
-            <p *ngIf="modoContextoBff && puedeVerRevisionDocumental && !documentacionInicialExenta && seccion.id === 'documentos'" role="status">{{ codigoRevisionBff ? ('Revisión no disponible: ' + codigoRevisionBff) : (documentacionSoloConsulta ? 'Revisión documental no autorizada para este nodo.' : 'Los cambios de validación se guardan mediante Guardar Borrador. El correo indicado se utiliza solo para esta notificación; no modifica el correo registrado.') }}</p>
+            <p *ngIf="modoContextoBff && !esPerfil12 && puedeVerRevisionDocumental && !documentacionInicialExenta && seccion.id === 'documentos'" role="status">{{ codigoRevisionBff ? ('Revisión no disponible: ' + codigoRevisionBff) : (documentacionSoloConsulta ? 'Revisión documental no autorizada para este nodo.' : 'Los cambios de validación se guardan mediante Guardar Borrador. El correo indicado se utiliza solo para esta notificación; no modifica el correo registrado.') }}</p>
             <p *ngIf="modoContextoBff && seccion.id === 'documentos' && mensajeObservacionesCliente" role="alert">{{ mensajeObservacionesCliente }}</p>
 
 
@@ -373,10 +373,12 @@
               [soloConsulta]="documentacionSoloConsulta"
               [mostrarObservacionesConsulta]="mostrarObservacionesConsultaBff"
               [documentacionInicialExenta]="documentacionInicialExenta"
-              [mostrarContinuarAgrupador]="documentacionInicialExenta"
+              [mostrarContinuarAgrupador]="documentacionInicialExenta && !esPerfil12"
 [deshabilitarContinuarAgrupador]="procesandoRevisionDocumental || !puedeVerRevisionDocumental || esPerfilConsulta11 || (flujoRevisionMD && !accionRevisionMD)"
 (continuarAgrupador)="continuarPadreAgrupador()"
               [permitirRevision]="!documentacionInicialExenta && (!modoContextoBff || puedeRevisarDocumentosBff)"
+              [accionesRestringidas]="esPerfil12"
+              [permitirComentariosInternos]="puedeComentarPerfil12"
               [permitirNotificacion]="!modoContextoBff || puedeNotificarBff"
               [notificacionIndependiente]="modoContextoBff"
               [emailSoloLectura]="modoContextoBff && !puedeNotificarBff"
