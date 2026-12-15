@@ -204,12 +204,12 @@ valorEntidad(cuenta: any): string {
 
         },
 
-        error: () => {
+        error: (error) => {
 
           this.cargando = false;
 
           this.mensajeError =
-            'Ocurrió un error al consultar la información';
+            error?.error?.providerMessage || 'Ocurrió un error al consultar la información';
 
         }
 
