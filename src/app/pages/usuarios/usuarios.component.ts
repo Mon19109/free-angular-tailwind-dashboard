@@ -78,23 +78,7 @@ export class UsuariosComponent implements OnInit {
   }
 
 valorEntidad(cuenta: any): string {
-    return String(
-      cuenta?.sirioId ??
-      cuenta?.sirioID ??
-      cuenta?.idSirio ??
-      cuenta?.account ??
-      cuenta?.bundle ??
-      cuenta?.issueId ??
-      cuenta?.entitySonID ??
-      cuenta?.entitySonId ??
-      cuenta?.affiliationId ??
-      cuenta?.fatherID ??
-      cuenta?.fatherId ??
-      cuenta?.idEntity ??
-      cuenta?.idEntidad ??
-      cuenta?.id ??
-      ''
-    );
+    return String(cuenta?.account ?? '');
   }
 
   textoEntidad(cuenta: any): string {

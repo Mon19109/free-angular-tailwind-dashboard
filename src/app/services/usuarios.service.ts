@@ -1,17 +1,16 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { EntidadEmision, EntidadesEmisionService } from './entidades-emision.service';
+import { EntidadEmision } from './entidades-emision.service';
 export interface Entidad { bundle: number; bussinesName: string; }
 export interface FormularioData { entidad: string; typeSearch: string; value1F: string; value2F: string; size: number; pages: number; }
 @Injectable({ providedIn: 'root' })
 export class UsuariosService {
   private readonly url = '/api/usuarios';
   private readonly escritura = { withCredentials: true, headers: { 'X-Portal-Request': '1' } };
-  private readonly entidadesService = inject(EntidadesEmisionService);
   constructor(private http: HttpClient) {}
   obtenerEntidades(): Observable<EntidadEmision[]> {
-    return this.entidadesService.obtenerEntidades([4, 5, 6]);
+    return this.http.get<EntidadEmision[]>(`${this.url}/entidades`, this.escritura);
   }
   enviarFormulario(formData: FormularioData, page = 1): Observable<any> { return this.http.post(`${this.url}/buscar`, {...formData,page}, this.escritura); }
   enviarFormularioComoParams(formData: FormularioData): Observable<any> { return this.http.post(`${this.url}/buscar-params`, formData, this.escritura); }
