@@ -3108,6 +3108,9 @@ if (this.modoContextoBff) {
   }
 
   estadoPaso(id: SeccionRegistro['id']): string {
+    if (id === 'documentos' && this.mostrarCatalogoCostosPendiente) {
+  return 'Pendiente';
+}
     if (this.modoContextoBff && id === 'documentos' && this.nodoSeleccionado === this.arbolServicio[0]?.id
       && this.todosNodosEnEstatus19(this.arbolServicio) && this.documentosCredencialesAprobadosBff
       && (!this.documentosProspecto.length || this.documentosNodoValidados(this.nodoSeleccionado))
@@ -3767,7 +3770,15 @@ get puedeEditarFechaCatalogo(): boolean {
 
 
   get mostrarCatalogoCostosPendiente(): boolean {
-  return this.perfil12En19
+  const perfil = Number(this.sesionPortal.getSessionValue('idPerfil'));
+
+  return [10, 12].includes(perfil)
+    && this.modoContextoBff
+    && this.actaNodo === this.claveActa
+    && this.actaStatus === 19
+    && this.documentosBffConsultados
+    && !this.cargandoDocumentosProspecto
+    && !this.errorDocumentosProspecto
     && (
       !this.catalogosConFecha.length
       || this.catalogosConFecha.some(
@@ -3775,7 +3786,6 @@ get puedeEditarFechaCatalogo(): boolean {
       )
     );
 }
-
   private consultandoFechaCatalogo = '';
   private consultarFechaCatalogo(): void {
     const key = this.claveActa;
