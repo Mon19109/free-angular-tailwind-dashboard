@@ -133,7 +133,7 @@ this.tarjetaService.enviarFormulario(formValues).subscribe({
 },
         error: (error) => {
 
-  console.error('Error al enviar formulario:', error);
+  console.error('Error al enviar formulario:', error?.error ?? error);
 
   this.mostrarTarjeta = false;
 
@@ -150,6 +150,7 @@ this.tarjetaService.enviarFormulario(formValues).subscribe({
 
   private obtenerMensajeError(error: any): string {
     return (
+      error?.error?.providerMessage ||
       error?.error?.error?.message ||
       error?.error?.message ||
       error?.error?.rows ||
