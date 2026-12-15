@@ -189,6 +189,10 @@
     }
     @if (mostrarActaConstitutiva && mostrarAccionesAdministrativas && !cargaPublica) {
     <section class="mesa-acta">
+      @if (mensajeConsultaActa) {
+        <p role="status">{{ mensajeConsultaActa }}</p>
+        <button type="button" class="button secondary" (click)="reintentarConsultaActa.emit()">Reintentar consulta</button>
+      }
       <label for="informacion-acta">Información Acta Constitutiva:</label>
       <textarea
   id="informacion-acta"
@@ -272,7 +276,7 @@
     [class.mesa-registrar-dorado]="accionRevisionMD === 'Registrar'"
     [disabled]="deshabilitarFinalizar"
     (click)="finalizar.emit()">
-    {{ accionRevisionMD }}
+    {{ cierreDocumental && accionRevisionMD === 'Registrar' ? 'Finalizar revisión' : accionRevisionMD }}
   </button>
 }
    @else {

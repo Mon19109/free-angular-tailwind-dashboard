@@ -1018,6 +1018,7 @@ if (paso !== null) {
 }
 
   puedeInactivar(comercio: Comercio): boolean {
+    if (this.esPerfilConsulta11) return false;
     if (this.esPerfil12) return false;
     const idRolSesion = this.obtenerIdRolSesion();
     const idRolComercio = this.idRolPorNivel(comercio.nivel);
@@ -1026,11 +1027,13 @@ if (paso !== null) {
   }
 
   puedeDarBaja(): boolean {
+    if (this.esPerfilConsulta11) return false;
     if (this.esPerfil12) return false;
     return this.obtenerIdRolSesion() === 2;
   }
 
   puedeConsultarPassword(comercio: Comercio): boolean {
+    if (this.esPerfilConsulta11) return false;
     if (this.esPerfil12) return false;
     return this.accionesInternasHabilitadas && [2, 3, 4, 5].includes(this.obtenerIdRolSesion()) && comercio.nivel === 'Caja';
   }
