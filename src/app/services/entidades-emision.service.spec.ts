@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { OperacionesEmisionService } from './operacionesemision.service';
 import { TransaccionesEmisionService } from './transaccionesemision.service';
 import { SaldosService } from './saldos.service';
+import { TarjetaService } from './tarjeta.service';
 
 describe('Rutas de entidades y concentradoras de Emisión', () => {
   let http: HttpTestingController;
@@ -36,6 +37,26 @@ describe('Rutas de entidades y concentradoras de Emisión', () => {
         { type: '4', active: null, account: 'CUENTA-NULA' },
         { type: '4', account: 'CUENTA-SIN-ESTADO' }
       ]);
+    }
+  });
+
+  it('tarjeta carga las mismas entidades activas de niveles 4, 5 y 6 que operaciones', () => {
+    const fixture = [
+      { type: '4', active: true, sirioId: 'ENTIDAD', bundle: 'CUENTA' },
+      { type: 5, active: true, sirioID: 'SUCURSAL' },
+      { type: 6, active: true, idSirio: 'CAJA' },
+      { type: 3, active: true, sirioId: 'OTRO-NIVEL' },
+      { type: 4, active: false, sirioId: 'INACTIVA' }
+    ];
+    for (const consultar of [
+      () => TestBed.inject(OperacionesEmisionService).obtenerCuentas(),
+      () => TestBed.inject(TarjetaService).obtenerCuentas()
+    ]) {
+      consultar().subscribe(value => expect(value).toEqual(fixture.slice(0, 3)));
+      const request = http.expectOne('/api/transacciones-emision/cuentas');
+      expect(request.request.withCredentials).toBeTrue();
+      expect(request.request.headers.has('Authorization')).toBeFalse();
+      request.flush({ rows: fixture });
     }
   });
 

@@ -40,13 +40,14 @@
 
   <option
     *ngFor="let cuenta of cuentas"
-    [value]="cuenta.bundle">
+    [value]="valorEntidad(cuenta)">
 
-    {{ cuenta.bundle }} - {{ cuenta.bussinesName }}
+    {{ textoEntidad(cuenta) }}
 
   </option>
 
 </select>
+<p *ngIf="errorEntidades" role="alert">{{ errorEntidades }}</p>
 
           </div>
 

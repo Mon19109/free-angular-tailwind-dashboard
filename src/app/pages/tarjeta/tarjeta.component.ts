@@ -16,6 +16,7 @@ export class TarjetaComponent implements OnInit {
   private readonly sessionAuth = inject(AuthService);
   formulario: FormGroup;
   cuentas: any[] = [];
+  errorEntidades = '';
   tarjeta: string = '';
 
 mostrarTarjeta = false;
@@ -47,16 +48,43 @@ cardNameDisplay = '';
 
 }
   cargarDatosIniciales(): void {
-    // Cargar cuentas
+    this.errorEntidades = '';
     this.tarjetaService.obtenerCuentas().subscribe({
       next: (data) => {
-        this.cuentas = data.filter(cuenta => cuenta?.type === 4 && cuenta?.active === true);
+        this.cuentas = data;
       },
       error: (error) => {
-        console.error('Error al cargar cuentas:', error);
+        this.cuentas = [];
+        this.errorEntidades = 'No se pudieron cargar las entidades. Intenta nuevamente.';
       }
     });
 
+  }
+
+valorEntidad(cuenta: any): string {
+    return String(
+      cuenta?.sirioId ??
+      cuenta?.sirioID ??
+      cuenta?.idSirio ??
+      cuenta?.account ??
+      cuenta?.bundle ??
+      cuenta?.issueId ??
+      cuenta?.entitySonID ??
+      cuenta?.entitySonId ??
+      cuenta?.affiliationId ??
+      cuenta?.fatherID ??
+      cuenta?.fatherId ??
+      cuenta?.idEntity ??
+      cuenta?.idEntidad ??
+      cuenta?.id ??
+      ''
+    );
+  }
+
+  textoEntidad(cuenta: any): string {
+    const id = this.valorEntidad(cuenta);
+    const nombre = cuenta?.bussinesName || cuenta?.businessName || cuenta?.name || cuenta?.nombre || '';
+    return [id, nombre].filter(Boolean).join(' - ');
   }
 
   onSubmit(): void {

@@ -1,6 +1,7 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { EntidadEmision, EntidadesEmisionService } from './entidades-emision.service';
 
 export interface Cuenta {
   type?: number;
@@ -19,11 +20,12 @@ export interface FormularioData {
 @Injectable({ providedIn: 'root' })
 export class TarjetaService {
   private readonly baseUrl = '/api/tarjeta';
+  private readonly entidadesService = inject(EntidadesEmisionService);
 
   constructor(private http: HttpClient) {}
 
-  obtenerCuentas(): Observable<Cuenta[]> {
-    return this.http.get<Cuenta[]>(`${this.baseUrl}/cuentas`, { withCredentials: true });
+  obtenerCuentas(): Observable<EntidadEmision[]> {
+    return this.entidadesService.obtenerEntidades([4, 5, 6]);
   }
 
   enviarFormulario(formData: FormularioData): Observable<any> {
