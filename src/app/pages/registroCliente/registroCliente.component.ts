@@ -1918,7 +1918,12 @@ this.comercioForm.patchValue(
       curp: this.valorCuenta(cuenta, ['curp', 'CURP']),
       regimenFiscal: this.regimenFiscalDesdeCuenta(this.valorCuenta(cuenta, ['fiscalRegime', 'regimenFiscal'])),
       actividad: this.valorCuenta(cuenta, ['activityDescription', 'actividad']) || this.valorCuenta(cuenta, ['idActivity']),
-      giroComercial: this.valorCuentaNoCero(cuenta, ['businessLine', 'giroComercial', 'giro', 'idBussinesLine']),
+     giroComercial: this.valorCuentaNoCero(
+  cuenta,
+  this.modoContextoBff
+    ? ['businessLine', 'giroComercial']
+    : ['businessLine', 'giroComercial', 'giro', 'idBussinesLine']
+),
       descripcionGiro: this.valorCuentaNoCero(cuenta, ['bussinesLineDescription', 'businessLineDescription', 'descripcionGiro']),
       mcc: this.valorCuentaNoCero(cuenta, ['businessActivityCode', 'mcc', 'MCC']),
       correo: email,
