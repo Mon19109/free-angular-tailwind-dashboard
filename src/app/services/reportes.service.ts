@@ -18,6 +18,7 @@ export interface FiltroReporte {
   guid: string;
   cuenta: string;
 }
+export interface ArchivoReporte { key: string; name: string; size: number; }
 export type TipoDescarga='estado-pdf'|'estado-excel'|'transacciones'|'diario'|'split'|'conciliacion';
 
 @Injectable({providedIn:'root'})
@@ -41,6 +42,9 @@ export class ReportesService {
   }
   descargar(tipo:TipoDescarga,filtro:Partial<FiltroReporte>&{fecha?:string;clabe?:string}):Observable<Blob>{
     return this.http.post(`${this.base}/descargar`,{tipo,...filtro},{...this.requestOptions,responseType:'blob'});
+  }
+  descargarArchivo(filtro:FiltroReporte,reporte:string,key:string):Observable<Blob>{
+    return this.http.post(`${this.base}/descargar-archivo`,{...filtro,reporte,key},{...this.requestOptions,responseType:'blob'});
   }
   guardarArchivo(blob:Blob,nombre:string):void {
     const url=URL.createObjectURL(blob);

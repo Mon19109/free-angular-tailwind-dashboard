@@ -2,8 +2,8 @@ import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { AuthService } from '../../services/auth.service';
 import { FormsModule } from '@angular/forms';
-import { finalize, Subscription, timeout } from 'rxjs';
-import { CuentaReporte, FiltroReporte, TipoDescarga, ReportesService } from '../../services/reportes.service';
+import { finalize, of, Subscription, switchMap, tap, timeout } from 'rxjs';
+import { ArchivoReporte, CuentaReporte, FiltroReporte, TipoDescarga, ReportesService } from '../../services/reportes.service';
 
 type TipoReporte = 'ESTADO_PDF' | 'ESTADO_EXCEL' | 'CORTE_DIA' | 'DIARIO_TRANSACCIONES' | 'TRANSACCIONES_SPLIT' | string;
 
@@ -142,6 +142,8 @@ export class ReportesComponent implements OnInit, OnDestroy {
   mostrarReportes = false;
   cargando = false;
   abriendoReporte = '';
+  archivosReporte: ArchivoReporte[] = [];
+  private seleccionArchivos?: { filtro: FiltroReporte; reporte: string };
 
   reportes: ReporteDisponible[] = [];
 
@@ -180,6 +182,8 @@ export class ReportesComponent implements OnInit, OnDestroy {
     this.mensaje = '';
     this.mostrarReportes = false;
     this.reportes = [];
+    this.archivosReporte = [];
+    this.seleccionArchivos = undefined;
   }
 
   cargarEntidades(): void {
@@ -323,6 +327,8 @@ export class ReportesComponent implements OnInit, OnDestroy {
       return;
     }
 
+    this.archivosReporte = [];
+    this.seleccionArchivos = undefined;
     this.abriendoReporte = reporte.id;
     if (reporte.origen === 'dinamico') {
       this.verReporteDinamico(reporte);
@@ -334,14 +340,45 @@ export class ReportesComponent implements OnInit, OnDestroy {
   private verReporteDinamico(reporte: ReporteDisponible): void {
     const filtro = this.filtroSeleccionado();
     if (!filtro) { this.abriendoReporte = ''; return; }
-    this.reporteSubscription = this.reportesService.buscarReporte(filtro, reporte.folder || reporte.id)
-      .pipe(finalize(() => this.abriendoReporte = ''))
-      .subscribe({
-        next: () => {
-          this.mensaje = 'La búsqueda de archivos está disponible, pero su descarga mediante el BFF está pendiente de integración.';
-        },
-        error: (error: unknown) => { this.mensaje = this.errorConsulta(error, `No fue posible consultar "${reporte.titulo}".`); }
-      });
+    const carpeta = reporte.folder || reporte.id;
+    this.reporteSubscription = this.reportesService.buscarReporte(filtro, carpeta)
+      .pipe(
+        switchMap(respuesta => {
+          const rows = respuesta.rows;
+          if (!Array.isArray(rows) || rows.some(file => !file || typeof file.key !== 'string' || typeof file.name !== 'string')) {
+            this.mensaje = 'El formato de los archivos del reporte no es compatible.';
+            return of(null);
+          }
+          this.archivosReporte = rows;
+          this.seleccionArchivos = { filtro, reporte: carpeta };
+          if (!rows.length) {
+            this.mensaje = 'No hay archivos para el reporte y periodo seleccionados.';
+            return of(null);
+          }
+          if (rows.length === 1) return this.descargarArchivo(rows[0], filtro, carpeta);
+          this.mensaje = 'Selecciona el archivo que deseas descargar.';
+          return of(null);
+        }),
+        timeout(this.reporteTimeoutMs), finalize(() => this.abriendoReporte = '')
+      )
+      .subscribe({ error: () => { this.mensaje = `No fue posible descargar "${reporte.titulo}". Intenta de nuevo.`; } });
+  }
+
+  descargarArchivoReporte(archivo: ArchivoReporte): void {
+    const seleccion = this.seleccionArchivos;
+    if (this.abriendoReporte || !seleccion || !this.archivosReporte.includes(archivo)) return;
+    this.mensaje = '';
+    this.abriendoReporte = seleccion.reporte;
+    this.reporteSubscription = this.descargarArchivo(archivo, seleccion.filtro, seleccion.reporte)
+      .pipe(timeout(this.reporteTimeoutMs), finalize(() => this.abriendoReporte = ''))
+      .subscribe({ error: () => { this.mensaje = 'No fue posible descargar el archivo. Intenta de nuevo.'; } });
+  }
+
+  private descargarArchivo(archivo: ArchivoReporte, filtro: FiltroReporte, reporte: string) {
+    return this.reportesService.descargarArchivo(filtro, reporte, archivo.key).pipe(tap(blob => {
+      if (!blob.size) { this.mensaje = 'El servicio no regreso contenido para el archivo.'; return; }
+      this.reportesService.guardarArchivo(blob, archivo.name);
+    }));
   }
 
   private verReporteFijo(reporte: ReporteDisponible): void {

@@ -45,6 +45,16 @@
     {{ mensaje }}
   </div>
 
+  <section *ngIf="archivosReporte.length > 1" aria-label="Archivos del reporte" class="reportes-message">
+    <ul>
+      <li *ngFor="let archivo of archivosReporte">
+        <button type="button" class="reporte-button" [disabled]="!!abriendoReporte" (click)="descargarArchivoReporte(archivo)">
+          Descargar {{ archivo.name }}
+        </button>
+      </li>
+    </ul>
+  </section>
+
   <div *ngIf="mostrarReportes" class="reportes-grid">
     <article
       *ngFor="let reporte of reportes"

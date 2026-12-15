@@ -57,4 +57,17 @@ describe('ReportesService BFF', () => {
     expect(request.request.body).toEqual({ tipo: 'estado-pdf', periodo: filtro.periodo, cuenta: filtro.cuenta, clabe: '' });
     request.flush(archivo); expect(result).toBe(archivo);
   });
+  it('descarga archivos del directorio por clave con filtros y cookies, sin enviar la URL firmada', () => {
+    const blob = new Blob(['xlsx']);
+    service.descargarArchivo(filtro, 'Conciliacion', 'folder/reporte.xlsx').subscribe();
+    const request = http.expectOne('/api/reportes/descargar-archivo');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.responseType).toBe('blob');
+    expect(request.request.withCredentials).toBeTrue();
+    expect(request.request.headers.get('X-Portal-Request')).toBe('1');
+    expect(request.request.headers.has('Authorization')).toBeFalse();
+    expect(request.request.body).toEqual({ ...filtro, reporte: 'Conciliacion', key: 'folder/reporte.xlsx' });
+    request.flush(blob);
+  });
+
 });
