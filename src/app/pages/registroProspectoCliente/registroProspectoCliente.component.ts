@@ -417,6 +417,7 @@ get mostrarAvisoValidacionBancaria(): boolean {
 
 cerrarAvisoValidacionBancaria(): void {
   this.avisoValidacionBancariaCerrado = true;
+  this.cerrarPagina();
 }
   private readonly liquidacionPorNodo: Record<string, ReturnType<RegistroProspectoClienteComponent['estadoLiquidacionActual']>> = {};
   private arbolRealCargado = false;
