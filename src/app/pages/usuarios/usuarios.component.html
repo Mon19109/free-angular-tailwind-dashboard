@@ -136,7 +136,7 @@
 
 
 
-  <div *ngIf="mensajeError" class="empty-message" [class.error-message]="esMensajeValidacion()">
+  <div *ngIf="mensajeError" class="empty-message" [class.error-message]="esMensajeValidacion()" role="status" aria-live="polite">
 
     {{ mensajeError }}
 

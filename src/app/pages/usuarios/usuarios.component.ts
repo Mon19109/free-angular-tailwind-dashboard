@@ -197,7 +197,7 @@ valorEntidad(cuenta: any): string {
           } else {
 
             this.mensajeError =
-              'No se encontraron registros para los filtros seleccionados';
+              'No hay resultados para los filtros seleccionados';
             this.mostrarTabla = false;
 
           }
@@ -240,6 +240,10 @@ valorEntidad(cuenta: any): string {
           this.totalPaginas = this.esBusquedaPorEstatus()
             ? (this.usuarios.length ? 1 : 0)
             : (response.totalPages || this.totalPaginas);
+          this.mensajeError = this.usuarios.length === 0
+            ? 'No hay resultados para los filtros seleccionados'
+            : '';
+          this.mostrarTabla = this.usuarios.length > 0;
           this.paginas = this.obtenerPaginas();
 
         }
