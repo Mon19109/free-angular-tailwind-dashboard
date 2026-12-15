@@ -88,6 +88,9 @@ export interface ProgresoRevisionMD {
   nodes: Array<{ref:string;name:string|null;pending:number[];documentationExempt?:boolean;requiresBankReview?:boolean;reviewVerified?:boolean}>;
 }
 export interface ComercioRevisionPermisos {
+  uploadCostCatalog?: boolean;
+  editInternalObservations?: boolean;
+  editCostCatalogDate?: boolean;
   credentialsEligible?: boolean;
   credentialsDocumentsApproved?: boolean;
   documentationExempt?: boolean;

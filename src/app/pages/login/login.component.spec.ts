@@ -21,6 +21,18 @@ describe('LoginComponent con SMS BFF', () => {
     http = TestBed.inject(HttpTestingController);
   });
   afterEach(() => http.verify());
+  it('perfil 12 entra al dashboard preregistro después de SMS', () => {
+    component.tokenValue = '123456';component.validateToken();
+    http.expectOne('/api/auth/verify-sms').flush({success:true,authenticated:true,expiresAt:Date.now()+600000,usuario:{idRol:3,idPerfil:12}});
+    expect(router.navigate).toHaveBeenCalledWith(['/dashboard_preregistro_clientes']);
+  });
+  it('perfil 12 restaura sesión en dashboard preregistro', async () => {
+    const init = component.ngOnInit();
+    http.expectOne('/api/auth/me').flush({success:true,authenticated:true,expiresAt:Date.now()+600000,usuario:{idRol:3,idPerfil:12}});
+    for (const req of http.match(() => true)) req.flush({ip:'127.0.0.1'});
+    await init;
+    expect(router.navigate).toHaveBeenCalledWith(['/dashboard_preregistro_clientes']);
+  });
   it('abre SMS tras login sin navegar ni autenticar', async () => {
     component.loginForm.setValue({ userLogin: 'usuario@example.test', passwordLogin: 'prueba' });
     component.onSubmit();

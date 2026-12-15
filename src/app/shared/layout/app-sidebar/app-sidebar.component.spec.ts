@@ -31,6 +31,16 @@ describe('Visibilidad de Consulta de Comercios', () => {
     component.ngOnInit();
   });
   afterEach(() => component.ngOnDestroy());
+  it('perfil 12 solo ve Gestión de Negocio y Dashboard con cualquier rol de consulta', () => {
+    perfil = 12;
+    for (const value of [2,3,4,5,6]) {
+      role = value; status.next(true);
+      expect(paths(component)).toEqual(['/dashboard_preregistro_clientes']);
+      expect(component.panelPrincipalItems).toEqual([]);
+      expect(component.menuSections.map(s=>s.title)).toEqual(['GESTIÓN DE NEGOCIO']);
+    }
+    valid = false;status.next(false);expect(paths(component)).toEqual([]);
+  });
   it('perfil 11 solo ve invitacion y dashboard de preregistro, sin Panel principal', () => {
     for (const profile of [11, '11']) {
       perfil = profile;
