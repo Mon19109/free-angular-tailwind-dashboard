@@ -365,7 +365,12 @@
   <p>Este padre agrupador no requiere documentación inicial. Continúa con sus sucursales.</p>
 </div>
 
-
+<p *ngIf="seccion.id === 'documentos' && mostrarCatalogoCostosPendiente"
+   class="registration-message error"
+   role="status">
+  Por favor, sube el catálogo de costos y registra su fecha
+  para poder concluir.
+</p>
             <app-step-documentos
               *ngIf="seccion.id === 'documentos'"
               [class.revision-no-autorizada]="!puedeVerRevisionDocumental"

@@ -154,11 +154,27 @@ get esPerfilConsulta11(): boolean {
 }
   get esPerfil12(): boolean { return Number(this.sesionPortal.getSessionValue('idPerfil')) === 12; }
   private permisosPerfil12: { nodo: string; upload: boolean; notes: boolean; date: boolean } | null = null;
+  
+  
   private get perfil12En33(): boolean {
     return this.esPerfil12 && this.puedeVerRevisionDocumental && this.actaNodo === this.claveActa
       && this.permisosPerfil12?.nodo === this.claveActa && this.actaStatus === 33
       && this.documentosBffConsultados && !this.cargandoDocumentosProspecto && !this.errorDocumentosProspecto;
   }
+
+private get perfil12En19(): boolean {
+  return this.esPerfil12
+    && this.puedeVerRevisionDocumental
+    && this.actaNodo === this.claveActa
+    && this.permisosPerfil12?.nodo === this.claveActa
+    && this.actaStatus === 19
+    && this.documentosBffConsultados
+    && !this.cargandoDocumentosProspecto
+    && !this.errorDocumentosProspecto;
+}
+
+
+
   get puedeComentarPerfil12(): boolean { return this.perfil12En33 && this.permisosPerfil12?.notes === true; }
   get puedeEditarDatosNodo(): boolean {
   if (this.esPerfil12) return false;
@@ -1386,7 +1402,7 @@ get puedeFinalizarDocumentosBff(): boolean {
 }
 
   get documentacionSoloConsulta(): boolean {
-  if (this.esPerfil12) return !this.perfil12En33;
+  if (this.esPerfil12) return !(this.perfil12En33 || this.perfil12En19);
 
   return this.modoContextoBff
     ? !(this.puedeVerRevisionDocumental &&
@@ -3468,9 +3484,10 @@ if (this.modoContextoBff) {
   }
 
   get puedeSubirDocumentoBff(): boolean {
-    if (this.esPerfil12) return this.perfil12En33 && this.permisosPerfil12?.upload === true
-      && !this.cargandoCuentaComercio && !this.procesandoRevisionDocumental;
-    return this.modoContextoBff && !this.documentacionInicialExenta && this.puedeVerRevisionDocumental && this.revisionPermitidaBff
+   
+   if (this.esPerfil12) return this.perfil12En19 && this.permisosPerfil12?.upload === true
+  && !this.cargandoCuentaComercio && !this.procesandoRevisionDocumental;
+      return this.modoContextoBff && !this.documentacionInicialExenta && this.puedeVerRevisionDocumental && this.revisionPermitidaBff
       && this.nivelSeleccionado !== 'caja' && !!this.contextoBff?.commerce.ref && !!this.nodoSeleccionado
       && this.documentosBffConsultados && !this.errorDocumentosProspecto
       && !this.cargandoDocumentosProspecto && !this.cargandoCuentaComercio && !this.guardandoRevisionDocumentos;
@@ -3728,22 +3745,36 @@ get catalogosConFecha(): string[] {
 
 get puedeEditarFechaCatalogo(): boolean {
   if (this.esPerfilConsulta11) return false;
-  return this.modoContextoBff &&
-    this.actaNodo === this.claveActa &&
-    this.actaStatus === 33 &&
-    this.liquidacionConfirmadaCatalogo?.nodo === this.claveActa &&
-    ['OTHER_BANK', 'OTHER_BANK_AND_NETWORK'].includes(
+
+  return this.modoContextoBff
+    && this.actaNodo === this.claveActa
+    && this.actaStatus === 19
+    && this.liquidacionConfirmadaCatalogo?.nodo === this.claveActa
+    && ['NETWORK', 'OTHER_BANK', 'OTHER_BANK_AND_NETWORK'].includes(
       String(this.liquidacionConfirmadaCatalogo.tipo)
-    ) &&
-    !this.documentacionSoloConsulta &&
-    (this.esPerfil12 ? this.perfil12En33 && this.permisosPerfil12?.date === true : this.puedeRevisarDocumentosBff) &&
-    !this.procesandoRevisionDocumental &&
-    this.consultandoFechaCatalogo !== this.claveActa;
+    )
+    && !this.documentacionSoloConsulta
+    && (this.esPerfil12
+      ? this.perfil12En19 && this.permisosPerfil12?.date === true
+      : this.puedeRevisarDocumentosBff)
+    && !this.procesandoRevisionDocumental
+    && this.consultandoFechaCatalogo !== this.claveActa;
 }
 
   get fechasCatalogo(): Record<string, string> {
     return this.fechasCatalogoPorNodo[this.claveActa] ?? {};
   }
+
+
+  get mostrarCatalogoCostosPendiente(): boolean {
+  return this.perfil12En19
+    && (
+      !this.catalogosConFecha.length
+      || this.catalogosConFecha.some(
+        ref => !this.fechasCatalogo[ref]
+      )
+    );
+}
 
   private consultandoFechaCatalogo = '';
   private consultarFechaCatalogo(): void {
