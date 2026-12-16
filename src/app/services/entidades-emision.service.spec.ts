@@ -24,7 +24,7 @@ describe('Rutas de entidades y concentradoras de Emisión', () => {
     ]) {
       consultar().subscribe(value => expect(value.map(item => item.account))
         .toEqual(['CUENTA-BOOLEANA']));
-      const request = http.expectOne('/api/transacciones-emision/cuentas');
+      const request = http.expectOne('/api/saldos/cuentas');
       expect(request.request.withCredentials).toBeTrue();
       expect(request.request.params.keys()).toEqual([]);
       expect(request.request.headers.has('Authorization')).toBeFalse();
@@ -55,7 +55,7 @@ describe('Rutas de entidades y concentradoras de Emisión', () => {
       () => TestBed.inject(UsuariosService).obtenerEntidades()
     ]) {
       consultar().subscribe(value => expect(value).toEqual(fixture.slice(0, 3)));
-      const request = http.expectOne('/api/transacciones-emision/cuentas');
+      const request = http.expectOne('/api/saldos/cuentas');
       expect(request.request.withCredentials).toBeTrue();
       expect(request.request.headers.has('Authorization')).toBeFalse();
       request.flush({ rows: fixture });
@@ -78,6 +78,6 @@ describe('Rutas de entidades y concentradoras de Emisión', () => {
       next: () => fail('Se esperaba error de formato'),
       error: error => expect(error.message).toContain('Formato de entidades')
     });
-    http.expectOne('/api/transacciones-emision/cuentas').flush({ success: true });
+    http.expectOne('/api/saldos/cuentas').flush({ success: true });
   });
 });

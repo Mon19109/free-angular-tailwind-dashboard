@@ -21,7 +21,7 @@ export class EntidadesEmisionService {
 
   obtenerEntidades(niveles: readonly number[] = [4]): Observable<EntidadEmision[]> {
     // Esta ruta llama a getEntityLevels y obtiene fatherId de la sesión del BFF.
-    return this.http.get<unknown>('/api/transacciones-emision/cuentas', {
+    return this.http.get<unknown>('/api/saldos/cuentas', {
       withCredentials: true
     }).pipe(map(response => {
       const data = response as { rows?: unknown; content?: unknown } | null;

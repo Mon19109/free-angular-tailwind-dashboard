@@ -41,7 +41,7 @@ describe('Selector de entidades de Transacciones Emisión', () => {
         { sirioId: 'SIN-ESTADO', type: 4 },
         { sirioId: 'ESTADO-NULO', type: 4, active: null }
       ];
-      http.expectOne('/api/transacciones-emision/cuentas')
+      http.expectOne('/api/saldos/cuentas')
         .flush(formato === 'lista' ? entidades : { [formato]: entidades });
       fixture.detectChanges();
 
@@ -57,7 +57,7 @@ describe('Selector de entidades de Transacciones Emisión', () => {
   }
 
   it('muestra el error de carga en la pantalla', () => {
-    http.expectOne('/api/transacciones-emision/cuentas')
+    http.expectOne('/api/saldos/cuentas')
       .flush({}, { status: 503, statusText: 'Service Unavailable' });
     fixture.detectChanges();
     expect(fixture.componentInstance.cuentas).toEqual([]);
@@ -69,7 +69,7 @@ describe('Selector de entidades de Transacciones Emisión', () => {
     ['2026-10-01 10:30', 'fecha inválida']
   ]) {
     it('bloquea la búsqueda si no puede interpretar las fechas', () => {
-      http.expectOne('/api/transacciones-emision/cuentas').flush([]);
+      http.expectOne('/api/saldos/cuentas').flush([]);
       const component = fixture.componentInstance;
       component.filtros.fechaInicio = fechaInicio;
       component.filtros.fechaFin = fechaFin;
@@ -82,7 +82,7 @@ describe('Selector de entidades de Transacciones Emisión', () => {
 
   for (const [monto, esperado] of [['1,000.00', '1000.00'], [0, '0'], ['', '']] as const) {
     it(`envía monto=${esperado} sin separadores de presentación`, () => {
-      http.expectOne('/api/transacciones-emision/cuentas').flush([]);
+      http.expectOne('/api/saldos/cuentas').flush([]);
       const component = fixture.componentInstance;
       component.filtros.monto = monto;
       component.filtros.fechaInicio = '2026-10-01 10:30';
