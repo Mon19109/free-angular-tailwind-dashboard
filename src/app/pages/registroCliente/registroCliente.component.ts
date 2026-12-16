@@ -734,7 +734,7 @@ enviarCredenciales(): void {
   private consultaDocumentosBff?: Subscription;
 
   private limpiarDetalleBff(): void {
-    if (this.esPerfilConsulta11) {
+    if (this.esPerfilConsulta11 || this.esPerfil12) {
       this.actaPermitida = false;
       this.actaNodo = '';
       this.actaConsultada = '';
@@ -990,11 +990,11 @@ this.actaConsultada = '';
           this.actaPermitida = respuesta.permissions?.actaConstitutiva === true;
           this.actaNodo = this.claveActa;
           if (
-  this.actaPermitida &&
+  this.mostrarActaConstitutiva &&
   (!conservarCaptura || !Object.hasOwn(this.textosActa, this.claveActa))
 ) {
   this.consultarInformacionActa();
-} else if (this.actaPermitida) {
+} else if (this.mostrarActaConstitutiva) {
   this.actaConsultada = this.claveActa;
 }
           this.revisionPermitidaBff = respuesta.permissions?.reviewDocuments === true;
@@ -3882,12 +3882,13 @@ private solicitudActa = 0;
   get mostrarActaConstitutiva(): boolean {
    return this.modoContextoBff &&
   this.actaNodo === this.claveActa &&
-  this.actaPermitida;
+  (this.actaPermitida || (this.esPerfil12 && this.actaStatus !== null && this.nivelSeleccionado !== 'caja'));
   }
 
 
 
 guardarInformacionActa(): void {
+    if (this.esPerfil12) return;
     if (this.esperarContextoBff(() => this.guardarInformacionActa())) return;
   if (this.procesandoRevisionDocumental) return;
   if (
@@ -3990,6 +3991,7 @@ private consultarInformacionActa(): void {
 
   this.cargandoActa = true;
   this.actaConsultada = '';
+  if (this.esPerfil12) delete this.textosActa[key];
   if (this.esPerfilConsulta11) this.errorConsultaActa11 = null;
 
   this.consultaDuranteOperacion(() => this.contextoService.consultarInformacionActa(ref, node))

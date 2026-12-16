@@ -149,6 +149,7 @@
 
     @if (mostrarAccionesAdministrativas && (!soloConsulta || mostrarObservacionesConsulta)) {
     <div class="mesa-observations">
+      @if (!accionesRestringidas) {
       <label>
         <span>Observaciones al Cliente</span>
        <textarea
@@ -160,7 +161,8 @@
   (input)="observacionesClienteChange.emit($any($event.target).value)">
 </textarea> 
       </label>
-      <label>
+      }
+      <label [style.grid-column]="accionesRestringidas ? '1 / -1' : null">
         <span>Observaciones Internas</span>
        <textarea
   class="mesa-textarea-auto"
@@ -200,10 +202,12 @@
   cdkTextareaAutosize
   [cdkAutosizeMinRows]="2"
   [value]="actaConstitutiva"
+  [readOnly]="accionesRestringidas"
   [disabled]="guardandoActa"
   (input)="actaConstitutivaChange.emit($any($event.target).value)">
 </textarea>
 <div class="mesa-acta-actions">
+  @if (!accionesRestringidas) {
   <button
     type="button"
     class="button primary"
@@ -211,6 +215,7 @@
     (click)="guardarActa.emit()">
     Guardar información
   </button>
+  }
 
   @if (mostrarContinuarAgrupador) {
     <button
