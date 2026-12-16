@@ -1014,7 +1014,7 @@ if (paso !== null) {
 
   return !this.esPerfilConsulta11 &&
     !!comercio.ref &&
-    (status === '34' || status === 'PENDIENTE_DE_AFILIACION');
+    (this.esPerfil12 || status === '34' || status === 'PENDIENTE_DE_AFILIACION');
 }
 
   puedeInactivar(comercio: Comercio): boolean {

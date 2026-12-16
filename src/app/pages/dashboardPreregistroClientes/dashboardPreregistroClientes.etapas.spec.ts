@@ -4,18 +4,25 @@ import { EMPTY, of } from 'rxjs';
 import { DashboardPreregistroClientesComponent } from './dashboardPreregistroClientes.component';
 
 describe('Dashboard: nueve etapas con accesos 36',()=>{
- it('perfil 12 consulta todas las etapas y solo ofrece afiliación en 34',()=>{
+ it('perfil 12 consulta y ofrece afiliación en todas las etapas',()=>{
   TestBed.configureTestingModule({providers:[{provide:SessionRefreshService,useValue:{renovada$:EMPTY}}]});
   const api={buscarComercios:()=>of({success:true,commerces:[]})};
-  const auth={hasValidSession:()=>true,getSessionValue:(key:string)=>key==='idPerfil'?'12':'3'};
+  let perfil = '12';
+  const auth={hasValidSession:()=>true,getSessionValue:(key:string)=>key==='idPerfil'?perfil:'3'};
   const router={navigate:jasmine.createSpy()};
   const c:any=TestBed.runInInjectionContext(()=>new DashboardPreregistroClientesComponent(router as any,api as any,{} as any,auth as any));
   expect(c.mostrarAcciones).toBeTrue();expect(c.puedeEditarInformacion).toBeTrue();
   for(const status of ['19','26','30','31','33','34','35','36']) {
    const row:any={ref:'root',statusOriginal:status,nivel:'Sucursal'};
-   expect(c.puedeRegistrarAfiliacion(row)).toBe(status==='34');
+   expect(c.puedeRegistrarAfiliacion(row)).toBeTrue();
    expect(c.etiquetaInformacion(row)).toBe('Consultar Comercio');
    expect(c.puedeInactivar(row)).toBeFalse();expect(c.puedeDarBaja()).toBeFalse();expect(c.puedeConsultarPassword(row)).toBeFalse();
+  }
+  expect(c.puedeRegistrarAfiliacion({statusOriginal:'19'})).toBeFalse();
+  for (const otro of ['1', '10', '11']) {
+   perfil = otro;
+   expect(c.puedeRegistrarAfiliacion({ref:'root',statusOriginal:'19'})).toBeFalse();
+   expect(c.puedeRegistrarAfiliacion({ref:'root',statusOriginal:'34'})).toBe(otro !== '11');
   }
  });
  it('contadores, filtros y etiquetas comparten equivalencias sin recuperar 25 ni mezclar 30/35',()=>{

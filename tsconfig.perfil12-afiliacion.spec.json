@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.spec.json",
+  "include": ["src/**/*.d.ts", "src/app/pages/dashboardPreregistroClientes/dashboardPreregistroClientes.etapas.spec.ts", "src/app/pages/registroAfiliacion/registroAfiliacion.component.spec.ts"]
+}
