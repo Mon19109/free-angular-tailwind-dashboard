@@ -20,6 +20,8 @@ type PaginaVisible = { tipo: 'pagina'; valor: number } | { tipo: 'ellipsis'; val
 type FiltroJerarquia = 'entidad' | 'sucursal' | 'caja';
 
 interface Comercio {
+  contract: boolean | null;
+  affiliation: boolean | null;
   ref?: string;
   idComercio: string;
   entitySonID?: string;
@@ -66,7 +68,6 @@ export class DashboardPreregistroClientesComponent {
   { paso: 5, nombre: 'EN VALIDACIÓN CARTA Y CARÁTULA EDC', status: '33', color: '#f43f5e' },
   { paso: 6, nombre: 'PENDIENTE ACCESOS A PLATAFORMA', status: '36', color: '#06b6d4' },
   { paso: 7, nombre: 'PENDIENTE ENVÍO ACCESO A CLIENTE', status: '19', color: '#eab308' },
-  { paso: 8, nombre: 'PENDIENTE FIRMA DE CONTRATO', status: 'PENDIENTE_FIRMA_CONTRATO', color: '#10b981' } 
 ];
 
   pasoSeleccionado: number | null = 1;
@@ -151,7 +152,7 @@ totalesPorPaso: Record<number, number | null> = {};
   }
 
  private esPendienteAutorizacionCore(status: unknown): boolean {
-  return this.obtenerPasoPorEstatus(status) === 8;
+  return this.obtenerPasoPorEstatus(status) === 7;
 }
   private obtenerPasoPorEstatus(status: unknown): number | null {
   const valor = this.normalizarTexto(String(status ?? ''))
@@ -189,8 +190,6 @@ totalesPorPaso: Record<number, number | null> = {};
 'PENDIENTE_AUTORIZACION_CORE': 7,
 'ACCESO_A_CLIENTE': 7,
 
-'PENDIENTE_FIRMA_CONTRATO': 8,
-'PENDIENTE_FIRMA_DE_CONTRATO': 8
 
   };
 
@@ -473,6 +472,8 @@ private aplicarFiltroNivel(conservarVista = false): void {
 
   private normalizarComerciosApi(commerces: ConsultaComercioApi[]): Comercio[] {
     return commerces.map(comercio => ({
+      contract: typeof comercio.contract === 'boolean' ? comercio.contract : null,
+      affiliation: typeof comercio.affiliation === 'boolean' ? comercio.affiliation : null,
       ref: comercio.ref,
       idComercio: comercio.displayId || 'ND',
       nivel: comercio.nivel as Comercio['nivel'],
@@ -812,12 +813,17 @@ if (paso !== null) {
   }
 
   ejecutarAccion(
-  accion: 'editarInformacion' | 'inactivar' | 'baja' | 'password' | 'registroAfiliacion',
+  accion: 'editarInformacion' | 'inactivar' | 'baja' | 'password' | 'registroAfiliacion' | 'registroContrato',
   comercio: Comercio
 ): void {
     
     if (!this.accionesInternasHabilitadas && accion === 'password') return;
     this.accionesAbiertas = null;
+
+    if (accion === 'registroContrato') {
+      if (this.puedeRegistrarContrato(comercio)) this.router.navigate(['/registro_contrato'], { queryParams: { ref: comercio.ref } });
+      return;
+    }
 
    if (accion === 'registroAfiliacion') {
   if (!this.puedeRegistrarAfiliacion(comercio)) return;
@@ -1051,6 +1057,11 @@ if (paso !== null) {
       ? 'Editar Comercio'
       : 'Consultar Comercio';
 }
+
+  puedeRegistrarContrato(comercio: Comercio): boolean {
+    return this.auth.hasValidSession() && [10,12].includes(Number(this.auth.getSessionValue('idPerfil')))
+      && !!comercio.ref && ["Sub Afiliado", "Entidad", "Sucursal"].includes(comercio.nivel) && comercio.contract === false && this.obtenerPasoPorEstatus(comercio.statusOriginal || '') === 7;
+  }
 
  get puedeEditarInformacion(): boolean {
   return this.esPerfil12 || this.obtenerIdRolSesion() === 2;

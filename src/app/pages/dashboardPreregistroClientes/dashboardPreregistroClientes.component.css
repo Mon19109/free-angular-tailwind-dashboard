@@ -897,11 +897,11 @@ td {
   color: #94a3b8;
 }
 
-/* Nueve tarjetas: tres columnas por tres filas en escritorio. */
+/* Siete etapas: cuatro columnas en escritorio; dos o una en pantallas pequeñas. */
 
 .steps-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   grid-auto-rows: 1fr;
   gap: 12px;
 }

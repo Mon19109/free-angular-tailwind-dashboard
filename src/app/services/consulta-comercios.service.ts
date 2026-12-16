@@ -13,6 +13,8 @@ export interface ConsultaComerciosFiltros {
 }
 
 export interface ConsultaComercioApi {
+  contract: boolean | null;
+  affiliation: boolean | null;
   ref?: string;
   displayId?: string;
   nivel?: string;

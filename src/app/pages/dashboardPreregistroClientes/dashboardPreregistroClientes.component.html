@@ -190,6 +190,7 @@
   (click)="ejecutarAccion('registroAfiliacion', comercio)">
   Registro Afiliación
 </button>
+                <button *ngIf="puedeRegistrarContrato(comercio)" type="button" (click)="ejecutarAccion('registroContrato', comercio)">Registrar fecha de contrato</button>
                 <button *ngIf="puedeDarBaja()" type="button" (click)="ejecutarAccion('baja', comercio)">Baja</button>
                 <button *ngIf="puedeConsultarPassword(comercio)" type="button" (click)="ejecutarAccion('password', comercio)">Consulta Contraseña</button>
               </div>

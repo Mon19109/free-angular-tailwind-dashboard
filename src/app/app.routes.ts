@@ -39,6 +39,8 @@ import { EnviarInvitacionComercioComponent } from './pages/enviarInvitacionComer
 import { ConsultaComerciosComponent } from './pages/consultaComercios/consultaComercios.component';
 import { DashboardPreregistroClientesComponent } from './pages/dashboardPreregistroClientes/dashboardPreregistroClientes.component';
 import { RegistroAfiliacionComponent } from './pages/registroAfiliacion/registroAfiliacion.component';
+import { RegistroContratoComponent } from './pages/registroContrato/registroContrato.component';
+import { contratosGuard } from './guards/contratos.guard';
 import { AgregarNivelComercioComponent } from './pages/agregarNivelComercio/agregarNivelComercio.component';
 import { RegistroClienteComponent } from './pages/registroCliente/registroCliente.component';
 import { RegistroProspectoClienteComponent } from './pages/registroProspectoCliente/registroProspectoCliente.component';
@@ -295,6 +297,10 @@ export const routes: Routes = [
         canActivate: [dashboardPreregistroClientesGuard],
         data: { roles: [2] },
         title: 'Dashboard Preregistro Clientes | KASHPAY'
+      },
+      {
+       path: 'registro_contrato', component: RegistroContratoComponent, canActivate: [contratosGuard],
+       data: { roles: [2, 3, 4, 5] }, title: 'Registro de contratos | KASHPAY'
       },
       {
        path: 'registro_afiliacion',
