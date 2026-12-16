@@ -1,7 +1,6 @@
 import { ChangeDetectorRef, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { SaldosService } from '../../services/saldos.service';
-import { ReportesService } from '../../services/reportes.service';
 import { SelectComponent } from '../../shared/components/form/select/select.component';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { defer, finalize, Observable, Subscription } from 'rxjs';
@@ -23,7 +22,6 @@ type PaginaVisible = { tipo: 'pagina'; valor: number } | { tipo: 'ellipsis'; val
 export class SaldosComponent implements OnInit {
 
   private saldosService = inject(SaldosService);
-  private readonly reportesService = inject(ReportesService);
 
   entidades: any[] = [];
   saldos: any[] = [];
@@ -127,7 +125,7 @@ export class SaldosComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.conCarga(this.reportesService.obtenerCuentas()).subscribe({
+    this.conCarga(this.saldosService.obtenerCuentas()).subscribe({
       next: resp => {
         this.cuentas = resp.cuentas.filter((cuenta: any) =>
           String(cuenta?.name ?? cuenta?.nombre ?? cuenta?.businessName ?? cuenta?.bussinesName ?? '')

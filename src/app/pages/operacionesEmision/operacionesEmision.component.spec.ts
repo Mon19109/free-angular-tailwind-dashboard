@@ -24,7 +24,7 @@ describe('Selector de entidades de Operaciones Emisión', () => {
   });
 
   it('carga entidades desde getEntityLevels y conserva la cuenta al seleccionar', () => {
-    const request = http.expectOne('/api/saldos/cuentas');
+    const request = http.expectOne('/api/transacciones-emision/cuentas');
     expect(request.request.withCredentials).toBeTrue();
     request.flush({ rows: [
       { account: 'CUENTA-1', name: 'Entidad uno', type: '4', active: true },
@@ -56,7 +56,7 @@ describe('Selector de entidades de Operaciones Emisión', () => {
   });
 
   it('muestra el error de carga de entidades', () => {
-    http.expectOne('/api/saldos/cuentas')
+    http.expectOne('/api/transacciones-emision/cuentas')
       .flush({}, { status: 503, statusText: 'Service Unavailable' });
     fixture.detectChanges();
     expect(fixture.componentInstance.entidades).toEqual([]);
