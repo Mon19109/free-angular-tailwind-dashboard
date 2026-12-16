@@ -83,9 +83,36 @@ export class SaldosComponent implements OnInit {
 
   get cuentasOptions() {
     return this.cuentas.map(cuenta => ({
-      label: cuenta.name,
-      value: String(cuenta.idSirio)
+      label: this.obtenerTextoCuenta(cuenta),
+      value: this.obtenerValorCuenta(cuenta)
     }));
+  }
+
+  private obtenerValorCuenta(cuenta: any): string {
+    return String(cuenta?.idSirio || cuenta?.bundle || cuenta?.sirioId || cuenta?.id || '');
+  }
+
+  private obtenerTextoCuenta(cuenta: any): string {
+    const nombre = cuenta?.name || cuenta?.bussinesName || cuenta?.businessName || cuenta?.alias || '';
+    return [this.obtenerValorCuenta(cuenta), nombre].filter(Boolean).join(' - ');
+  }
+
+  private normalizarCuentas(response: any): any[] {
+    if (Array.isArray(response)) return response;
+    for (const key of ['data', 'accounts', 'concentratorAccounts', 'accountList']) {
+      if (Array.isArray(response?.[key])) return response[key];
+    }
+    return this.encontrarPrimerArreglo(response);
+  }
+
+  private encontrarPrimerArreglo(value: any): any[] {
+    if (!value || typeof value !== 'object') return [];
+    for (const item of Object.values(value)) {
+      if (Array.isArray(item)) return item;
+      const nested = this.encontrarPrimerArreglo(item);
+      if (nested.length) return nested;
+    }
+    return [];
   }
 
   get entidadesOptions() {
@@ -127,13 +154,13 @@ export class SaldosComponent implements OnInit {
   ngOnInit(): void {
     this.conCarga(this.saldosService.obtenerCuentas()).subscribe({
       next: resp => {
-        this.cuentas = resp.cuentas.filter((cuenta: any) =>
-          String(cuenta?.name ?? cuenta?.nombre ?? cuenta?.businessName ?? cuenta?.bussinesName ?? '')
+        this.cuentas = this.normalizarCuentas(resp).filter((cuenta: any) =>
+          String(cuenta?.name ?? cuenta?.nombre ?? cuenta?.businessName ?? cuenta?.bussinesName ?? cuenta?.alias ?? '')
             .trim().toLocaleLowerCase('es-MX') !== 'cuenta reserva'
         );
         const cuentaAdquirente = this.cuentas.find(cuenta => Number(cuenta.idbusinessModel) === 2);
-        if (cuentaAdquirente?.idSirio) {
-          this.seleccionarCuenta(String(cuentaAdquirente.idSirio));
+        if (cuentaAdquirente && this.obtenerValorCuenta(cuentaAdquirente)) {
+          this.seleccionarCuenta(this.obtenerValorCuenta(cuentaAdquirente));
         }
       },
       error: () => { this.errorCarga = 'No se pudieron cargar las cuentas. Intenta de nuevo.'; }
@@ -152,7 +179,7 @@ export class SaldosComponent implements OnInit {
     this.fatherIDActual = '';
     this.errorCarga = '';
 
-    const cuentaSeleccionada = this.cuentas.find(c => String(c.idSirio) === cuenta);
+    const cuentaSeleccionada = this.cuentas.find(c => this.obtenerValorCuenta(c) === cuenta);
     if (!cuentaSeleccionada) return;
 
     if (Number(cuentaSeleccionada.idbusinessModel) === 2) {

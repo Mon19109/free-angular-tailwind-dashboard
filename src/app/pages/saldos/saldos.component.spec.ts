@@ -12,7 +12,7 @@ describe('Selección de entidad en Saldos', () => {
     response = new Subject();
     saldos = jasmine.createSpyObj('SaldosService', ['getDetalleSaldo', 'obtenerEntidades', 'obtenerCuentas']);
     saldos.getDetalleSaldo.and.returnValue(response);
-    saldos.obtenerCuentas.and.returnValue(of({ cuentas: [
+    saldos.obtenerCuentas.and.returnValue(of({ accounts: [
       { idSirio: 'ADQ', guidCommerce: 'guid-adq', name: 'Adquirente', idbusinessModel: '2' },
       { idSirio: 'EMI', guidCommerce: 'guid-emi', name: 'Emisión', idbusinessModel: 1 },
       { idSirio: 'RES', guidCommerce: 'guid-res', name: ' Cuenta Reserva ', idbusinessModel: 1 }
@@ -53,7 +53,7 @@ describe('Selección de entidad en Saldos', () => {
 
   it('oculta Cuenta Reserva del listado de cuentas', () => {
     expect(saldos.obtenerCuentas).toHaveBeenCalledOnceWith();
-    expect(component.cuentasOptions.map(cuenta => cuenta.value)).toEqual(['ADQ', 'EMI']);
+    expect(component.cuentasOptions).toEqual([{ label: 'ADQ - Adquirente', value: 'ADQ' }, { label: 'EMI - Emisión', value: 'EMI' }]);
   });
 
   it('carga entidades desde Saldos con el mismo contrato de Transacciones Emision', () => {

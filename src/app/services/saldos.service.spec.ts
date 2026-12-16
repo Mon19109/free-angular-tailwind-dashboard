@@ -1,4 +1,4 @@
-﻿import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { SaldosService } from './saldos.service';
@@ -8,8 +8,8 @@ describe('SaldosService', () => {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     const service = TestBed.inject(SaldosService);
     const http = TestBed.inject(HttpTestingController);
-    service.obtenerCuentas().subscribe(result => expect(result.cuentas.length).toBe(1));
-    const cuentas = http.expectOne('/api/saldos/cuentas');
+    service.obtenerCuentas().subscribe(result => expect(result.accounts.length).toBe(1));
+    const cuentas = http.expectOne('/api/orden-pago/cuentas');
     expect(cuentas.request.withCredentials).toBeTrue();
     cuentas.flush({ accounts: [{ idSirio: 'EMI' }] });
     service.obtenerEntidades().subscribe(result => expect(result.map(row => row.bundle)).toEqual(['EMI.SUB1']));
