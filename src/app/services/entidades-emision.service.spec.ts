@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { OperacionesEmisionService } from './operacionesemision.service';
 import { TransaccionesEmisionService } from './transaccionesemision.service';
+import { SaldosService } from './saldos.service';
 import { TarjetaService } from './tarjeta.service';
 import { UsuariosService } from './usuarios.service';
 
@@ -14,11 +15,12 @@ describe('Rutas de entidades y concentradoras de Emisión', () => {
   });
   afterEach(() => http.verify());
 
-  it('operaciones y transacciones consultan entidades con la sesión del servidor', () => {
+  it('operaciones, transacciones y saldos consultan entidades con la sesión del servidor', () => {
     spyOn(Storage.prototype, 'getItem').and.throwError('No leer IDs ni tokens del almacenamiento');
     for (const consultar of [
       () => TestBed.inject(OperacionesEmisionService).obtenerCuentas(),
-      () => TestBed.inject(TransaccionesEmisionService).obtenerCuentas()
+      () => TestBed.inject(TransaccionesEmisionService).obtenerCuentas(),
+      () => TestBed.inject(SaldosService).obtenerEntidades()
     ]) {
       consultar().subscribe(value => expect(value.map(item => item.account))
         .toEqual(['CUENTA-BOOLEANA']));

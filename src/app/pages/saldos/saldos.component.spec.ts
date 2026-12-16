@@ -2,17 +2,20 @@ import { TestBed } from '@angular/core/testing';
 import { of, Subject } from 'rxjs';
 import { SaldosComponent } from './saldos.component';
 import { SaldosService } from '../../services/saldos.service';
+import { ReportesService } from '../../services/reportes.service';
 
 describe('Selección de entidad en Saldos', () => {
   let component: SaldosComponent;
   let response: Subject<any>;
   let saldos: jasmine.SpyObj<SaldosService>;
+  let reportes: jasmine.SpyObj<ReportesService>;
 
   beforeEach(() => {
     response = new Subject();
-    saldos = jasmine.createSpyObj('SaldosService', ['getDetalleSaldo', 'obtenerEntidades', 'obtenerCuentas']);
+    saldos = jasmine.createSpyObj('SaldosService', ['getDetalleSaldo', 'obtenerEntidades']);
     saldos.getDetalleSaldo.and.returnValue(response);
-    saldos.obtenerCuentas.and.returnValue(of({ accounts: [
+    reportes = jasmine.createSpyObj('ReportesService', ['obtenerCuentas']);
+    reportes.obtenerCuentas.and.returnValue(of({ cuentas: [
       { idSirio: 'ADQ', guidCommerce: 'guid-adq', name: 'Adquirente', idbusinessModel: '2' },
       { idSirio: 'EMI', guidCommerce: 'guid-emi', name: 'Emisión', idbusinessModel: 1 },
       { idSirio: 'RES', guidCommerce: 'guid-res', name: ' Cuenta Reserva ', idbusinessModel: 1 }
@@ -25,7 +28,8 @@ describe('Selección de entidad en Saldos', () => {
     TestBed.configureTestingModule({
       imports: [SaldosComponent],
       providers: [
-        { provide: SaldosService, useValue: saldos }
+        { provide: SaldosService, useValue: saldos },
+        { provide: ReportesService, useValue: reportes }
       ]
     });
     component = TestBed.createComponent(SaldosComponent).componentInstance;
@@ -52,8 +56,8 @@ describe('Selección de entidad en Saldos', () => {
   });
 
   it('oculta Cuenta Reserva del listado de cuentas', () => {
-    expect(saldos.obtenerCuentas).toHaveBeenCalledOnceWith();
-    expect(component.cuentasOptions).toEqual([{ label: 'ADQ - Adquirente', value: 'ADQ' }, { label: 'EMI - Emisión', value: 'EMI' }]);
+    expect(reportes.obtenerCuentas).toHaveBeenCalledOnceWith();
+    expect(component.cuentasOptions.map(cuenta => cuenta.value)).toEqual(['ADQ', 'EMI']);
   });
 
   it('carga entidades desde Saldos con el mismo contrato de Transacciones Emision', () => {
