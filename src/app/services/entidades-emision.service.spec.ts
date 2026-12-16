@@ -21,7 +21,7 @@ describe('Rutas de entidades y concentradoras de Emisión', () => {
     ]) {
       consultar().subscribe(value => expect(value.map(item => item.account))
         .toEqual(['CUENTA-BOOLEANA']));
-      const request = http.expectOne('/api/transacciones-emision/cuentas');
+      const request = http.expectOne('/api/saldos/cuentas');
       expect(request.request.withCredentials).toBeTrue();
       expect(request.request.params.keys()).toEqual([]);
       expect(request.request.headers.has('Authorization')).toBeFalse();
