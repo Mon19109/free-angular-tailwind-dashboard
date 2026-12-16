@@ -142,6 +142,8 @@ export class PreRegistroComponent {
   errorCatalogos = '';
   errorEnvioPreRegistro = '';
   mostrarModalResultadoPreRegistro = false;
+  errorPesoArchivo: { titulo: string; mensaje: string } | null = null;
+  private readonly maximoBytesDocumento = 10 * 1024 * 1024;
   resultadoPreRegistroExitoso = false;
   private finalizacionPendiente = false;
   tituloResultadoPreRegistro = '';
@@ -2672,6 +2674,7 @@ this.guardarBorradorSilencioso();
 }
 
 cerrarModalResultadoPreRegistro(): void {
+  if (this.errorPesoArchivo) { this.errorPesoArchivo = null; return; }
   if (this.enviandoPreRegistro) return;
 
   this.reintentoDocumentalDisponible = false;
@@ -3322,9 +3325,19 @@ maternalSurname: tipoPersona === 'PF'
   seleccionarArchivo(event: Event, documento: DocumentoRequerido): void {
     const input = event.target as HTMLInputElement;
     const archivo = input.files?.[0];
+    if (!archivo) return;
+    if (archivo.size === 0 || archivo.size > this.maximoBytesDocumento) {
+      const enMB = (bytes: number) => new Intl.NumberFormat('es-MX', { maximumFractionDigits: 6 }).format(bytes / (1024 * 1024));
+      const maximo = enMB(this.maximoBytesDocumento);
+      this.errorPesoArchivo = archivo.size === 0
+        ? { titulo: 'El archivo está vacío', mensaje: `El documento seleccionado pesa 0 MB. Selecciona un archivo con contenido, mayor de 0 bytes y de hasta ${maximo} MB.` }
+        : { titulo: 'El archivo es demasiado pesado', mensaje: `El documento seleccionado pesa ${enMB(archivo.size)} MB. El tamaño máximo permitido es de ${maximo} MB. Reduce el tamaño del archivo e inténtalo nuevamente` };
+      input.value = '';
+      return;
+    }
     const esImagen = this.esDocumentoImagen(documento);
     const tiposPermitidos = esImagen ? ['image/png', 'image/jpeg'] : ['application/pdf'];
-    const valido = !!archivo && archivo.size <= 10 * 1024 * 1024 && tiposPermitidos.includes(archivo.type);
+    const valido = tiposPermitidos.includes(archivo.type);
     if (!valido) {
       documento.archivo = undefined; documento.archivoNombre = undefined;
       input.value = ''; this.archivosInvalidos = true; return;

@@ -412,7 +412,7 @@
   </section>
 </main>
 
-@if (mostrarModalResultadoPreRegistro) {
+@if (mostrarModalResultadoPreRegistro || errorPesoArchivo) {
 <div class="preregistro-popup result-modal-backdrop" (click)="cerrarModalResultadoPreRegistro()">
   <section
     class="result-modal"
@@ -422,15 +422,15 @@
     aria-describedby="preregistro-result-message"
     (click)="$event.stopPropagation()">
     <div class="result-modal-body">
-      <i class="far result-modal-icon" [class.fa-check-circle]="resultadoPreRegistroExitoso"
-        [class.success]="resultadoPreRegistroExitoso" [class.fa-times-circle]="!resultadoPreRegistroExitoso"
-        [class.error]="!resultadoPreRegistroExitoso" aria-hidden="true"></i>
-      <h2 id="preregistro-result-title">{{ tituloResultadoPreRegistro }}</h2>
-      <p id="preregistro-result-message">{{ mensajeResultadoPreRegistro }}</p>
+      <i class="far result-modal-icon" [class.fa-check-circle]="!errorPesoArchivo && resultadoPreRegistroExitoso"
+        [class.success]="!errorPesoArchivo && resultadoPreRegistroExitoso" [class.fa-times-circle]="!!errorPesoArchivo || !resultadoPreRegistroExitoso"
+        [class.error]="!!errorPesoArchivo || !resultadoPreRegistroExitoso" aria-hidden="true"></i>
+      <h2 id="preregistro-result-title">{{ errorPesoArchivo?.titulo || tituloResultadoPreRegistro }}</h2>
+      <p id="preregistro-result-message">{{ errorPesoArchivo?.mensaje || mensajeResultadoPreRegistro }}</p>
     </div>
     <footer class="result-modal-footer">
 
-  @if (reintentoDocumentalDisponible) {
+  @if (!errorPesoArchivo && reintentoDocumentalDisponible) {
 
     <button
       type="button"
@@ -449,10 +449,10 @@
   <button
     type="button"
     class="button primary result-modal-ok"
-    [disabled]="enviandoPreRegistro"
+    [disabled]="!errorPesoArchivo && enviandoPreRegistro"
     (click)="cerrarModalResultadoPreRegistro()">
 
-    {{ reintentoDocumentalDisponible ? 'Cerrar' : 'OK' }}
+    {{ !errorPesoArchivo && reintentoDocumentalDisponible ? 'Cerrar' : 'OK' }}
 
   </button>
 
