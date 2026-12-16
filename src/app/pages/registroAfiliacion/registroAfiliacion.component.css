@@ -618,7 +618,23 @@ text-overflow: clip;
 :host .afiliacion-actions .accion-continuar { background: #d5a643; color: #20180a; border: 1px solid #d5a643; }
 :host .afiliacion-actions .accion-finalizar { background: #d5a643; color: #20180a; border: 1px solid #d5a643; }
 :host .afiliacion-actions .accion-editar { background: #1d4ed8; color: #fff; border: 1px solid #1d4ed8; }
+
 :host .afiliacion-actions .accion-siguiente { background: transparent; color: var(--af-gold); border: 1px solid var(--af-gold); }
+
+:host-context(html:not(.dark)) .afiliacion-actions .accion-siguiente {
+  background: #f8d877;
+  color: #111827;
+  border: 1px solid #d5a643;
+}
+
+:host-context(html:not(.dark)) .afiliacion-actions .accion-siguiente:disabled {
+  background: #e5e7eb;
+  color: #6b7280;
+  border-color: #d1d5db;
+  opacity: 1;
+}
+
+
 :host .afiliacion-actions .accion-volver { background: #4b5563; color: #fff; border: 1px solid #6b7280; }
 :host .afiliacion-actions button:not(:disabled):hover { filter: brightness(1.1); }
 :host .afiliacion-actions button:disabled { opacity: .5; cursor: not-allowed; }
@@ -626,3 +642,15 @@ text-overflow: clip;
 :host-context(html.dark) .afiliacion-registrada { color: #4ade80; }
 .tree-node.pending { border-color: var(--af-gold); }
 .tree-node:disabled { cursor: not-allowed; }
+:host-context(html:not(.dark)) .afiliacion-actions .accion-siguiente {
+  background: #f8d877;
+  color: #111827;
+  border: 1px solid #d5a643;
+}
+
+:host-context(html:not(.dark)) .afiliacion-actions .accion-siguiente:disabled {
+  background: #e5e7eb;
+  color: #6b7280;
+  border-color: #d1d5db;
+  opacity: 1;
+}

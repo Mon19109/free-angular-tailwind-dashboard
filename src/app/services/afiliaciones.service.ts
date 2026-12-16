@@ -24,6 +24,7 @@ export interface ArbolAfiliacion {
   treeRevision: string;
 }
 export interface ProgresoAfiliacion {
+  dataOnly?: boolean;
   message?: string;
   success: boolean;
   treeRevision: string;
