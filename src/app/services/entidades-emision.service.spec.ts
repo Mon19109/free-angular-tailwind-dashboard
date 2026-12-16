@@ -15,10 +15,9 @@ describe('Rutas de entidades y concentradoras de Emisión', () => {
   });
   afterEach(() => http.verify());
 
-  it('transacciones y saldos consultan entidades con la sesión del servidor', () => {
+  it('saldos consulta entidades con la sesión del servidor', () => {
     spyOn(Storage.prototype, 'getItem').and.throwError('No leer IDs ni tokens del almacenamiento');
     for (const consultar of [
-      () => TestBed.inject(TransaccionesEmisionService).obtenerCuentas(),
       () => TestBed.inject(SaldosService).obtenerEntidades()
     ]) {
       consultar().subscribe(value => expect(value.map(item => item.account))
@@ -76,6 +75,6 @@ describe('Rutas de entidades y concentradoras de Emisión', () => {
       next: () => fail('Se esperaba error de formato'),
       error: error => expect(error.message).toContain('Formato de entidades')
     });
-    http.expectOne('/api/transacciones-emision/cuentas').flush({ success: true });
+    http.expectOne('/api/operaciones-emision/catalogo-entidades').flush({ success: true });
   });
 });

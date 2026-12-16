@@ -25,39 +25,25 @@ describe('Selector de entidades de Transacciones Emisión', () => {
   });
 
   for (const formato of ['lista', 'rows', 'content']) {
-    it(`lista entidades activas con tipo numérico o texto en ${formato}`, () => {
+    it(`lista cuentas con nombre en ${formato}`, () => {
       const entidades = [
-        { sirioId: 'E1', name: 'Entidad uno', type: 4, active: true },
-        { sirioId: 'E2', name: 'Entidad dos', type: '4', active: true },
-        { sirioId: 'INACTIVA', name: 'Inactiva', type: 4, active: false },
-        { bundle: 'SUCURSAL', bussinesName: 'Sucursal', type: 5, active: true },
-        { bundle: 'CAJA', bussinesName: 'Caja', type: 6, active: true },
-        { bundle: 'CAJA-INACTIVA', bussinesName: 'Caja inactiva', type: 6, active: false },
-        { sirioId: 'ESTADO-CERO', type: 4, active: 0 },
-        { sirioId: 'OTRO-ESTADO', type: 4, active: 2 },
-        { sirioId: 'ESTADO-NUMERICO', type: 4, active: 1 },
-      { sirioId: 'ESTADO-TEXTO', type: 4, active: '1' },
-      { sirioId: 'TRUE-TEXTO', type: 4, active: 'true' },
-        { sirioId: 'SIN-ESTADO', type: 4 },
-        { sirioId: 'ESTADO-NULO', type: 4, active: null }
+        { account: 'com.sub.onsigna.interno', name: 'Onsigna Interno', levelType: 3 },
+        { account: 'otra.cuenta', name: 'Otra entidad' }
       ];
-      http.expectOne('/api/transacciones-emision/cuentas')
+      http.expectOne('/api/operaciones-emision/catalogo-entidades')
         .flush(formato === 'lista' ? entidades : { [formato]: entidades });
       fixture.detectChanges();
-
       const select = fixture.nativeElement.querySelector('select[name="idEntidad"]') as HTMLSelectElement;
-      expect(Array.from(select.options).map(option => option.value)).toEqual(['', 'E1', 'E2', 'SUCURSAL', 'CAJA']);
-      expect(select.options[2].textContent).toContain('Entidad dos');
-      expect(select.options[3].textContent).toContain('Sucursal');
-      expect(select.options[4].textContent).toContain('Caja');
-      select.value = 'E2';
+      expect(Array.from(select.options).map(option => option.value)).toEqual(['', 'com.sub.onsigna.interno', 'otra.cuenta']);
+      expect(select.options[1].textContent?.trim()).toBe('Onsigna Interno');
+      select.value = 'otra.cuenta';
       select.dispatchEvent(new Event('change'));
-      expect(fixture.componentInstance.filtros.idEntidad).toBe('E2');
+      expect(fixture.componentInstance.filtros.idEntidad).toBe('otra.cuenta');
     });
   }
 
   it('muestra el error de carga en la pantalla', () => {
-    http.expectOne('/api/transacciones-emision/cuentas')
+    http.expectOne('/api/operaciones-emision/catalogo-entidades')
       .flush({}, { status: 503, statusText: 'Service Unavailable' });
     fixture.detectChanges();
     expect(fixture.componentInstance.cuentas).toEqual([]);
@@ -69,7 +55,7 @@ describe('Selector de entidades de Transacciones Emisión', () => {
     ['2026-10-01 10:30', 'fecha inválida']
   ]) {
     it('bloquea la búsqueda si no puede interpretar las fechas', () => {
-      http.expectOne('/api/transacciones-emision/cuentas').flush([]);
+      http.expectOne('/api/operaciones-emision/catalogo-entidades').flush([]);
       const component = fixture.componentInstance;
       component.filtros.fechaInicio = fechaInicio;
       component.filtros.fechaFin = fechaFin;
@@ -82,7 +68,7 @@ describe('Selector de entidades de Transacciones Emisión', () => {
 
   for (const [monto, esperado] of [['1,000.00', '1000.00'], [0, '0'], ['', '']] as const) {
     it(`envía monto=${esperado} sin separadores de presentación`, () => {
-      http.expectOne('/api/transacciones-emision/cuentas').flush([]);
+      http.expectOne('/api/operaciones-emision/catalogo-entidades').flush([]);
       const component = fixture.componentInstance;
       component.filtros.monto = monto;
       component.filtros.fechaInicio = '2026-10-01 10:30';

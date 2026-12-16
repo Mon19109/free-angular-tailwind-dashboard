@@ -1,7 +1,8 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
-import { EntidadEmision, EntidadesEmisionService } from './entidades-emision.service';
+import { Observable, map } from 'rxjs';
+
+export interface EntidadTransaccion { account?: string; name?: string; }
 
 export interface Cuenta {
   id: number;
@@ -41,9 +42,15 @@ export interface FormularioData {
 export class TransaccionesEmisionService {
 
  private readonly base='/api/transacciones-emision';
- private readonly entidadesService = inject(EntidadesEmisionService);
  constructor(private http:HttpClient){}
- obtenerCuentas():Observable<EntidadEmision[]>{return this.entidadesService.obtenerEntidades([4, 5, 6]);}
+ obtenerCuentas():Observable<EntidadTransaccion[]>{
+   return this.http.get<unknown>('/api/operaciones-emision/catalogo-entidades', { withCredentials: true }).pipe(map(response => {
+     const data = response as { rows?: unknown; content?: unknown } | null;
+     const lista = Array.isArray(response) ? response : data?.rows ?? data?.content;
+     if (!Array.isArray(lista)) throw new Error('Formato de entidades no valido');
+     return lista as EntidadTransaccion[];
+   }));
+ }
  obtenerTiposOperacion():Observable<TipoOperacion[]>{return this.http.get<TipoOperacion[]>(`${this.base}/tipos-operacion`);}
  obtenerStatus():Observable<Status[]>{return this.http.get<Status[]>(`${this.base}/status`);}
  enviarFormulario(formData:FormularioData):Observable<any>{
