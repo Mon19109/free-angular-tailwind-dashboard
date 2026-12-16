@@ -83,8 +83,8 @@
   locale="es"
   [defaultDate]="formulario.getRawValue().fechaInicio"
   label="Fecha Inicio"
- placeholder="YYYY-MM-DD"
-  [enableTime]="false"
+ placeholder="YYYY-MM-DD HH:mm"
+  [enableTime]="true"
   maxDate="today"
   (dateChange)="onFechaInicioChange($event)">
 </app-date-picker>
@@ -102,8 +102,8 @@
   locale="es"
   [defaultDate]="formulario.getRawValue().fechaFin"
   label="Fecha Fin"
-  placeholder="YYYY-MM-DD"
-  [enableTime]="false"
+  placeholder="YYYY-MM-DD HH:mm"
+  [enableTime]="true"
   position="above"
   maxDate="today"
   (dateChange)="onFechaFinChange($event)">
