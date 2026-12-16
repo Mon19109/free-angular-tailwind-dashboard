@@ -15,10 +15,9 @@ describe('Rutas de entidades y concentradoras de Emisión', () => {
   });
   afterEach(() => http.verify());
 
-  it('operaciones, transacciones y saldos consultan entidades con la sesión del servidor', () => {
+  it('transacciones y saldos consultan entidades con la sesión del servidor', () => {
     spyOn(Storage.prototype, 'getItem').and.throwError('No leer IDs ni tokens del almacenamiento');
     for (const consultar of [
-      () => TestBed.inject(OperacionesEmisionService).obtenerCuentas(),
       () => TestBed.inject(TransaccionesEmisionService).obtenerCuentas(),
       () => TestBed.inject(SaldosService).obtenerEntidades()
     ]) {
@@ -50,7 +49,6 @@ describe('Rutas de entidades y concentradoras de Emisión', () => {
       { type: 4, active: false, sirioId: 'INACTIVA' }
     ];
     for (const consultar of [
-      () => TestBed.inject(OperacionesEmisionService).obtenerCuentas(),
       () => TestBed.inject(TarjetaService).obtenerCuentas(),
       () => TestBed.inject(UsuariosService).obtenerEntidades()
     ]) {

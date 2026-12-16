@@ -1,9 +1,9 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map, catchError, tap, switchMap } from 'rxjs/operators';
 import { environment } from '../environments/environments';
-import { EntidadEmision, EntidadesEmisionService } from './entidades-emision.service';
+import { EntidadEmision } from './entidades-emision.service';
 //import { AuthService, UserSessionData } from '../services/auth.service';
 
 export interface FiltrosDetalleLiquidacion {
@@ -39,7 +39,6 @@ export interface FormularioData {
   providedIn: 'root'
 })
 export class OperacionesEmisionService {
-  private readonly entidadesService = inject(EntidadesEmisionService);
   private apiUrl = environment.api.kashpay; // Reemplazar con tu URL base
   private apiV1Url = `${this.apiUrl}api/v1/`;
   private apiUrlCuentas = environment.api.aldebaran;
@@ -77,7 +76,23 @@ export class OperacionesEmisionService {
    */
 
   obtenerCuentas(): Observable<EntidadEmision[]> {
-    return this.entidadesService.obtenerEntidades([4, 5, 6]);
+    return this.http.get<unknown>('/api/operaciones-emision/entidades', { withCredentials: true }).pipe(
+      map(response => {
+        const entidades: EntidadEmision[] = [];
+        const visitar = (value: any): void => {
+          if (Array.isArray(value)) { value.forEach(visitar); return; }
+          if (!value || typeof value !== 'object') return;
+          const nivel = Number(value.levelType ?? value.type);
+          const activo = value.active === true || (value.active === undefined && value.status === 0);
+          if ([4, 5, 6].includes(nivel) && activo) entidades.push(value);
+          for (const key of ['children', 'childs', 'nodes', 'tree', 'rows', 'contextResponse', 'data', 'content']) {
+            if (value[key] && typeof value[key] === 'object') visitar(value[key]);
+          }
+        };
+        visitar(response);
+        return entidades;
+      })
+    );
   }
 
 

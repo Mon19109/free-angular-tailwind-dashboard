@@ -23,8 +23,8 @@ describe('Selector de entidades de Operaciones Emisión', () => {
     fixture.destroy();
   });
 
-  it('carga entidades desde getEntityLevels y conserva la cuenta al seleccionar', () => {
-    const request = http.expectOne('/api/transacciones-emision/cuentas');
+  it('carga entidades y conserva la cuenta al seleccionar', () => {
+    const request = http.expectOne('/api/operaciones-emision/entidades');
     expect(request.request.withCredentials).toBeTrue();
     request.flush({ rows: [
       { account: 'CUENTA-1', name: 'Entidad uno', type: '4', active: true },
@@ -55,8 +55,19 @@ describe('Selector de entidades de Operaciones Emisión', () => {
     http.expectNone('/api/operaciones-emision/cuentas-concentradoras');
   });
 
+  it('incluye los niveles activos del arbol de la sesion', () => {
+    http.expectOne('/api/operaciones-emision/entidades').flush({ nodes: [{ levelType: 3, children: [
+      { levelType: 4, status: 0, idSirio: 'EMI.ENTIDAD', name: 'Entidad' },
+      { levelType: 5, active: true, entitySonID: 'EMI.SUCURSAL', name: 'Sucursal' },
+      { levelType: 6, active: false, idSirio: 'INACTIVA' }
+    ] }] });
+    fixture.detectChanges();
+    const select = fixture.nativeElement.querySelector('select[formControlName="cuenta"]') as HTMLSelectElement;
+    expect(Array.from(select.options).map(option => option.value)).toEqual(['', 'EMI.ENTIDAD', 'EMI.SUCURSAL']);
+  });
+
   it('muestra el error de carga de entidades', () => {
-    http.expectOne('/api/transacciones-emision/cuentas')
+    http.expectOne('/api/operaciones-emision/entidades')
       .flush({}, { status: 503, statusText: 'Service Unavailable' });
     fixture.detectChanges();
     expect(fixture.componentInstance.entidades).toEqual([]);
