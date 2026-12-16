@@ -76,23 +76,15 @@ export class OperacionesEmisionService {
    */
 
   obtenerCuentas(): Observable<EntidadEmision[]> {
-    return this.http.get<unknown>('/api/operaciones-emision/entidades', { withCredentials: true }).pipe(
-      map(response => {
-        const entidades: EntidadEmision[] = [];
-        const visitar = (value: any): void => {
-          if (Array.isArray(value)) { value.forEach(visitar); return; }
-          if (!value || typeof value !== 'object') return;
-          const nivel = Number(value.levelType ?? value.type);
-          const activo = value.active === true || (value.active === undefined && value.status === 0);
-          if ([4, 5, 6].includes(nivel) && activo) entidades.push(value);
-          for (const key of ['children', 'childs', 'nodes', 'tree', 'rows', 'contextResponse', 'data', 'content']) {
-            if (value[key] && typeof value[key] === 'object') visitar(value[key]);
-          }
-        };
-        visitar(response);
-        return entidades;
-      })
-    );
+    return this.http.get<unknown>('/api/operaciones-emision/catalogo-entidades', {
+      withCredentials: true
+    }).pipe(map(response => {
+      const data = response as { rows?: unknown; content?: unknown } | null;
+      const lista = Array.isArray(response) ? response : data?.rows ?? data?.content;
+      if (!Array.isArray(lista)) throw new Error('Formato de entidades no valido');
+      return lista.filter((item): item is EntidadEmision =>
+        !!item && [4, 5, 6].includes(Number(item.type)) && item.active === true);
+    }));
   }
 
 
