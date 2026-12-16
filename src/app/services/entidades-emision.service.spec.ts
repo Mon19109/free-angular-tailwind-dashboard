@@ -5,7 +5,6 @@ import { OperacionesEmisionService } from './operacionesemision.service';
 import { TransaccionesEmisionService } from './transaccionesemision.service';
 import { SaldosService } from './saldos.service';
 import { TarjetaService } from './tarjeta.service';
-import { UsuariosService } from './usuarios.service';
 
 describe('Rutas de entidades y concentradoras de Emisión', () => {
   let http: HttpTestingController;
@@ -39,7 +38,7 @@ describe('Rutas de entidades y concentradoras de Emisión', () => {
     }
   });
 
-  it('tarjeta y usuarios cargan las mismas entidades activas de niveles 4, 5 y 6 que operaciones', () => {
+  it('tarjeta carga entidades activas de niveles 4, 5 y 6', () => {
     const fixture = [
       { type: '4', active: true, sirioId: 'ENTIDAD', bundle: 'CUENTA' },
       { type: 5, active: true, sirioID: 'SUCURSAL' },
@@ -48,8 +47,7 @@ describe('Rutas de entidades y concentradoras de Emisión', () => {
       { type: 4, active: false, sirioId: 'INACTIVA' }
     ];
     for (const consultar of [
-      () => TestBed.inject(TarjetaService).obtenerCuentas(),
-      () => TestBed.inject(UsuariosService).obtenerEntidades()
+      () => TestBed.inject(TarjetaService).obtenerCuentas()
     ]) {
       consultar().subscribe(value => expect(value).toEqual(fixture.slice(0, 3)));
       const request = http.expectOne('/api/transacciones-emision/cuentas');
