@@ -1058,10 +1058,19 @@ if (paso !== null) {
       : 'Consultar Comercio';
 }
 
-  puedeRegistrarContrato(comercio: Comercio): boolean {
-    return this.auth.hasValidSession() && [10,12].includes(Number(this.auth.getSessionValue('idPerfil')))
-      && !!comercio.ref && ["Sub Afiliado", "Entidad", "Sucursal"].includes(comercio.nivel) && comercio.contract === false && this.obtenerPasoPorEstatus(comercio.statusOriginal || '') === 7;
-  }
+puedeRegistrarContrato(comercio: Comercio): boolean {
+  const nivel = String(comercio.nivel ?? '')
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, '');
+
+  return this.auth.hasValidSession()
+    && [10, 12].includes(Number(this.auth.getSessionValue('idPerfil')))
+    && !!comercio.ref
+    && ['3', '4', '5', 'SUBAFILIADO', 'ENTIDAD', 'SUCURSAL'].includes(nivel)
+    && typeof comercio.contract === 'boolean'
+    && this.obtenerPasoPorEstatus(comercio.statusOriginal || '') === 7;
+}
 
  get puedeEditarInformacion(): boolean {
   return this.esPerfil12 || this.obtenerIdRolSesion() === 2;
