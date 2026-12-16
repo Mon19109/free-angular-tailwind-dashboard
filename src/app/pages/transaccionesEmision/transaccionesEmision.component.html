@@ -46,7 +46,8 @@
                 id="fechaInicioTransaccionesEmision"
                 locale="es"
                 label="Fecha Inicio"
-                placeholder="YYYY-MM-DD HH:mm"
+                placeholder="YYYY-MM-DD"
+                [enableTime]="false"
                 maxDate="today"
                 (dateChange)="onFechaInicioChange($event)">
               </app-date-picker>
@@ -57,7 +58,8 @@
                 id="fechaFinTransaccionesEmision"
                 locale="es"
                 label="Fecha Fin"
-                placeholder="YYYY-MM-DD HH:mm"
+                placeholder="YYYY-MM-DD"
+                [enableTime]="false"
                 position="above"
                 maxDate="today"
                 (dateChange)="onFechaFinChange($event)">
