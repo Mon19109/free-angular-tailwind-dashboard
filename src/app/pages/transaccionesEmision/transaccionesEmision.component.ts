@@ -444,7 +444,7 @@ export class TransaccionesEmisionComponent implements OnInit {
     );
   }
 
-  textoEntidad(cuenta: any): string {
+   textoEntidad(cuenta: any): string {
     const id = this.valorEntidad(cuenta);
     const nombre = cuenta?.bussinesName || cuenta?.businessName || cuenta?.name || cuenta?.nombre || '';
     return [id, nombre].filter(Boolean).join(' - ');
