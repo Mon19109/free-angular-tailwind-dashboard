@@ -1065,7 +1065,7 @@ puedeRegistrarContrato(comercio: Comercio): boolean {
     .replace(/\s+/g, '');
 
   return this.auth.hasValidSession()
-    && [10, 12].includes(Number(this.auth.getSessionValue('idPerfil')))
+  && Number(this.auth.getSessionValue('idPerfil')) === 13
     && !!comercio.ref
     && ['3', '4', '5', 'SUBAFILIADO', 'ENTIDAD', 'SUCURSAL'].includes(nivel)
     && typeof comercio.contract === 'boolean'
