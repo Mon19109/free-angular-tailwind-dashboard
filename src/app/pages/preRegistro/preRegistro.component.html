@@ -429,10 +429,34 @@
       <p id="preregistro-result-message">{{ mensajeResultadoPreRegistro }}</p>
     </div>
     <footer class="result-modal-footer">
-      <button type="button" class="button primary result-modal-ok" (click)="cerrarModalResultadoPreRegistro()" autofocus>
-        OK
-      </button>
-    </footer>
+
+  @if (reintentoDocumentalDisponible) {
+
+    <button
+      type="button"
+      class="button primary result-modal-ok"
+      [disabled]="enviandoPreRegistro"
+      (click)="reintentarCargaDocumental()">
+
+      {{ enviandoPreRegistro
+        ? 'Verificando registro...'
+        : 'Reintentar carga de documentos' }}
+
+    </button>
+
+  }
+
+  <button
+    type="button"
+    class="button primary result-modal-ok"
+    [disabled]="enviandoPreRegistro"
+    (click)="cerrarModalResultadoPreRegistro()">
+
+    {{ reintentoDocumentalDisponible ? 'Cerrar' : 'OK' }}
+
+  </button>
+
+</footer>
   </section>
 </div>
 }

@@ -2442,7 +2442,27 @@ if (estatusConfirmado) {
         this.confirmarAvance('Se subió la documentación correctamente', this.buscarNodoArbol(nodoId)?.nombre || '');
         continuar();
       },
-      error: error => { this.enviandoPreRegistro = false; this.mostrarErrorPreRegistro(this.obtenerMensajeErrorPreRegistro(error)); },
+      error: error => {
+  this.enviandoPreRegistro = false;
+
+  if (error instanceof HttpErrorResponse && error.status === 0) {
+    this.mostrarErrorPreRegistro(
+      'Tu registro ya fue creado, pero no fue posible confirmar ' +
+      'la carga de documentos. Verifica tu conexión a Internet. ' +
+      'No cierres ni recargues esta página.'
+    );
+
+    this.tituloResultadoPreRegistro =
+      'Carga de documentos no confirmada';
+
+    this.reintentoDocumentalDisponible = true;
+    return;
+  }
+
+  this.mostrarErrorPreRegistro(
+    this.obtenerMensajeErrorPreRegistro(error)
+  );
+},
     });
   }
 
@@ -2583,7 +2603,79 @@ this.guardarBorradorSilencioso();
     return '';
   }
 
-  cerrarModalResultadoPreRegistro(): void {
+  reintentoDocumentalDisponible = false;
+
+  reintentarCargaDocumental(): void {
+  if (this.enviandoPreRegistro || !this.reintentoDocumentalDisponible) {
+    return;
+  }
+
+  if (!this.prospectoCreado || !this.comprobanteAvance) {
+    this.mostrarErrorPreRegistro(
+      'No fue posible recuperar el registro existente. ' +
+      'No vuelvas a registrar el comercio.'
+    );
+    return;
+  }
+
+  const comprobante = this.comprobanteAvance;
+
+  const nodoId =
+    this.arbolNegocioForm.controls.nodoSeleccionado.value ||
+    this.arbolNegocioWizard[0]?.id;
+
+  const guid = this.guidsRegistrados[nodoId];
+
+  this.enviandoPreRegistro = true;
+
+  this.avanceService.consultar(comprobante).subscribe({
+    next: response => {
+      this.enviandoPreRegistro = false;
+
+      if (
+        response.success !== true ||
+        response.comercioCreado !== true ||
+        this.comprobanteAvance !== comprobante ||
+        !guid ||
+        response.guidsPorNodo?.[nodoId] !== guid ||
+        (this.arbolNegocioForm.controls.nodoSeleccionado.value ||
+          this.arbolNegocioWizard[0]?.id) !== nodoId
+      ) {
+        this.mostrarErrorPreRegistro(
+          'No fue posible confirmar el comercio registrado. ' +
+          'Los archivos seleccionados se conservan. ' +
+          'No se realizará otra alta.'
+        );
+        return;
+      }
+
+      this.cerrarModalResultadoPreRegistro();
+      this.finalizarRegistro();
+    },
+
+    error: error => {
+      this.enviandoPreRegistro = false;
+
+      this.mostrarErrorPreRegistro(
+        'No fue posible consultar el registro existente. ' +
+        'Los archivos seleccionados se conservan. ' +
+        'No se realizará otra alta.'
+      );
+
+      if (error instanceof HttpErrorResponse && error.status === 0) {
+        this.reintentoDocumentalDisponible = true;
+        this.tituloResultadoPreRegistro =
+          'Carga de documentos no confirmada';
+      }
+    }
+  });
+}
+
+cerrarModalResultadoPreRegistro(): void {
+  if (this.enviandoPreRegistro) return;
+
+  this.reintentoDocumentalDisponible = false;
+
     this.mostrarModalResultadoPreRegistro = false;
     this.tituloResultadoPreRegistro = '';
     this.mensajeResultadoPreRegistro = '';
@@ -2595,6 +2687,7 @@ this.guardarBorradorSilencioso();
   }
 
   private mostrarErrorPreRegistro(mensaje: string): void {
+    this.reintentoDocumentalDisponible = false;
     this.resultadoPreRegistroExitoso = false;
     this.finalizacionPendiente = false;
     this.errorEnvioPreRegistro = mensaje;
