@@ -26,31 +26,18 @@ describe('Selector de entidades de Operaciones Emisión', () => {
   it('carga entidades y conserva la cuenta al seleccionar', () => {
     const request = http.expectOne('/api/operaciones-emision/catalogo-entidades');
     expect(request.request.withCredentials).toBeTrue();
-    request.flush({ rows: [
-      { account: 'CUENTA-1', name: 'Entidad uno', type: '4', active: true },
-      { bundle: 'CUENTA-2', businessName: 'Entidad dos', type: 4, active: true },
-      { idSirio: 'SIRIO-3', name: 'Entidad tres', type: 4, active: true },
-      { account: 'INACTIVA', type: 4, active: false },
-      { bundle: 'SUCURSAL', bussinesName: 'Sucursal', type: 5, active: true },
-      { bundle: 'CAJA', bussinesName: 'Caja', type: 6, active: true },
-      { bundle: 'CAJA-INACTIVA', type: 6, active: false },
-      { bundle: 'ESTADO-CERO', type: 4, active: 0 },
-      { bundle: 'OTRO-ESTADO', type: 4, active: 2 },
-      { bundle: 'ESTADO-NUMERICO', type: 4, active: 1 },
-      { bundle: 'ESTADO-TEXTO', type: 4, active: '1' },
-      { bundle: 'TRUE-TEXTO', type: 4, active: 'true' },
-      { bundle: 'SIN-ESTADO', type: 4 },
-      { bundle: 'ESTADO-NULO', type: 4, active: null }
-    ] });
+    request.flush([
+      { idStatus: 100, idSirio: 'SUB145', account: 'com.sub.onsigna.interno', levelType: 3,
+        idNode: 65, name: 'Onsigna Interno', depth: 0 },
+      { account: 'otra.cuenta', name: 'Otra entidad' }
+    ]);
     fixture.detectChanges();
     const select = fixture.nativeElement.querySelector('select[formControlName="cuenta"]') as HTMLSelectElement;
-    expect(Array.from(select.options).map(option => option.value)).toEqual(['', 'CUENTA-1', 'CUENTA-2', 'SIRIO-3', 'SUCURSAL', 'CAJA']);
-    expect(select.options[2].textContent).toContain('Entidad dos');
-    expect(select.options[4].textContent).toContain('Sucursal');
-    expect(select.options[5].textContent).toContain('Caja');
-    select.value = 'CUENTA-2';
+    expect(Array.from(select.options).map(option => option.value)).toEqual(['', 'com.sub.onsigna.interno', 'otra.cuenta']);
+    expect(select.options[1].textContent?.trim()).toBe('Onsigna Interno');
+    select.value = 'com.sub.onsigna.interno';
     select.dispatchEvent(new Event('change'));
-    expect(fixture.componentInstance.formulario.getRawValue().cuenta).toBe('CUENTA-2');
+    expect(fixture.componentInstance.formulario.getRawValue().cuenta).toBe('com.sub.onsigna.interno');
     http.expectNone('/api/operaciones-emision/cuentas');
     http.expectNone('/api/operaciones-emision/cuentas-concentradoras');
   });

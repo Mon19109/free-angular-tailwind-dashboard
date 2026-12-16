@@ -3,7 +3,8 @@ import { HttpClient, HttpParams, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map, catchError, tap, switchMap } from 'rxjs/operators';
 import { environment } from '../environments/environments';
-import { EntidadEmision } from './entidades-emision.service';
+
+export interface EntidadOperacion { account?: string; name?: string; }
 //import { AuthService, UserSessionData } from '../services/auth.service';
 
 export interface FiltrosDetalleLiquidacion {
@@ -75,15 +76,14 @@ export class OperacionesEmisionService {
    * Obtiene la lista de cuentas del API
    */
 
-  obtenerCuentas(): Observable<EntidadEmision[]> {
+  obtenerCuentas(): Observable<EntidadOperacion[]> {
     return this.http.get<unknown>('/api/operaciones-emision/catalogo-entidades', {
       withCredentials: true
     }).pipe(map(response => {
       const data = response as { rows?: unknown; content?: unknown } | null;
       const lista = Array.isArray(response) ? response : data?.rows ?? data?.content;
       if (!Array.isArray(lista)) throw new Error('Formato de entidades no valido');
-      return lista.filter((item): item is EntidadEmision =>
-        !!item && [4, 5, 6].includes(Number(item.type)) && item.active === true);
+      return lista as EntidadOperacion[];
     }));
   }
 
