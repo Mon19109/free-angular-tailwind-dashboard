@@ -436,6 +436,22 @@
               (guardarBorrador)="guardarRevisionDocumentos()"
                           (finalizar)="continuarDesdeDocumentos()"
               (volver)="continuarSeccion('datos')" />
+              <div
+  *ngIf="seccion.id === 'documentos' && mostrarContinuarDocumentosPerfil12"
+  class="step-actions"
+  style="display: flex; justify-content: flex-end; margin-top: 20px;">
+
+  <button
+    type="button"
+    class="button primary"
+    [disabled]="!puedeContinuarDocumentosPerfil12"
+    (click)="continuarDocumentosPerfil12()">
+
+    Continuar
+    <i class="fa-solid fa-arrow-right"></i>
+
+  </button>
+</div>
           </div>
         </article>
 

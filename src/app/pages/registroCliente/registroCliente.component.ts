@@ -3454,6 +3454,52 @@ if (this.modoContextoBff) {
     return [];
   }
 
+  private get siguienteNodoDocumentosPerfil12(): NodoRegistro | undefined {
+  if (!this.esPerfil12 || !this.modoContextoBff) return undefined;
+
+  const nodos = this.nodosPlanos(this.arbolServicio);
+
+  const actual = nodos.findIndex(
+    nodo => nodo.id === this.nodoSeleccionado
+  );
+
+  if (actual < 0) return undefined;
+
+  return nodos.slice(actual + 1).find(
+    nodo => nodo.nivel !== 'caja'
+      && ![6, 7].includes(nodo.levelType ?? -1)
+  );
+}
+
+get mostrarContinuarDocumentosPerfil12(): boolean {
+  return !!this.siguienteNodoDocumentosPerfil12;
+}
+
+get puedeContinuarDocumentosPerfil12(): boolean {
+  return this.mostrarContinuarDocumentosPerfil12
+    && !this.procesandoRevisionDocumental
+    && !this.guardandoRevisionDocumentos
+    && !this.subiendoDocumento
+    && !this.cargandoDocumentosProspecto
+    && !this.cargandoCuentaComercio
+    && !this.renovandoContextoBff
+    && !this.contextoIrrecuperable
+    && !this.registrandoCliente
+    && !this.enviandoCredenciales
+    && this.consultandoFechaCatalogo !== this.claveActa;
+}
+
+continuarDocumentosPerfil12(): void {
+  if (!this.puedeContinuarDocumentosPerfil12) return;
+
+  const siguiente = this.siguienteNodoDocumentosPerfil12;
+
+  if (!siguiente) return;
+
+  this.abrirRutaNodo(this.arbolServicio, siguiente.id);
+  this.seleccionarNodo(siguiente);
+  this.continuarSeccion('documentos');
+}
   seleccionarSiguienteNodoArbol(conservarDocumentos = false): void {
     if (this.flujoRevisionBancaria) {
       const next = this.progresoMD?.nextRef;
