@@ -104,7 +104,7 @@
           <div class="mesa-switch" role="group" aria-label="Validación de documento">
             <button
               type="button"
-              [disabled]="soloConsulta || !permitirRevision"
+              [disabled]="soloConsulta || !permitirRevision || esCatalogoSoloConsulta(documento)"
               [class.active]="estadoDocumento(documento) === 'cumple'"
               (click)="validarDocumento(documento, 'cumple')">
               Válido
@@ -112,7 +112,7 @@
             <button
               type="button"
               class="off"
-              [disabled]="soloConsulta || !permitirRevision"
+              [disabled]="soloConsulta || !permitirRevision || esCatalogoSoloConsulta(documento)"
               [class.active]="estadoDocumento(documento) === 'no-cumple'"
               (click)="validarDocumento(documento, 'no-cumple')">
               No válido

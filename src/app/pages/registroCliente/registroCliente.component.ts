@@ -153,6 +153,7 @@ get esPerfilConsulta11(): boolean {
     && Number(this.sesionPortal.getSessionValue('idPerfil')) === 11;
 }
   get esPerfil12(): boolean { return Number(this.sesionPortal.getSessionValue('idPerfil')) === 12; }
+  get catalogoSoloConsultaPerfil10(): boolean { return this.modoContextoBff && Number(this.sesionPortal.getSessionValue('idPerfil')) === 10; }
   private permisosPerfil12: { nodo: string; upload: boolean; notes: boolean; date: boolean } | null = null;
   
   
@@ -3162,9 +3163,10 @@ if (this.modoContextoBff) {
 
   documentosNodoValidados(nodoId: string): boolean {
     if (nodoId === this.nodoSeleccionado && this.documentacionInicialExenta) return true;
-    const documentos = nodoId === this.nodoSeleccionado
+    let documentos = nodoId === this.nodoSeleccionado
       ? this.documentosProspecto
       : this.documentosProspectoPorNodo[nodoId] ?? [];
+    if (this.catalogoSoloConsultaPerfil10) documentos = documentos.filter(doc => !this.esCatalogoCostos(doc));
     if (this.modoContextoBff) {
       const confirmados = this.documentosConfirmadosBffPorNodo[nodoId];
       return !this.cargandoDocumentosProspecto && !this.errorDocumentosProspecto
@@ -3414,6 +3416,7 @@ if (this.modoContextoBff) {
   }
 
   private documentosValidadosParaRegistro(documentos: DocumentoProspectoApi[]): boolean {
+    if (this.catalogoSoloConsultaPerfil10) documentos = documentos.filter(doc => !this.esCatalogoCostos(doc));
     return documentos.length > 0 && documentos.every(documento => {
       const estado = this.estatusRevisionDocumento(documento);
       return estado === 'APPROVED';
@@ -3482,7 +3485,7 @@ if (this.modoContextoBff) {
     const cargados = new Set(this.documentosProspecto.map(documento =>
       this.documentoCatalogoDesdeProspecto(documento, this.nombreDocumentoDesdeProspecto(documento))?.numero
     ));
-    return this.documentos.filter(documento => (!this.esPerfil12 || documento.numero === 17) && !cargados.has(documento.numero)
+    return this.documentos.filter(documento => (!this.catalogoSoloConsultaPerfil10 || documento.numero !== 17) && (!this.esPerfil12 || documento.numero === 17) && !cargados.has(documento.numero)
       && (!this.modoContextoBff || documento.numero <= 14 || !!documentoAdicional(documento.numero)));
   }
 
@@ -3594,6 +3597,7 @@ if (this.modoContextoBff) {
     if (this.modoContextoBff) {
       if (!this.puedeRevisarDocumentosBff) return;
       const row = this.documentosProspecto.find(item => item['ref'] === documento.archivoId);
+      if (this.catalogoSoloConsultaPerfil10 && row && this.esCatalogoCostos(row)) return;
       if (!row || !['APPROVED', 'REJECTED'].includes(estado)) return;
       this.revisionesMDGuardadas.delete(this.claveActa);
       row.status = estado;
@@ -3747,7 +3751,7 @@ get catalogosConFecha(): string[] {
 }
 
 get puedeEditarFechaCatalogo(): boolean {
-  if (this.esPerfilConsulta11) return false;
+  if (this.esPerfilConsulta11 || this.catalogoSoloConsultaPerfil10) return false;
 
   return this.modoContextoBff
     && this.actaNodo === this.claveActa
@@ -3772,7 +3776,7 @@ get puedeEditarFechaCatalogo(): boolean {
   get mostrarCatalogoCostosPendiente(): boolean {
   const perfil = Number(this.sesionPortal.getSessionValue('idPerfil'));
 
-  return [10, 12].includes(perfil)
+  return perfil === 12
     && this.modoContextoBff
     && this.actaNodo === this.claveActa
     && this.actaStatus === 19
@@ -4102,7 +4106,8 @@ reintentarConsultaActa11(): void {
     const ref = this.contextoBff?.commerce.ref;
     const nodeRef = this.nodoSeleccionado;
     if (!ref || this.registrandoCliente || !this.puedeRevisarDocumentosBff) return;
-    const documents = this.documentosProspecto.map(doc => ({ ref: String(doc['ref'] ?? ''), status: this.estatusDocumentoParaEnvio(doc) }));
+    const documents = this.documentosProspecto.filter(doc => !this.catalogoSoloConsultaPerfil10 || !this.esCatalogoCostos(doc))
+      .map(doc => ({ ref: String(doc['ref'] ?? ''), status: this.estatusDocumentoParaEnvio(doc) }));
     if ((!documents.length && !this.esPerfilConsulta11) || documents.length > 100 || documents.some(doc => !doc.ref || !['APPROVED', 'REJECTED', 'IN_REVIEW'].includes(doc.status))) return;
     const notes = this.observacionesInternasMesaDigital.trim();
     if (notes.length > 4096) { this.mensajeObservacionesCliente = 'Las observaciones no deben superar 4096 caracteres.'; return; }

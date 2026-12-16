@@ -68,6 +68,10 @@ export class StepDocumentosComponent implements OnChanges {
   @Input() deshabilitarFinalizar = false;
   @Input() mensajeNotificacion = '';
   @Input() permitirEditarFechaCatalogo = false;
+  @Input() catalogoSoloConsulta = false;
+  esCatalogoSoloConsulta(documento: DocumentoRequerido): boolean {
+    return this.catalogoSoloConsulta && (documento.numero === 17 || this.catalogosConFecha.includes(documento.archivoId || ''));
+  }
   @Output() seleccionarArchivo = new EventEmitter<{ event: Event; documento: DocumentoRequerido }>();
   @Output() verArchivo = new EventEmitter<DocumentoRequerido>();
   @Output() validarArchivo = new EventEmitter<{ documento: DocumentoRequerido; estado: 'APPROVED' | 'REJECTED' }>();
@@ -133,22 +137,25 @@ export class StepDocumentosComponent implements OnChanges {
   }
 
   validacionesMesaDigital: Record<number, 'cumple' | 'no-cumple'> = {};
+  private get documentosRevisables(): DocumentoRequerido[] {
+    return this.documentos.filter(documento => !this.esCatalogoSoloConsulta(documento));
+  }
 
   get documentosValidados(): number {
-    return this.documentos.filter(documento => this.estadoDocumento(documento)).length;
+    return this.documentosRevisables.filter(documento => this.estadoDocumento(documento)).length;
   }
 
   get documentosAprobados(): number {
-    return this.documentos.filter(documento => this.estadoDocumento(documento) === 'cumple').length;
+    return this.documentosRevisables.filter(documento => this.estadoDocumento(documento) === 'cumple').length;
   }
 
   get documentosRechazados(): number {
-    return this.documentos.filter(documento => this.estadoDocumento(documento) === 'no-cumple').length;
+    return this.documentosRevisables.filter(documento => this.estadoDocumento(documento) === 'no-cumple').length;
   }
 
   get documentosSinValidar(): number {
-    if (this.estadoConsultaDocumentos !== null) return this.documentos.filter(documento => documento.estatusRevision === 'IN_REVIEW').length;
-    return Math.max(this.documentos.length - this.documentosValidados, 0);
+    if (this.estadoConsultaDocumentos !== null) return this.documentosRevisables.filter(documento => documento.estatusRevision === 'IN_REVIEW').length;
+    return Math.max(this.documentosRevisables.length - this.documentosValidados, 0);
   }
 
   get estadoGeneralMesaDigital(): string {
@@ -158,6 +165,7 @@ export class StepDocumentosComponent implements OnChanges {
   }
 
   validarDocumento(documento: DocumentoRequerido, estado: 'cumple' | 'no-cumple'): void {
+    if (this.esCatalogoSoloConsulta(documento)) return;
     if (!this.mostrarAccionesAdministrativas || this.soloConsulta || !this.permitirRevision) return;
     this.validacionesMesaDigital[documento.numero] = estado;
     this.validarArchivo.emit({
