@@ -10,7 +10,7 @@ export class UsuariosService {
   private readonly escritura = { withCredentials: true, headers: { 'X-Portal-Request': '1' } };
   constructor(private http: HttpClient) {}
   obtenerEntidades(): Observable<EntidadUsuario[]> {
-    return this.http.get<unknown>('/api/operaciones-emision/catalogo-entidades', { withCredentials: true }).pipe(map(response => {
+    return this.http.get<unknown>(`${this.url}/entidades`, this.escritura).pipe(map(response => {
       const data = response as { rows?: unknown; content?: unknown } | null;
       const lista = Array.isArray(response) ? response : data?.rows ?? data?.content;
       if (!Array.isArray(lista)) throw new Error('Formato de entidades no valido');
