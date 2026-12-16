@@ -71,15 +71,25 @@
         <p *ngIf="afiliacionRegistrada" class="afiliacion-registrada"><i class="fa-solid fa-circle-check"></i> Afiliación registrada</p>
         <div class="afiliacion-actions">
           <button *ngIf="nodoAplicableSeleccionado && !afiliacionRegistrada && !finalizado" type="button"
-            class="btn-actualizar" [class.accion-continuar]="hayOtrosPendientes" [class.accion-finalizar]="!hayOtrosPendientes"
+            class="btn-actualizar" 
+            [class.accion-continuar]="haySiguiente" [class.accion-finalizar]="!haySiguiente"
             [disabled]="!puedeGuardar" (click)="guardar()">
-            <i class="fa-solid" [ngClass]="hayOtrosPendientes ? 'fa-arrow-right' : 'fa-check'"></i>
-           {{ guardando ? 'Guardando afiliación...' : hayOtrosPendientes ? 'Guardar y continuar' : 'Guardar afiliación' }}
-          </button>
+           <i class="fa-solid" [ngClass]="haySiguiente ? 'fa-arrow-right' : 'fa-check'"></i>
+{{ guardando ? 'Guardando afiliación...' : haySiguiente ? 'Guardar y continuar' : 'Guardar afiliación' }}
+</button>
           <button *ngIf="afiliacionRegistrada && !finalizado" type="button" class="btn-actualizar accion-editar"
             [disabled]="!puedeGuardar" (click)="guardar()"><i class="fa-solid fa-pen"></i> Actualizar afiliación</button>
-          <button *ngIf="afiliacionRegistrada && haySiguiente && !finalizado" type="button" class="btn-actualizar accion-siguiente"
-            [disabled]="!puedeContinuar" (click)="siguiente()"><i class="fa-solid fa-arrow-right"></i> Siguiente</button>
+          
+          <button
+  *ngIf="afiliacionRegistrada && haySiguiente && !finalizado"
+  type="button"
+  class="btn-actualizar accion-siguiente"
+  [disabled]="!puedeContinuar"
+  (click)="siguiente()">
+  Continuar
+  <i class="fa-solid fa-arrow-right"></i>
+</button>
+
           <button type="button" class="btn-actualizar accion-volver" [disabled]="procesando || guardando || recuperandoContexto"
             (click)="volver()"><i class="fa-solid fa-arrow-left"></i> Volver</button>
         </div>

@@ -176,17 +176,32 @@ get puedeContinuar(): boolean {
     ]?.complete;
 }
 
-  get haySiguiente(): boolean { return !!this.progreso?.nodes.some(n => n.requiresAffiliation && !n.complete); }
-  siguiente(): void {
-    if (!this.puedeContinuar || !this.progreso) return;
-    const actual = this.nodosOrdenados.findIndex(n => n.ref === this.nodoSeleccionado);
-    const pendientes = this.progreso.nodes.filter(n => n.requiresAffiliation && !n.complete);
-    const destino = pendientes.find(n => n.index > actual) ?? pendientes[0];
-    if (destino) {
-      this.nodosColapsados.clear();
-      this.seleccionarNodo(this.nodosOrdenados[destino.index]);
-    }
+ get haySiguiente(): boolean {
+  const actual = this.nodosOrdenados.findIndex(
+    n => n.ref === this.nodoSeleccionado
+  );
+
+  return actual >= 0 && !!this.progreso?.nodes.some(
+    n => n.requiresAffiliation && n.index > actual
+  );
+}
+
+siguiente(): void {
+  if (!this.puedeContinuar || !this.progreso) return;
+
+  const actual = this.nodosOrdenados.findIndex(
+    n => n.ref === this.nodoSeleccionado
+  );
+
+  const destino = this.progreso.nodes.find(
+    n => n.requiresAffiliation && n.index > actual
+  );
+
+  if (destino) {
+    this.nodosColapsados.clear();
+    this.seleccionarNodo(this.nodosOrdenados[destino.index]);
   }
+}
   cerrarResultado(): void {
   const failed = this.resultado?.exito === false;
   this.resultado = null;
