@@ -40,11 +40,20 @@ describe('Contratos pantalla independiente',()=>{
   expect(c.aviso).toContain('No existe detalle legal');expect(c.puedeGuardar).toBeFalse();c.guardar();
   http.expectNone(r=>r.method==='POST'||r.method==='PUT');
  });
- it('cambia de nodo limpiando datos y sin consultar contratos de hijos; cancela respuesta tardía',()=>{
+ it('consulta la sucursal seleccionada y cancela la respuesta tardía del padre',()=>{
   const pending=http.expectOne(url);c.seleccionarNodo(c.arbol[0].hijos[0]);
   expect(pending.cancelled).toBeTrue();expect(c.nombreNodo).toBe('Sucursal');expect(c.campos.dispatchDate1).toBeNull();
-  expect(c.autorizado).toBeFalse();http.expectNone(r=>r.url.includes(child+'/contrato'));
+  expect(c.autorizado).toBeFalse();
+  http.expectOne(`/api/comercios/${ref}/nodos/${child}/contrato`).flush(response());
+  expect(c.autorizado).toBeTrue();
   c.seleccionarNodo(c.arbol[0]);http.expectOne(url).flush(response());expect(c.campos.dispatchDate1).toBe('2026-06-13');
+ });
+ for(const levelType of [6,7])it(`nivel ${levelType} no consulta ni guarda contratos`,()=>{
+  http.expectOne(url).flush(response());
+  c.seleccionarNodo({...c.arbol[0].hijos[0],levelType});
+  expect(c.campos.dispatchDate1).toBeNull();expect(c.autorizado).toBeFalse();
+  c.campos.observations='Intento';c.guardar();expect(c.puedeGuardar).toBeFalse();
+  http.expectNone(r=>r.url.endsWith('/contrato'));
  });
  it('error GET no se presenta como registro inexistente',()=>{
   http.expectOne(url).flush({}, {status:503,statusText:'Error'});

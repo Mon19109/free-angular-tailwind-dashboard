@@ -4,16 +4,19 @@ import { EMPTY, of } from 'rxjs';
 import { DashboardPreregistroClientesComponent } from './dashboardPreregistroClientes.component';
 
 describe('Dashboard: siete etapas con accesos 36',()=>{
- it('acción contractual exige perfil autorizado, estatus 19 y contract estrictamente false',()=>{
+ it('acción contractual exige perfil 13, nivel permitido, estatus 19 y contract booleano',()=>{
   TestBed.configureTestingModule({providers:[{provide:SessionRefreshService,useValue:{renovada$:EMPTY}}]});
-  let profile='12';const router={navigate:jasmine.createSpy()};
-  const auth={hasValidSession:()=>true,getSessionValue:()=>profile};
+  let profile='13', session=true;const router={navigate:jasmine.createSpy()};
+  const auth={hasValidSession:()=>session,getSessionValue:()=>profile};
   const c:any=TestBed.runInInjectionContext(()=>new DashboardPreregistroClientesComponent(router as any,{buscarComercios:()=>of({success:true,commerces:[]})} as any,{} as any,auth as any));
-  for(const p of ['10','12','11','1'])for(const status of ['19','PENDIENTE AUTORIZACIÓN CORE','34'])for(const contract of [false,true,null]){
-   profile=p;const row={ref:'root',statusOriginal:status,contract,affiliation:true};
-   expect(c.puedeRegistrarContrato(row)).toBe(['10','12'].includes(p)&&status!=='34'&&contract===false);
+  for(const p of ['13','10','12','11','1'])for(const status of ['19','PENDIENTE AUTORIZACIÓN CORE','34'])for(const contract of [false,true,null])for(const nivel of ['3','4','5','6','7','Subafiliado','Entidad','Sucursal','Caja','Operador',undefined]){
+   profile=p;const row={ref:'root',statusOriginal:status,contract,nivel,nombreComercial:'Entidad',affiliation:true};
+   expect(c.puedeRegistrarContrato(row)).toBe(p==='13'&&status!=='34'&&typeof contract==='boolean'&&['3','4','5','Subafiliado','Entidad','Sucursal'].includes(nivel as string));
   }
-  profile='12';c.ejecutarAccion('registroContrato',{ref:'root',statusOriginal:'19',contract:false,affiliation:false});
+  profile='13';const row={ref:'root',nivel:'Entidad',statusOriginal:'19',contract:false,affiliation:false};
+  expect(c.puedeRegistrarContrato({...row,ref:undefined})).toBeFalse();
+  session=false;expect(c.puedeRegistrarContrato(row)).toBeFalse();session=true;
+  c.ejecutarAccion('registroContrato',row);
   expect(router.navigate).toHaveBeenCalledWith(['/registro_contrato'],{queryParams:{ref:'root'}});
   expect(c.esPendienteAutorizacionCore('19')).toBeTrue();
  });
