@@ -31,6 +31,16 @@ describe('Transacciones Adquirencia: sesion del servidor', () => {
       http.expectOne(`/api/transacciones-adquirencia/${path}/nodo%2Fseleccionado`).flush([]);
     });
   }
+  it('solicita el ticket a la ruta registrada en el BFF', () => {
+    const ticket = { terminalId: 'T1', rrcext: '', authorizationNumber: '', authorizationId: '123', user: '', context: 'C1' };
+    service.verTicket(ticket).subscribe();
+    const req = http.expectOne('/api/transacciones-adquirencia/ticket');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual(ticket);
+    expect(req.request.withCredentials).toBeTrue();
+    req.flush({ voucher: 'fixture' });
+  });
+
   it('descarga las paginas por peticiones separadas y emite el listado completo una sola vez', () => {
     let result: any;
     let emissions = 0;
