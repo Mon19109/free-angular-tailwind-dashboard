@@ -169,6 +169,6 @@ export class TransaccionesAdquirenciaService {
      );
    });
  }
- verTicket(data:TicketRequest):Observable<TicketResponse>{return this.http.post<TicketResponse>(`${this.base}/ticket`,data,this.requestOptions);}
+ verTicket(data:TicketRequest):Observable<TicketResponse>{return this.http.post<TicketResponse>(`${this.base}/voucher`,data,this.requestOptions);}
  
 }
