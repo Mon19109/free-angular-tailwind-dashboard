@@ -55,23 +55,35 @@ export class RegistroContratoComponent implements OnInit {
     if (!this.referencia || this.procesando || this.guardando) return;
     this.procesando = true; this.textoCarga = 'Consultando árbol del comercio...';
     this.refresh.esperarRenovacion().pipe(switchMap(() => this.api.arbol(this.referencia)), takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: response => { this.procesando = false; this.construir(response.tree); this.cambiarNodo(this.nodos[0]); },
+      next: response => {
+        this.procesando = false; this.construir(response.tree);
+        const inicial = this.nodos.find(node => this.nodoAplicable(node));
+        if (inicial) this.cambiarNodo(inicial);
+        else {
+          this.consulta?.unsubscribe(); ++this.generacion;
+          this.nodoSeleccionado = ''; this.nombreNodo = ''; this.autorizado = false;
+          this.campos = vacio(); this.revision = ''; this.capturaConfirmada = '';
+          this.aviso = 'No hay nodos autorizados para registrar contratos en este árbol.';
+        }
+      },
       error: () => { this.procesando = false; this.error('No fue posible consultar el árbol autorizado. Vuelve al Dashboard.'); }
     });
   }
   get cambiosPendientes(): boolean { return !!this.capturaConfirmada && JSON.stringify(this.campos) !== this.capturaConfirmada; }
-  get puedeGuardar(): boolean { return this.autorizado && !this.procesando && !this.guardando && !this.recuperando && !this.errorContexto && this.cambiosPendientes; }
+  nodoAplicable(node: Nodo): boolean { return [4,5].includes(node.levelType) || (node.levelType === 3 && node.depth === 0); }
+  get mostrarFormulario(): boolean { return this.nodos.some(node => node.ref === this.nodoSeleccionado && this.nodoAplicable(node)); }
+  get puedeGuardar(): boolean { return this.mostrarFormulario && this.autorizado && !this.procesando && !this.guardando && !this.recuperando && !this.errorContexto && this.cambiosPendientes; }
   seleccionarNodo(nodo: Nodo): void {
-    if (this.guardando || this.recuperando || this.errorContexto || nodo.ref === this.nodoSeleccionado) return;
+    if (!this.nodoAplicable(nodo) || this.guardando || this.recuperando || this.errorContexto || nodo.ref === this.nodoSeleccionado) return;
     if (this.cambiosPendientes) { this.nodoPendiente = nodo; return; }
     this.cambiarNodo(nodo);
   }
   confirmarCambio(): void { const node = this.nodoPendiente; this.nodoPendiente = null; if (node) this.cambiarNodo(node); else if (this.salidaPendiente) void this.router.navigate(['/dashboard_preregistro_clientes']); }
   private cambiarNodo(node: Nodo): void {
+    if (!this.nodoAplicable(node)) return;
     this.consulta?.unsubscribe(); const generation = ++this.generacion;
     this.nodoSeleccionado = node.ref; this.nombreNodo = node.name || 'Nombre no disponible';
     this.campos = vacio(); this.revision = ''; this.capturaConfirmada = ''; this.autorizado = false; this.aviso = ''; this.procesando = false;
-    if (!([4,5].includes(node.levelType) || (node.levelType === 3 && node.depth === 0))) { this.aviso = 'El registro de contratos está autorizado para subafiliados raíz, entidades y sucursales.'; return; }
     this.procesando = true; this.textoCarga = 'Consultando información del contrato...';
     this.consulta = this.refresh.esperarRenovacion().pipe(switchMap(() => this.api.consultar(this.referencia, node.ref)),
       takeUntilDestroyed(this.destroyRef), finalize(() => { if (generation === this.generacion) { this.procesando = false; this.recuperarContexto(); } })).subscribe({

@@ -11,7 +11,7 @@
     </aside>
     <section class="afiliacion-section">
       <div class="section-heading"><h3>Registro de Envío de Contratos - {{ nombreNodo }}</h3><p>{{ nombreComercio }}</p></div>
-      <div class="afiliacion-grid">
+      <div class="afiliacion-grid" *ngIf="mostrarFormulario">
         <div class="campo" *ngFor="let fecha of fechas">
           <app-date-picker [id]="fecha.key" [label]="fecha.label" locale="es" [enableTime]="false" dateFormat="Y-m-d" placeholder="AAAA-MM-DD"
             [defaultDate]="campos[fecha.key] || []" [disabled]="!autorizado || procesando || guardando || recuperando || errorContexto"
@@ -26,8 +26,8 @@
       <div class="afiliacion-actions">
         <button type="button" class="btn-actualizar accion-volver" [disabled]="procesando || guardando || recuperando" (click)="volver()"><i class="fa-solid fa-arrow-left"></i> Volver</button>
         <button *ngIf="errorContexto" type="button" class="btn-actualizar" [disabled]="recuperando" (click)="recuperarContexto()">Reintentar contexto</button>
-        <button *ngIf="!autorizado" type="button" class="btn-actualizar" [disabled]="procesando || guardando || errorContexto" (click)="consultarDeNuevo()">Consultar nuevamente</button>
-        <button type="button" class="btn-actualizar accion-editar" [disabled]="!puedeGuardar" (click)="guardar()"><i class="fa-solid fa-pen"></i> {{ guardando ? 'Actualizando datos...' : 'Actualizar datos' }}</button>
+        <button *ngIf="mostrarFormulario && !autorizado" type="button" class="btn-actualizar" [disabled]="procesando || guardando || errorContexto" (click)="consultarDeNuevo()">Consultar nuevamente</button>
+        <button *ngIf="mostrarFormulario" type="button" class="btn-actualizar accion-editar" [disabled]="!puedeGuardar" (click)="guardar()"><i class="fa-solid fa-pen"></i> {{ guardando ? 'Actualizando datos...' : 'Actualizar datos' }}</button>
       </div>
     </section>
   </div>
@@ -48,7 +48,7 @@
   <div class="tree-row" [class.leaf-row]="!nodo.hijos.length">
     <button type="button" class="tree-toggle" *ngIf="nodo.hijos.length" (click)="alternarNodo(nodo.ref)" [attr.aria-expanded]="!nodosColapsados.has(nodo.ref)" [attr.aria-label]="'Expandir o contraer ' + nodo.name"><i class="fa-solid" [ngClass]="nodosColapsados.has(nodo.ref) ? 'fa-chevron-right' : 'fa-chevron-down'"></i></button>
     <button type="button" class="tree-node" [class.selected]="nodoSeleccionado === nodo.ref" [class.leaf]="!nodo.hijos.length" [attr.aria-current]="nodoSeleccionado === nodo.ref ? 'true' : null"
-      [disabled]="guardando || recuperando || errorContexto" (click)="seleccionarNodo(nodo)">
+      [disabled]="!nodoAplicable(nodo) || guardando || recuperando || errorContexto" (click)="seleccionarNodo(nodo)">
       <i class="fa-solid" [ngClass]="nodo.levelType === 6 ? 'fa-cash-register' : 'fa-folder'"></i><span>{{ nivelNodo(nodo) }} - {{ nodo.name || 'Nombre no disponible' }}<small *ngIf="[6,7].includes(nodo.levelType)"> — No aplica registro de contrato</small></span>
     </button>
   </div>

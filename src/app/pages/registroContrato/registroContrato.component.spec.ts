@@ -50,9 +50,37 @@ describe('Contratos pantalla independiente',()=>{
  });
  for(const levelType of [6,7])it(`nivel ${levelType} no consulta ni guarda contratos`,()=>{
   http.expectOne(url).flush(response());
+  c.campos.observations='Captura pendiente';
   c.seleccionarNodo({...c.arbol[0].hijos[0],levelType});
-  expect(c.campos.dispatchDate1).toBeNull();expect(c.autorizado).toBeFalse();
-  c.campos.observations='Intento';c.guardar();expect(c.puedeGuardar).toBeFalse();
+  expect(c.nodoSeleccionado).toBe(ref);expect(c.nodoPendiente).toBeNull();
+  expect(c.campos.observations).toBe('Captura pendiente');
+  http.expectNone(r=>r.url.endsWith('/contrato'));
+ });
+ for(const levelType of [6,7])it(`árbol de nivel ${levelType} conserva jerarquía sin selección ni formulario`,()=>{
+  http.expectOne(url).flush(response());
+  const fixture=TestBed.createComponent(RegistroContratoComponent);fixture.detectChanges();
+  http.expectOne(`/api/comercios/${ref}/arbol`).flush({success:true,tree:[{ref,name:'No aplicable',levelType,depth:0,status:19}]});
+  fixture.detectChanges();const instance=fixture.componentInstance, element:HTMLElement=fixture.nativeElement;
+  expect(instance.nodoSeleccionado).toBe('');expect(instance.mostrarFormulario).toBeFalse();
+  expect(element.querySelector('app-date-picker')).toBeNull();
+  expect((element.querySelector('.tree-node') as HTMLButtonElement).disabled).toBeTrue();
+  (element.querySelector('.tree-node') as HTMLButtonElement).click();
+  instance.guardar();instance.consultarDeNuevo();
+  expect(element.textContent).toContain('No aplica registro de contrato');
+  http.expectNone(r=>r.url.endsWith('/contrato'));
+ });
+ it('cajas y operadores visibles no cambian la selección autorizada mediante click',()=>{
+  http.expectOne(url).flush(response());
+  const fixture=TestBed.createComponent(RegistroContratoComponent);fixture.detectChanges();
+  http.expectOne(`/api/comercios/${ref}/arbol`).flush({success:true,tree:[
+   {ref,name:'Padre',levelType:3,depth:0,status:19},
+   {ref:child,name:'Caja',levelType:6,depth:1,status:19},
+   {ref:'operador',name:'Operador',levelType:7,depth:2,status:19}]});
+  http.expectOne(url).flush(response());fixture.detectChanges();
+  const buttons=Array.from(fixture.nativeElement.querySelectorAll('.tree-node')) as HTMLButtonElement[];
+  expect(buttons.map(b=>b.disabled)).toEqual([false,true,true]);
+  buttons[1].click();buttons[2].click();
+  expect(fixture.componentInstance.nodoSeleccionado).toBe(ref);
   http.expectNone(r=>r.url.endsWith('/contrato'));
  });
  it('error GET no se presenta como registro inexistente',()=>{
