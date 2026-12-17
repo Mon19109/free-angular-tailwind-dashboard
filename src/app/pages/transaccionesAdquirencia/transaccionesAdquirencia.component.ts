@@ -895,8 +895,8 @@ export class TransaccionesAdquirenciaComponent implements OnInit, AfterViewInit 
   }
   
   verTicket(transaccion: Transaccion) {
-    if (this.normalizarTexto(transaccion.status) !== 'aprobada') {
-      this.mostrarErrorTicket();
+    if (!this.esEstatusAprobado(transaccion)) {
+      this.mostrarErrorTicket('El ticket solo está disponible para transacciones aprobadas.');
       return;
     }
 
@@ -924,13 +924,18 @@ export class TransaccionesAdquirenciaComponent implements OnInit, AfterViewInit 
       error: (err) => {
         console.error('Error al consultar el ticket:', err);
         ventanaTicket.close();
-        this.mostrarErrorTicket();
+        const mensaje = err?.status === 403
+          ? 'No fue posible validar el ticket. Vuelve a consultar las transacciones e intenta nuevamente.'
+          : err?.status === 400 && err?.error?.code === 'ADQUIRENCIA_TICKET_OPERATION_REQUIRED'
+            ? 'La transacción no contiene el identificador necesario para consultar el ticket.'
+            : 'No fue posible obtener el ticket. Intenta nuevamente.';
+        this.mostrarErrorTicket(mensaje);
       }
     });
   }
 
-  private mostrarErrorTicket(): void {
-    this.errorMessage.set('No fue posible obtener el ticket');
+  private mostrarErrorTicket(mensaje = 'No fue posible obtener el ticket'): void {
+    this.errorMessage.set(mensaje);
     this.zonaMensajes?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 

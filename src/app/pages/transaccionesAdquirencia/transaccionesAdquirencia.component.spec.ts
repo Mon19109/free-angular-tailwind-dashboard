@@ -11,7 +11,7 @@ describe('Filtros de Transacciones Adquirencia', () => {
   beforeEach(() => {
     service = jasmine.createSpyObj('TransaccionesAdquirenciaService', [
       'getSubafiliados', 'getSubafiliadoById', 'getEntidades', 'getSucursales', 'getCajas',
-      'getOperaciones', 'getEstadosTransaccion', 'buscarTransacciones'
+      'getOperaciones', 'getEstadosTransaccion', 'buscarTransacciones', 'verTicket'
     ]);
     service.getSubafiliados.and.returnValue(of([]));
     service.getSubafiliadoById.and.returnValue(of([]));
@@ -23,6 +23,26 @@ describe('Filtros de Transacciones Adquirencia', () => {
       { provide: AuthService, useValue: { getSessionValue: () => null } }] });
     component = TestBed.runInInjectionContext(() => new TransaccionesAdquirenciaComponent());
     component.rolId = '2';
+  });
+
+  it('consulta el ticket para el estado aprobado reconocido en la tabla', () => {
+    const ventana = { document: { title: '', body: { textContent: '' } }, location: { href: '' }, close: jasmine.createSpy('close') };
+    spyOn(window, 'open').and.returnValue(ventana as unknown as Window);
+    service.verTicket.and.returnValue(of({ url: 'https://ticket.example.invalid/documento' }));
+    component.verTicket({ idOperation: 123, status: 'APROBADO' } as any);
+    expect(service.verTicket).toHaveBeenCalled();
+    expect(ventana.location.href).toBe('https://ticket.example.invalid/documento');
+  });
+
+  it('explica cuando la operacion no esta aprobada o su autorizacion caduco', () => {
+    component.verTicket({ status: 'RECHAZADA' } as any);
+    expect(component.errorMessage()).toContain('transacciones aprobadas');
+    const ventana = { document: { title: '', body: { textContent: '' } }, close: jasmine.createSpy('close') };
+    spyOn(window, 'open').and.returnValue(ventana as unknown as Window);
+    service.verTicket.and.returnValue(throwError(() => ({ status: 403 })));
+    component.verTicket({ idOperation: 123, statusDescription: 'Aprobada' } as any);
+    expect(ventana.close).toHaveBeenCalled();
+    expect(component.errorMessage()).toContain('Vuelve a consultar');
   });
 
   it('consulta los cinco servicios al iniciar y conserva el subafiliado de la sesion', () => {
