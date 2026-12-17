@@ -56,6 +56,7 @@ private readonly titulosPaginas: Record<string, string> = {
   consulta_comercios: 'Consulta de Comercios',
   dashboard_preregistro_clientes: 'Dashboard Preregistro Clientes',
   registro_afiliacion: 'Registro Afiliación',
+  registro_contrato: 'REGISTRO DE ENVÍO DE CONTRATOS',
   agregar_nivel_comercio: 'Agregar Nivel a Comercio Existente',
   registro_cliente: 'Registro de Cliente / Comercio',
   // futuros módulos
