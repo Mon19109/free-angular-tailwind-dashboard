@@ -1,3 +1,139 @@
-.contrato-observaciones { grid-column: 1 / -1; }
-.contrato-observaciones textarea { width: 100%; min-height: 110px; padding: 12px; border: 1px solid var(--border-color, #d1d5db); border-radius: 8px; background: transparent; color: inherit; }
-:host-context(.dark) .contrato-observaciones textarea { border-color: #374151; color: #f3f4f6; }
+.contrato-observaciones {
+  grid-column: 1 / -1;
+}
+
+.contrato-observaciones textarea {
+  width: 100%;
+  min-height: 110px;
+  padding: 12px;
+  border: 1px solid var(--border-color, #d1d5db);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+}
+
+:host-context(.dark) .contrato-observaciones textarea {
+  border-color: #374151;
+  color: #f3f4f6;
+}
+
+.contrato-observaciones textarea:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* REGISTRAR FECHA - TEMA CLARO */
+
+:host .afiliacion-actions .accion-registrar-contrato {
+  background: linear-gradient(90deg, #344c68, #243247);
+  color: #ffffff;
+  border: 1px solid #344c68;
+  box-shadow: 0 8px 20px rgba(35, 50, 77, 0.15);
+  transition: all 0.2s ease;
+}
+
+:host .afiliacion-actions .accion-registrar-contrato:hover:not(:disabled) {
+  background: linear-gradient(90deg, #293e57, #1c293c);
+}
+
+/* REGISTRAR FECHA - TEMA OSCURO */
+
+:host-context(.dark) .afiliacion-actions .accion-registrar-contrato {
+  background: #d5a643;
+  color: #20180a;
+  border: 1px solid #d5a643;
+  box-shadow: none;
+}
+
+:host-context(.dark) .afiliacion-actions .accion-registrar-contrato:hover:not(:disabled) {
+  background: #e4b853;
+  border-color: #e4b853;
+}
+
+/* SIGUIENTE - TEMA CLARO */
+
+:host .afiliacion-actions .accion-siguiente-contrato {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: #f8d877;
+  color: #111827;
+  border: 1px solid #d5a643;
+  box-shadow: none;
+  transition: all 0.2s ease;
+}
+
+:host .afiliacion-actions .accion-siguiente-contrato:hover:not(:disabled) {
+  background: #efc85c;
+}
+
+/* SIGUIENTE - TEMA OSCURO */
+
+:host-context(.dark) .afiliacion-actions .accion-siguiente-contrato {
+  background: transparent;
+  color: #e2e8f0;
+  border: 1px solid #94a3b8;
+  box-shadow: none;
+}
+
+:host-context(.dark) .afiliacion-actions .accion-siguiente-contrato:hover:not(:disabled) {
+  background: #263244;
+  border-color: #cbd5e1;
+}
+
+/* CONSULTAR NUEVAMENTE */
+
+:host .afiliacion-actions .accion-consultar-contrato {
+  background: transparent;
+  color: #344c68;
+  border: 1px solid #94a3b8;
+  box-shadow: none;
+}
+
+:host-context(.dark) .afiliacion-actions .accion-consultar-contrato {
+  color: #e2e8f0;
+  border-color: #64748b;
+}
+
+/* BOTONES DESHABILITADOS - TEMA CLARO */
+
+:host .afiliacion-actions .accion-registrar-contrato:disabled,
+:host .afiliacion-actions .accion-siguiente-contrato:disabled {
+  background: #e5e7eb;
+  color: #9ca3af;
+  border: 1px solid #d1d5db;
+  box-shadow: none;
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+/* BOTONES DESHABILITADOS - TEMA OSCURO */
+
+:host-context(.dark) .afiliacion-actions .accion-registrar-contrato:disabled,
+:host-context(.dark) .afiliacion-actions .accion-siguiente-contrato:disabled {
+  background: #1f2937;
+  color: #6b7280;
+  border-color: #374151;
+  box-shadow: none;
+  opacity: 1;
+}
+
+/* ACCESIBILIDAD */
+
+:host .afiliacion-actions button:focus-visible {
+  outline: 2px solid #344c68;
+  outline-offset: 3px;
+}
+
+:host-context(.dark) .afiliacion-actions button:focus-visible {
+  outline-color: #d5a643;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 640px) {
+  :host .afiliacion-actions > button {
+    flex: 1 1 100%;
+  }
+}
