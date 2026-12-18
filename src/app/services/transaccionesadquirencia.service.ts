@@ -73,7 +73,7 @@ export interface TicketRequest {
   context: string | number;
 }
 
-export interface TicketResponse {
+export interface TicketPayload {
   success?: boolean;
   voucher?: string;
   mimeType?: string;
@@ -83,8 +83,11 @@ export interface TicketResponse {
   voucherUrl?: string;
   data?: {
     url?: string;
+    voucher?: string;
   };
 }
+
+export type TicketResponse = TicketPayload | string;
 
 export interface Subafiliado {
   idContext: number;

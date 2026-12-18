@@ -25,23 +25,32 @@ describe('Filtros de Transacciones Adquirencia', () => {
     component.rolId = '2';
   });
 
-  it('consulta el ticket para el estado aprobado reconocido en la tabla', () => {
-    const ventana = { document: { title: '', body: { textContent: '' } }, location: { href: '' }, close: jasmine.createSpy('close') };
-    spyOn(window, 'open').and.returnValue(ventana as unknown as Window);
-    service.verTicket.and.returnValue(of({ url: 'https://ticket.example.invalid/documento' }));
-    component.verTicket({ idOperation: 123, status: 'APROBADO', contextID: 99, context: 42, terminalID: 77, terminalId: 30 } as any);
+  it('descarga el Base64 del ticket como PDF', () => {
+    const pdf = btoa('%PDF-1.7\nfixture');
+    service.verTicket.and.returnValue(of({ voucher: pdf }));
+    const blobUrl = spyOn(URL, 'createObjectURL').and.returnValue('blob:ticket');
+    spyOn(window, 'setTimeout').and.returnValue(1);
+    const click = spyOn(HTMLAnchorElement.prototype, 'click');
+    component.verTicket({ idOperation: 123, status: 'APROBADO', contextID: 99, terminalID: 77 } as any);
     expect(service.verTicket).toHaveBeenCalledWith(jasmine.objectContaining({ context: 99, terminalId: 77 }));
-    expect(ventana.location.href).toBe('https://ticket.example.invalid/documento');
+    expect(blobUrl).toHaveBeenCalled();
+    expect((blobUrl.calls.mostRecent().args[0] as Blob).type).toBe('application/pdf');
+    expect(click).toHaveBeenCalled();
+  });
+
+  it('rechaza un contenido que no sea PDF', () => {
+    service.verTicket.and.returnValue(of({ voucher: btoa('no es pdf') }));
+    const blobUrl = spyOn(URL, 'createObjectURL');
+    component.verTicket({ idOperation: 123, status: 'APROBADO' } as any);
+    expect(blobUrl).not.toHaveBeenCalled();
+    expect(component.errorMessage()).toContain('inválido');
   });
 
   it('explica cuando la operacion no esta aprobada o su autorizacion caduco', () => {
     component.verTicket({ status: 'RECHAZADA' } as any);
     expect(component.errorMessage()).toContain('transacciones aprobadas');
-    const ventana = { document: { title: '', body: { textContent: '' } }, close: jasmine.createSpy('close') };
-    spyOn(window, 'open').and.returnValue(ventana as unknown as Window);
     service.verTicket.and.returnValue(throwError(() => ({ status: 403 })));
     component.verTicket({ idOperation: 123, statusDescription: 'Aprobada' } as any);
-    expect(ventana.close).toHaveBeenCalled();
     expect(component.errorMessage()).toContain('Vuelve a consultar');
   });
 

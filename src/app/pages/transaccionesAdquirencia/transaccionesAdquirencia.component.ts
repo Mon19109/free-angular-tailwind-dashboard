@@ -909,21 +909,11 @@ export class TransaccionesAdquirenciaComponent implements OnInit, AfterViewInit 
       context: transaccion.contextID ?? transaccion.context ?? transaccion.idContext ?? this.sessionAuth.getSessionValue('idContext') ?? ''
     };
 
-    const ventanaTicket = window.open('', '_blank');
-
-    if (!ventanaTicket) {
-      this.errorMessage.set('El navegador bloqueó la ventana del ticket. Habilita las ventanas emergentes e inténtalo nuevamente.');
-      return;
-    }
-
-    ventanaTicket.document.title = 'Ticket';
-    ventanaTicket.document.body.textContent = 'Cargando ticket...';
-
+    this.errorMessage.set('');
     this.transaccionesAdquirenciaService.verTicket(ticketRequest).subscribe({
-      next: (respuesta) => this.abrirRespuestaTicket(ventanaTicket, respuesta),
-      error: (err) => {
+      next: respuesta => this.descargarRespuestaTicket(respuesta),
+      error: err => {
         console.error('Error al consultar el ticket:', err);
-        ventanaTicket.close();
         const mensaje = err?.status === 403
           ? 'No fue posible validar el ticket. Vuelve a consultar las transacciones e intenta nuevamente.'
           : err?.status === 400 && err?.error?.code === 'ADQUIRENCIA_TICKET_OPERATION_REQUIRED'
@@ -939,87 +929,35 @@ export class TransaccionesAdquirenciaComponent implements OnInit, AfterViewInit 
     this.zonaMensajes?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  private abrirRespuestaTicket(ventanaTicket: Window, respuesta: TicketResponse): void {
-    if (respuesta?.voucher) {
-      const voucherBase64 = this.convertirVoucherABase64(respuesta.voucher);
-      const mimeType = respuesta.mimeType || respuesta.contentType || 'application/pdf';
-      const urlVoucher = URL.createObjectURL(this.base64ABlob(voucherBase64, mimeType));
-      ventanaTicket.location.href = urlVoucher;
-      window.setTimeout(() => URL.revokeObjectURL(urlVoucher), 60_000);
+  private descargarRespuestaTicket(respuesta: TicketResponse): void {
+    const voucher = typeof respuesta === 'string' ? respuesta : respuesta?.voucher ?? respuesta?.data?.voucher;
+    if (typeof voucher !== 'string' || !voucher.trim()) {
+      this.mostrarErrorTicket('El servicio no devolvió un ticket PDF.');
       return;
     }
 
-    const url = respuesta?.url || respuesta?.ticketUrl || respuesta?.voucherUrl || respuesta?.data?.url;
-    if (url) {
-      ventanaTicket.location.href = url;
-      return;
-    }
-
-    ventanaTicket.close();
-    this.mostrarErrorTicket();
-  }
-
-  private convertirVoucherABase64(voucher: unknown): string {
-    if (typeof voucher === 'string') {
-      const contenido = voucher.trim();
-      const dataUrl = contenido.match(/^data:[^;]+;base64,(.+)$/i);
-      if (dataUrl) return dataUrl[1];
-
-      try {
-        const contenidoDecodificado = atob(contenido);
-        if (contenidoDecodificado.startsWith('%PDF')) return contenido;
-      } catch {
-        // El contenido todavía no está codificado en Base64.
+    try {
+      const base64 = voucher.trim().replace(/^data:application\/pdf;base64,/i, '').replace(/\s/g, '');
+      const binario = atob(base64);
+      if (!binario.startsWith('%PDF-')) throw new Error('PDF invalido');
+      const bytes = new Uint8Array(binario.length);
+      for (let i = 0; i < binario.length; i++) bytes[i] = binario.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+      const enlace = document.createElement('a');
+      enlace.href = url;
+      enlace.download = 'ticket.pdf';
+      enlace.style.display = 'none';
+      document.body.appendChild(enlace);
+      try { enlace.click(); }
+      finally {
+        enlace.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
       }
-
-      return this.bytesABase64(new TextEncoder().encode(voucher));
+    } catch {
+      this.mostrarErrorTicket('El servicio devolvió un ticket PDF inválido.');
     }
-
-    if (voucher instanceof ArrayBuffer) {
-      return this.bytesABase64(new Uint8Array(voucher));
-    }
-
-    if (Array.isArray(voucher)) {
-      return this.bytesABase64(new Uint8Array(voucher));
-    }
-
-    if (voucher && typeof voucher === 'object' && Array.isArray((voucher as { data?: unknown }).data)) {
-      return this.bytesABase64(new Uint8Array((voucher as { data: number[] }).data));
-    }
-
-    return this.bytesABase64(new TextEncoder().encode(JSON.stringify(voucher ?? '')));
   }
 
-  private bytesABase64(bytes: Uint8Array): string {
-    const chunkSize = 0x8000;
-    let contenidoBinario = '';
-
-    for (let index = 0; index < bytes.length; index += chunkSize) {
-      contenidoBinario += String.fromCharCode(...bytes.subarray(index, index + chunkSize));
-    }
-
-    return btoa(contenidoBinario);
-  }
-
-  private base64ABlob(base64: string, mimeType: string): Blob {
-    const contenidoBinario = atob(base64);
-    const chunkSize = 0x8000;
-    const partes: ArrayBuffer[] = [];
-
-    for (let offset = 0; offset < contenidoBinario.length; offset += chunkSize) {
-      const segmento = contenidoBinario.slice(offset, offset + chunkSize);
-      const bytes = new Uint8Array(segmento.length);
-
-      for (let index = 0; index < segmento.length; index++) {
-        bytes[index] = segmento.charCodeAt(index);
-      }
-
-      partes.push(bytes.buffer);
-    }
-
-    return new Blob(partes, { type: mimeType });
-  }
-  
   mostrarModalDevolucion(transaccion: Transaccion) {
     const amountFormat = this.formatoMonto(transaccion.amount);
     const msg = this.generarHtmlDevolucion(transaccion, amountFormat);
