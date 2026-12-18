@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { map, catchError, tap, switchMap } from 'rxjs/operators';
 import { environment } from '../environments/environments';
 
-export interface EntidadOperacion { account?: string; name?: string; }
+export interface EntidadOperacion { account?: string; name?: string; idStatus?: number; }
 //import { AuthService, UserSessionData } from '../services/auth.service';
 
 export interface FiltrosDetalleLiquidacion {

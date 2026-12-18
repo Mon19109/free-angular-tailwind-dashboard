@@ -148,7 +148,7 @@ onFechaFinChange(event: any) {
    this.errorEntidades = '';
    this.operaEmiService.obtenerCuentas().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
   next: (data) => {
-    this.entidades = data;
+    this.entidades = data.filter(entidad => entidad.idStatus === 0);
   },
   error: () => {
     this.entidades = [];
