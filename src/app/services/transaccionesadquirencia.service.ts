@@ -20,6 +20,7 @@ export interface FiltrosTransaccion {
 export interface Transaccion {
   idOperation: number;
   terminalId?: string | number;
+  terminalID?: string | number;
   idTerminal?: string | number;
   rrcext?: string;
   authorizationId?: string | number;
