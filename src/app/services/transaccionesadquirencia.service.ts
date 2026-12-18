@@ -24,6 +24,7 @@ export interface Transaccion {
   rrcext?: string;
   authorizationId?: string | number;
   context?: string | number;
+  contextID?: string | number;
   idContext?: string | number;
   amount: number;
   authorizationNumber: string;

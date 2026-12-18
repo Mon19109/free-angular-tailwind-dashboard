@@ -29,8 +29,8 @@ describe('Filtros de Transacciones Adquirencia', () => {
     const ventana = { document: { title: '', body: { textContent: '' } }, location: { href: '' }, close: jasmine.createSpy('close') };
     spyOn(window, 'open').and.returnValue(ventana as unknown as Window);
     service.verTicket.and.returnValue(of({ url: 'https://ticket.example.invalid/documento' }));
-    component.verTicket({ idOperation: 123, status: 'APROBADO' } as any);
-    expect(service.verTicket).toHaveBeenCalled();
+    component.verTicket({ idOperation: 123, status: 'APROBADO', contextID: 99, context: 42 } as any);
+    expect(service.verTicket).toHaveBeenCalledWith(jasmine.objectContaining({ context: 99 }));
     expect(ventana.location.href).toBe('https://ticket.example.invalid/documento');
   });
 

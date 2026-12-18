@@ -906,7 +906,7 @@ export class TransaccionesAdquirenciaComponent implements OnInit, AfterViewInit 
       authorizationNumber: transaccion.authorizationNumber ?? '',
       authorizationId: transaccion.authorizationId ?? transaccion.idOperation ?? '',
       user: this.sessionAuth.getSessionValue('mail') ?? '',
-      context: transaccion.context ?? transaccion.idContext ?? this.sessionAuth.getSessionValue('idContext') ?? ''
+      context: transaccion.contextID ?? transaccion.context ?? transaccion.idContext ?? this.sessionAuth.getSessionValue('idContext') ?? ''
     };
 
     const ventanaTicket = window.open('', '_blank');
