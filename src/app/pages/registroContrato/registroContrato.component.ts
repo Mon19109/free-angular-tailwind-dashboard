@@ -64,6 +64,7 @@ textoCarga = '';
   readonly fechas: { key: CampoFechaContrato; label: string }[] = [
     { key: 'dispatchDate1', label: 'Fecha de envío 1' }, { key: 'dispatchDate2', label: 'Fecha de envío 2' },
     { key: 'dispatchDate3', label: 'Fecha de envío 3' }, { key: 'contractSignatureDate', label: 'Fecha de firma de contrato' }];
+  get fechaMaxima(): string { return this.api.hoyMexico(); }
   ngOnInit(): void {
     this.referencia = this.route.snapshot.queryParamMap.get('ref') || '';
     this.refresh.renovada$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
@@ -293,6 +294,10 @@ this.procesando = false;
   }
 }
 guardar(): void {
+  if (this.api.tieneFechasFuturas(this.campos)) {
+    this.error('La fecha no puede ser posterior al día de hoy');
+    return;
+  }
   if (!this.puedeGuardar) return;
 
   const fields = { ...this.campos };

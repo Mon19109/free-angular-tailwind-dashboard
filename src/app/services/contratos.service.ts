@@ -34,6 +34,16 @@ export interface ContratoResponse {
 }
 @Injectable({ providedIn: 'root' })
 export class ContratosService {
+  hoyMexico(now = new Date()): string {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Mexico_City', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).formatToParts(now);
+    return ['year', 'month', 'day'].map(type => parts.find(part => part.type === type)!.value).join('-');
+  }
+  tieneFechasFuturas(fields: DatosContrato): boolean {
+    const today = this.hoyMexico();
+    return CAMPOS_FECHAS_CONTRATO.some(key => typeof fields[key] === 'string' && fields[key]! > today);
+  }
   private readonly http = inject(HttpClient);
   private readonly contexto = inject(ConsultaComerciosService);
   private url(ref: string, node: string): string { return `/api/comercios/${encodeURIComponent(ref)}/nodos/${encodeURIComponent(node)}/contrato`; }
@@ -91,6 +101,7 @@ private fechaValida(value: unknown): value is string {
   revision: string
 ) {
   const body: FechasContrato = {};
+  if (this.tieneFechasFuturas(fields)) throw new Error('La fecha no puede ser posterior al día de hoy');
 
   for (const key of CAMPOS_FECHAS_CONTRATO) {
     const value = fields[key];
@@ -144,6 +155,8 @@ private fechaValida(value: unknown): value is string {
   );
 }
   guardar(ref: string, node: string, fields: DatosContrato, revision: string) {
+    if (this.tieneFechasFuturas(fields)) throw new Error('La fecha no puede ser posterior al día de hoy');
+    if (CAMPOS_FECHAS_CONTRATO.some(key => fields[key] !== null && fields[key] !== '' && !this.fechaValida(fields[key]))) throw new Error('Fecha contractual inválida');
     const body = Object.fromEntries(CAMPOS_CONTRATO.map(key => [key, fields[key]]));
     return this.http.put<ContratoResponse>(this.url(ref, node), { ...body, revision }, { withCredentials: true, headers: { 'X-Portal-Request': '1' } }).pipe(map(r => {
       const result = this.checked(r);

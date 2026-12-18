@@ -15,7 +15,7 @@
         <div class="campo" *ngFor="let fecha of fechas">
 
           <app-date-picker [id]="fecha.key" [label]="fecha.label" locale="es" [enableTime]="false" dateFormat="Y-m-d" placeholder="AAAA-MM-DD"
-            [defaultDate]="campos[fecha.key] || []" [disabled]="!puedeCapturarFechas"
+            [defaultDate]="campos[fecha.key] || []" [maxDate]="fechaMaxima" [disabled]="!puedeCapturarFechas"
             (dateChange)="campos[fecha.key] = $event.dateStr || null" />
         </div>
         <div class="campo contrato-observaciones"><label for="observaciones-contrato">Observaciones</label>
