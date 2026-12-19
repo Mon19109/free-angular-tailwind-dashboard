@@ -3,6 +3,11 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { EMPTY, Observable, defer, expand, map, reduce } from 'rxjs';
 import { EntidadEmision } from './entidades-emision.service';
 export interface ResultadoDetalleSaldos { entities: any[]; incompleto: boolean; }
+export function leerFilasSaldos(response: any): any[] {
+  const entities = Array.isArray(response) ? response : response?.entities ?? response?.content ?? response?.rows;
+  if (!Array.isArray(entities)) throw new Error('Formato de saldos no valido');
+  return entities;
+}
 @Injectable({ providedIn: 'root' })
 export class SaldosService {
   private readonly url = '/api/saldos';
@@ -31,8 +36,7 @@ export class SaldosService {
       const paginasVistas = new Set<string>();
       let recibidos = 0;
       const cargar = (page: number) => this.getDetalleSaldo(fatherId, page, size).pipe(map(response => {
-        const entities = Array.isArray(response) ? response : response?.entities ?? response?.content ?? response?.rows;
-        if (!Array.isArray(entities)) throw new Error('Formato de saldos no valido');
+        const entities = leerFilasSaldos(response);
         const fingerprint = JSON.stringify(entities);
         if (entities.length && paginasVistas.has(fingerprint)) {
           return { page, entities: [], siguiente: false, incompleto: true };

@@ -1,10 +1,10 @@
 import { ChangeDetectorRef, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { SaldosService } from '../../services/saldos.service';
+import { leerFilasSaldos, SaldosService } from '../../services/saldos.service';
 import { ReportesService } from '../../services/reportes.service';
 import { SelectComponent } from '../../shared/components/form/select/select.component';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { defer, finalize, Observable, Subscription } from 'rxjs';
+import { defer, finalize, map, Observable, Subscription } from 'rxjs';
 import { ProcessingOverlayComponent } from '../../shared/components/processing-overlay/processing-overlay.component';
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
@@ -35,7 +35,12 @@ export class SaldosComponent implements OnInit {
   paginaActual = 1;
   readonly elementosPorPagina = 10;
 
+  get esAdquirencia(): boolean {
+    return Number(this.cuentas.find(cuenta => String(cuenta.idSirio) === this.cuentaSeleccionada)?.idbusinessModel) === 2;
+  }
+
   get saldosPaginados(): any[] {
+    if (this.esAdquirencia) return this.saldos;
     const inicio = (this.paginaActual - 1) * this.elementosPorPagina;
     return this.saldos.slice(inicio, inicio + this.elementosPorPagina);
   }
@@ -186,7 +191,12 @@ export class SaldosComponent implements OnInit {
     this.fatherIDActual = fatherId ?? '';
     if (!fatherId) return;
 
-    this.saldoRequest = this.conCarga(this.saldosService.getTodosDetalleSaldo(fatherId)).subscribe({
+    const consulta = this.esAdquirencia
+      ? this.saldosService.getDetalleSaldo(fatherId, 0, 100).pipe(map(response => ({
+          entities: leerFilasSaldos(response), incompleto: false
+        })))
+      : this.saldosService.getTodosDetalleSaldo(fatherId);
+    this.saldoRequest = this.conCarga(consulta).subscribe({
       next: ({ entities, incompleto }) => {
         if (incompleto) this.errorCarga = 'Se muestran los saldos recibidos, pero no fue posible obtener las siguientes páginas.';
         this.saldos = entities.map((item: any) => ({
