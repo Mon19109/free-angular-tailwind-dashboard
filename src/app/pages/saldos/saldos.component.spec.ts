@@ -51,7 +51,7 @@ describe('Selección de entidad en Saldos', () => {
     component.seleccionarCuenta('EMI');
     expect(component.entidadSeleccionada).toBe('');
     expect(saldos.getTodosDetalleSaldo).toHaveBeenCalledTimes(3);
-    response.next([{ id: 'anterior' }]);
+    response.next({ entities: [{ id: 'anterior' }], incompleto: false });
     expect(component.saldos).toEqual([]);
   });
 
@@ -72,7 +72,7 @@ describe('Selección de entidad en Saldos', () => {
   });
 
   it('pagina los resultados y conserva todas las filas para exportación', () => {
-    response.next(Array.from({ length: 23 }, (_, id) => ({ id })));
+    response.next({ entities: Array.from({ length: 23 }, (_, id) => ({ id })), incompleto: false });
     expect(component.saldosPaginados.length).toBe(10);
     expect(component.totalPaginas).toBe(3);
     component.cambiarPagina(3);
@@ -90,14 +90,14 @@ describe('Selección de entidad en Saldos', () => {
     expect(component.paginaActual).toBe(1);
     component.paginaActual = 2;
     component.seleccionarEntidad('EMI.1');
-    response.next([]);
+    response.next({ entities: [], incompleto: false });
     expect(component.paginaActual).toBe(1);
     expect(component.totalPaginas).toBe(1);
     expect(component.saldosPaginados).toEqual([]);
   });
 
   it('abrevia una lista larga de páginas manteniendo los extremos y la página actual', () => {
-    response.next(Array.from({ length: 200 }, (_, id) => ({ id })));
+    response.next({ entities: Array.from({ length: 200 }, (_, id) => ({ id })), incompleto: false });
     component.cambiarPagina(10);
     expect(component.paginasVisibles.map(pagina => pagina.valor)).toEqual([1, '...', 9, 10, 11, '...', 20]);
   });

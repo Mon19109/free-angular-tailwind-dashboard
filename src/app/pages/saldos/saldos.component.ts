@@ -187,7 +187,8 @@ export class SaldosComponent implements OnInit {
     if (!fatherId) return;
 
     this.saldoRequest = this.conCarga(this.saldosService.getTodosDetalleSaldo(fatherId)).subscribe({
-      next: (entities: any[]) => {
+      next: ({ entities, incompleto }) => {
+        if (incompleto) this.errorCarga = 'Se muestran los saldos recibidos, pero no fue posible obtener las siguientes páginas.';
         this.saldos = entities.map((item: any) => ({
           id: item.id,
           nombre: item.name,

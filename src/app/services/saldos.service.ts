@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { EMPTY, Observable, defer, expand, map, reduce } from 'rxjs';
 import { EntidadEmision } from './entidades-emision.service';
+export interface ResultadoDetalleSaldos { entities: any[]; incompleto: boolean; }
 @Injectable({ providedIn: 'root' })
 export class SaldosService {
   private readonly url = '/api/saldos';
@@ -24,29 +25,34 @@ export class SaldosService {
     });
   }
 
-  getTodosDetalleSaldo(fatherId: string): Observable<any[]> {
+  getTodosDetalleSaldo(fatherId: string): Observable<ResultadoDetalleSaldos> {
     return defer(() => {
-      const size = 10;
+      const size = 100;
       const paginasVistas = new Set<string>();
+      let recibidos = 0;
       const cargar = (page: number) => this.getDetalleSaldo(fatherId, page, size).pipe(map(response => {
         const entities = Array.isArray(response) ? response : response?.entities ?? response?.content ?? response?.rows;
         if (!Array.isArray(entities)) throw new Error('Formato de saldos no valido');
         const fingerprint = JSON.stringify(entities);
-        if (entities.length && paginasVistas.has(fingerprint)) throw new Error('Pagina de saldos repetida');
+        if (entities.length && paginasVistas.has(fingerprint)) {
+          return { page, entities: [], siguiente: false, incompleto: true };
+        }
         if (entities.length) paginasVistas.add(fingerprint);
+        recibidos += entities.length;
         const total = response.totalElements ?? response.totalItems;
         const pages = response.totalPages;
         let siguiente: boolean;
         if (typeof response.last === 'boolean') siguiente = !response.last;
         else if (Number.isInteger(pages) && pages >= 0) siguiente = page + 1 < pages;
-        else if (Number.isInteger(total) && total >= 0) siguiente = (page * size) + entities.length < total;
-        else siguiente = entities.length === size;
+        else if (Number.isInteger(total) && total >= 0) siguiente = recibidos < total;
+        else siguiente = entities.length >= 10;
         if (siguiente && (!entities.length || page >= 999)) throw new Error('Paginacion de saldos incompleta');
-        return { page, entities, siguiente };
+        return { page, entities, siguiente, incompleto: false };
       }));
       return cargar(0).pipe(
         expand(result => result.siguiente ? cargar(result.page + 1) : EMPTY, 1),
-        reduce((all, result) => all.concat(result.entities), [] as any[])
+        reduce((all, result) => ({ entities: all.entities.concat(result.entities),
+          incompleto: all.incompleto || result.incompleto }), { entities: [] as any[], incompleto: false })
       );
     });
   }
