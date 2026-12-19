@@ -35,4 +35,11 @@ describe('Paginación de saldos', () => {
     expect(error).toHaveBeenCalled();
     expect(next).not.toHaveBeenCalled();
   });
+
+  it('acepta los resultados en content devueltos por el proveedor de saldos', () => {
+    let result: any[] | undefined;
+    service.getTodosDetalleSaldo('EMI.1').subscribe(rows => result = rows);
+    http.expectOne(req => req.params.get('page') === '0').flush({ content: [{ id: 'entidad-1' }], totalElements: 1 });
+    expect(result).toEqual([{ id: 'entidad-1' }]);
+  });
 });

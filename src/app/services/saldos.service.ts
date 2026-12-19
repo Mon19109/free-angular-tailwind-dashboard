@@ -29,8 +29,8 @@ export class SaldosService {
       const size = 10;
       const paginasVistas = new Set<string>();
       const cargar = (page: number) => this.getDetalleSaldo(fatherId, page, size).pipe(map(response => {
-        if (!Array.isArray(response?.entities)) throw new Error('Formato de saldos no valido');
-        const entities = response.entities;
+        const entities = Array.isArray(response) ? response : response?.entities ?? response?.content ?? response?.rows;
+        if (!Array.isArray(entities)) throw new Error('Formato de saldos no valido');
         const fingerprint = JSON.stringify(entities);
         if (entities.length && paginasVistas.has(fingerprint)) throw new Error('Pagina de saldos repetida');
         if (entities.length) paginasVistas.add(fingerprint);
