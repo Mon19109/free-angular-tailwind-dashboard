@@ -121,8 +121,8 @@ describe('PagarLinkPagoComponent', () => {
     component.ngOnInit();
 
     expect(component.tarjetasGuardadas).toEqual([
-      { token: 'TOKEN-1', etiqueta: '520416******0691', card: '520416******0691' },
-      { token: 'TOKEN-2', etiqueta: '************5678', card: '************5678' }
+      { token: 'TOKEN-1', etiqueta: '520416******0691' },
+      { token: 'TOKEN-2', etiqueta: '************5678' }
     ]);
   });
 
@@ -143,7 +143,7 @@ describe('PagarLinkPagoComponent', () => {
 
     expect(service.obtenerDetalleTarjeta).toHaveBeenCalledOnceWith('MERCHANT-9', 'TOKEN-1', 'REF-1');
     expect(component.formulario.controls.nameCard.value).toBe('Monica Aviles');
-    expect(component.formulario.controls.numCard.value).toBe('520416******0691');
+    expect(component.formulario.controls.numCard.value).toBe('****-****-****-0691');
     expect(component.formulario.controls.vencimiento.value).toBe('12/29');
     expect(component.formulario.controls.address.value).toBe('Enramada 123');
     expect(component.formulario.controls.ciudad.value).toBe('Mex');
