@@ -12,8 +12,8 @@ describe('Selección de entidad en Saldos', () => {
 
   beforeEach(() => {
     response = new Subject();
-    saldos = jasmine.createSpyObj('SaldosService', ['getDetalleSaldo', 'obtenerEntidades']);
-    saldos.getDetalleSaldo.and.returnValue(response);
+    saldos = jasmine.createSpyObj('SaldosService', ['getTodosDetalleSaldo', 'obtenerEntidades']);
+    saldos.getTodosDetalleSaldo.and.returnValue(response);
     reportes = jasmine.createSpyObj('ReportesService', ['obtenerCuentas']);
     reportes.obtenerCuentas.and.returnValue(of({ cuentas: [
       { idSirio: 'ADQ', guidCommerce: 'guid-adq', name: 'Adquirente', idbusinessModel: '2' },
@@ -37,21 +37,21 @@ describe('Selección de entidad en Saldos', () => {
   });
 
   it('carga adquirente automáticamente pero emisión espera una selección nueva', () => {
-    expect(saldos.getDetalleSaldo).toHaveBeenCalledOnceWith('ADQ');
+    expect(saldos.getTodosDetalleSaldo).toHaveBeenCalledOnceWith('ADQ');
     component.seleccionarCuenta('EMI');
     expect(component.entidadSeleccionada).toBe('');
     expect(component.saldos).toEqual([]);
-    expect(saldos.getDetalleSaldo).toHaveBeenCalledTimes(1);
+    expect(saldos.getTodosDetalleSaldo).toHaveBeenCalledTimes(1);
     expect(component.cargando()).toBeFalse();
 
     component.seleccionarEntidad('EMI.1');
-    expect(saldos.getDetalleSaldo).toHaveBeenCalledWith('EMI.1');
+    expect(saldos.getTodosDetalleSaldo).toHaveBeenCalledWith('EMI.1');
     expect(component.cargando()).toBeTrue();
     component.seleccionarCuenta('ADQ');
     component.seleccionarCuenta('EMI');
     expect(component.entidadSeleccionada).toBe('');
-    expect(saldos.getDetalleSaldo).toHaveBeenCalledTimes(3);
-    response.next({ entities: [{ id: 'anterior' }] });
+    expect(saldos.getTodosDetalleSaldo).toHaveBeenCalledTimes(3);
+    response.next([{ id: 'anterior' }]);
     expect(component.saldos).toEqual([]);
   });
 
@@ -72,7 +72,7 @@ describe('Selección de entidad en Saldos', () => {
   });
 
   it('pagina los resultados y conserva todas las filas para exportación', () => {
-    response.next({ entities: Array.from({ length: 23 }, (_, id) => ({ id })) });
+    response.next(Array.from({ length: 23 }, (_, id) => ({ id })));
     expect(component.saldosPaginados.length).toBe(10);
     expect(component.totalPaginas).toBe(3);
     component.cambiarPagina(3);
@@ -90,14 +90,14 @@ describe('Selección de entidad en Saldos', () => {
     expect(component.paginaActual).toBe(1);
     component.paginaActual = 2;
     component.seleccionarEntidad('EMI.1');
-    response.next({ entities: [] });
+    response.next([]);
     expect(component.paginaActual).toBe(1);
     expect(component.totalPaginas).toBe(1);
     expect(component.saldosPaginados).toEqual([]);
   });
 
   it('abrevia una lista larga de páginas manteniendo los extremos y la página actual', () => {
-    response.next({ entities: Array.from({ length: 200 }, (_, id) => ({ id })) });
+    response.next(Array.from({ length: 200 }, (_, id) => ({ id })));
     component.cambiarPagina(10);
     expect(component.paginasVisibles.map(pagina => pagina.valor)).toEqual([1, '...', 9, 10, 11, '...', 20]);
   });

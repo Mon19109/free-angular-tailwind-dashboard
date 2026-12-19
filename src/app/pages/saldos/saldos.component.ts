@@ -186,9 +186,9 @@ export class SaldosComponent implements OnInit {
     this.fatherIDActual = fatherId ?? '';
     if (!fatherId) return;
 
-    this.saldoRequest = this.conCarga(this.saldosService.getDetalleSaldo(fatherId)).subscribe({
-      next: (response: any) => {
-        this.saldos = (response.entities ?? []).map((item: any) => ({
+    this.saldoRequest = this.conCarga(this.saldosService.getTodosDetalleSaldo(fatherId)).subscribe({
+      next: (entities: any[]) => {
+        this.saldos = entities.map((item: any) => ({
           id: item.id,
           nombre: item.name,
           email: item.email,

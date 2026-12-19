@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, map } from 'rxjs';
+import { EMPTY, Observable, defer, expand, map, reduce } from 'rxjs';
 import { EntidadEmision } from './entidades-emision.service';
 @Injectable({ providedIn: 'root' })
 export class SaldosService {
@@ -21,6 +21,33 @@ export class SaldosService {
   getDetalleSaldo(fatherId: string, page = 0, size = 10): Observable<any> {
     return this.http.get(`${this.url}/detalle/${encodeURIComponent(fatherId)}`, {
       params: new HttpParams().set('page', page).set('size', size), withCredentials: true
+    });
+  }
+
+  getTodosDetalleSaldo(fatherId: string): Observable<any[]> {
+    return defer(() => {
+      const size = 10;
+      const paginasVistas = new Set<string>();
+      const cargar = (page: number) => this.getDetalleSaldo(fatherId, page, size).pipe(map(response => {
+        if (!Array.isArray(response?.entities)) throw new Error('Formato de saldos no valido');
+        const entities = response.entities;
+        const fingerprint = JSON.stringify(entities);
+        if (entities.length && paginasVistas.has(fingerprint)) throw new Error('Pagina de saldos repetida');
+        if (entities.length) paginasVistas.add(fingerprint);
+        const total = response.totalElements ?? response.totalItems;
+        const pages = response.totalPages;
+        let siguiente: boolean;
+        if (typeof response.last === 'boolean') siguiente = !response.last;
+        else if (Number.isInteger(pages) && pages >= 0) siguiente = page + 1 < pages;
+        else if (Number.isInteger(total) && total >= 0) siguiente = (page * size) + entities.length < total;
+        else siguiente = entities.length === size;
+        if (siguiente && (!entities.length || page >= 999)) throw new Error('Paginacion de saldos incompleta');
+        return { page, entities, siguiente };
+      }));
+      return cargar(0).pipe(
+        expand(result => result.siguiente ? cargar(result.page + 1) : EMPTY, 1),
+        reduce((all, result) => all.concat(result.entities), [] as any[])
+      );
     });
   }
 }
