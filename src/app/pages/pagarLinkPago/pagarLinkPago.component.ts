@@ -61,7 +61,7 @@ export class PagarLinkPagoComponent implements OnInit {
   pagoConfirmado = false;
   mensajeVoucher = '';
   errorPago = '';
-  tarjetasGuardadas: Array<{ token: string; etiqueta: string }> = [];
+  tarjetasGuardadas: Array<{ token: string; etiqueta: string; card: string }> = [];
   tarjetaSeleccionada = 'nueva';
   cargandoTarjetas = false;
   cargandoDetalleTarjeta = false;
@@ -208,8 +208,8 @@ export class PagarLinkPagoComponent implements OnInit {
           const [mesInstrumento, anioInstrumento] = String(instrumento?.expirationDate ?? '').split('-');
           this.formulario.patchValue({
             nameCard: String(nombre || ''),
-            numCard: this.formatearTarjetaGuardada(instrumento?.card ?? tarjeta?.number ?? detalle?.maskedPan
-              ?? this.tarjetasGuardadas.find(item => item.token === this.tarjetaSeleccionada)?.etiqueta ?? ''),
+            numCard: this.tarjetasGuardadas.find(item => item.token === this.tarjetaSeleccionada)?.card
+              ?? this.formatearTarjetaGuardada(instrumento?.card ?? tarjeta?.number ?? detalle?.maskedPan ?? ''),
             vencimiento: mesInstrumento && anioInstrumento ? `${mesInstrumento}/${anioInstrumento}`
               : mes !== '00' && anio ? `${mes}/${anio.slice(-2)}` : '',
             address: String(instrumento?.address ?? facturacion?.address1 ?? facturacion?.address ?? ''),
@@ -247,7 +247,8 @@ export class PagarLinkPagoComponent implements OnInit {
             const lista = Array.isArray(datos) ? datos : datos?.tokens ?? datos?.cards ?? [];
             this.tarjetasGuardadas = lista.map((item: any) => ({
               token: String(item?.cardToken ?? item?.token ?? ''),
-              etiqueta: this.obtenerNumeroTarjeta(item)
+              etiqueta: String(item?.maskedNumber ?? this.obtenerNumeroTarjeta(item)),
+              card: String(item?.card ?? this.obtenerNumeroTarjeta(item))
             })).filter((item: { token: string }) => item.token);
             this.cargandoTarjetas = false;
           },
