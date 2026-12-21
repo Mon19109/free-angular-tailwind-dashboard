@@ -3295,20 +3295,33 @@ small {
 }
 
 /* Distribución exclusiva de la captura bancaria del seguimiento público. */
-.liquidation-section .form-grid.seguimiento-bank-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+.liquidation-section .form-grid.cols-3.seguimiento-bank-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  grid-auto-flow: row;
+  align-items: start;
+  gap: 24px;
 }
 
-.liquidation-section .seguimiento-bank-grid > .field,
-.liquidation-section .seguimiento-bank-grid > .field:has(#cuentaClabe),
-.liquidation-section .seguimiento-bank-grid > .field:has(#direccionBanco) {
-  grid-column: auto;
+.liquidation-section .form-grid.seguimiento-bank-grid > .field {
+  grid-column: auto !important;
+  min-width: 0;
+  width: 100%;
 }
 
-.liquidation-section .seguimiento-bank-grid > .institution-question,
-.liquidation-section .seguimiento-bank-grid > .bank-additional-title {
-  grid-column: 1 / -1;
+.liquidation-section .form-grid.seguimiento-bank-grid > .institution-question,
+.liquidation-section .form-grid.seguimiento-bank-grid > .bank-additional-title {
+  grid-column: 1 / -1 !important;
 }
+
+/* Correo a todo el ancho cuando no requiere referencia */
+
+.liquidation-section .form-grid.seguimiento-bank-grid:not(:has(> .institution-reference)) > .bank-email {
+  grid-column: 1 / -1 !important;
+}
+
+/* Título de datos adicionales */
 
 .seguimiento-bank-grid > .bank-additional-title {
   margin: 0;
@@ -3319,9 +3332,15 @@ small {
   font-weight: 800;
 }
 
+/* Distribución móvil */
+
 @media (max-width: 760px) {
-  .liquidation-section .form-grid.seguimiento-bank-grid {
-    grid-template-columns: minmax(0, 1fr);
+  .liquidation-section .form-grid.cols-3.seguimiento-bank-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .liquidation-section .form-grid.seguimiento-bank-grid > .field {
+    grid-column: 1 / -1 !important;
   }
 }
 
@@ -3446,15 +3465,21 @@ input.boton-actividad-dorado.invalid {
 
 .seguimiento-bank-grid .institution-question
 .radio-choice.inline-options {
-  display: flex;
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
   justify-content: flex-start;
+  align-items: center;
   gap: 12px;
   width: 100%;
 }
 
 .seguimiento-bank-grid .institution-question
 .radio-choice.inline-options label {
-  flex: 0 1 120px;
-  min-width: 0;
+  flex: 0 1 120px !important;
+  width: 120px !important;
+  min-width: 0 !important;
+  max-width: 120px;
   box-sizing: border-box;
+  justify-content: center;
 }
