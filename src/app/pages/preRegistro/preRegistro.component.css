@@ -3294,6 +3294,39 @@ small {
   grid-column: span 2;
 }
 
+/* Distribución exclusiva de la captura bancaria del seguimiento público. */
+.liquidation-section .form-grid.seguimiento-bank-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.liquidation-section .seguimiento-bank-grid > .field,
+.liquidation-section .seguimiento-bank-grid > .field:has(#cuentaClabe),
+.liquidation-section .seguimiento-bank-grid > .field:has(#direccionBanco) {
+  grid-column: auto;
+}
+
+.liquidation-section .seguimiento-bank-grid > .institution-question,
+.liquidation-section .seguimiento-bank-grid > .institution-reference,
+.liquidation-section .seguimiento-bank-grid > .bank-email:has(#emailBanco),
+.liquidation-section .seguimiento-bank-grid > .bank-additional-title {
+  grid-column: 1 / -1;
+}
+
+.seguimiento-bank-grid > .bank-additional-title {
+  margin: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--pre-border-strong);
+  color: var(--pre-text);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+@media (max-width: 760px) {
+  .liquidation-section .form-grid.seguimiento-bank-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 900px) {
   .liquidation-question,
   .beneficiary-toolbar {

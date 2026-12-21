@@ -178,7 +178,29 @@
       </div>
     </div>
 
-    <div class="form-grid cols-3">
+    <div class="form-grid cols-3" [class.seguimiento-bank-grid]="mostrarPreguntaReferencia">
+      @if (mostrarPreguntaReferencia) {
+      <div class="field institution-question">
+        <span>¿Tu cuenta requiere una referencia de institución?</span>
+        <div class="radio-choice inline-options" role="group" aria-label="¿Tu cuenta requiere una referencia de institución?">
+          <label [class.active]="form.get('requiereReferenciaInstitucion')?.value === true">
+            <input type="radio" [value]="true" formControlName="requiereReferenciaInstitucion" (change)="referenciaInstitucionChange.emit()">
+            <span>Sí</span>
+          </label>
+          <label [class.active]="form.get('requiereReferenciaInstitucion')?.value === false">
+            <input type="radio" [value]="false" formControlName="requiereReferenciaInstitucion" (change)="referenciaInstitucionChange.emit()">
+            <span>No</span>
+          </label>
+        </div>
+      </div>
+      }
+      @if (mostrarReferenciaInstitucion) {
+      <div class="field institution-reference">
+        <label for="institutionReference">Referencia de institución <b>*</b></label>
+        <input id="institutionReference" formControlName="institutionReference" required [class.invalid]="esInvalido('institutionReference')" />
+        @if (esInvalido('institutionReference')) { <small>{{ mensajeCampo('institutionReference') }}</small> }
+      </div>
+      }
 
       <div class="field lookup-field">
         <label for="cuentaClabe">{{ etiquetaCuenta }} <b>*</b></label>
@@ -230,33 +252,16 @@
         @if (esInvalido('telefonoBanco')) { <small>{{ mensajeCampo('telefonoBanco') }}</small> }
       </div>
 
-      <div class="field">
+      <div class="field bank-email">
         <label for="emailBanco">Correo del Banco <b>*</b></label>
         <input maxlength="100" id="emailBanco" type="email" formControlName="emailBanco" placeholder="correo@banco.com"
           [class.invalid]="esInvalido('emailBanco')" />
         @if (esInvalido('emailBanco')) { <small>{{ mensajeCampo('emailBanco') }}</small> }
       </div>
-      @if (mostrarPreguntaReferencia) {
-      <div class="field">
-        <span>¿Tu cuenta requiere una referencia de institución?</span>
-        <div class="radio-choice inline-options" role="group" aria-label="¿Tu cuenta requiere una referencia de institución?">
-          <label [class.active]="form.get('requiereReferenciaInstitucion')?.value === true">
-            <input type="radio" [value]="true" formControlName="requiereReferenciaInstitucion" (change)="referenciaInstitucionChange.emit()">
-            <span>Sí</span>
-          </label>
-          <label [class.active]="form.get('requiereReferenciaInstitucion')?.value === false">
-            <input type="radio" [value]="false" formControlName="requiereReferenciaInstitucion" (change)="referenciaInstitucionChange.emit()">
-            <span>No</span>
-          </label>
-        </div>
-      </div>
-      }
       @if (mostrarReferenciaInstitucion) {
-      <div class="field">
-        <label for="institutionReference">Referencia de institución <b>*</b></label>
-        <input id="institutionReference" formControlName="institutionReference" required [class.invalid]="esInvalido('institutionReference')" />
-        @if (esInvalido('institutionReference')) { <small>{{ mensajeCampo('institutionReference') }}</small> }
-      </div>
+      @if (mostrarPreguntaReferencia) {
+      <h4 class="bank-additional-title">Datos adicionales</h4>
+      }
       <div class="field">
         <label for="aditionalPhone">Teléfono adicional</label>
         <input id="aditionalPhone" formControlName="aditionalPhone" [class.invalid]="esInvalido('aditionalPhone')" />
