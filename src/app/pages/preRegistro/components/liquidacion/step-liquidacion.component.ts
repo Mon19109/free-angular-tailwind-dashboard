@@ -46,7 +46,9 @@ export class StepLiquidacionComponent implements OnInit {
   @Input() varianteRegistro = false;
   @Input() bearerToken = '';
   @Input() asignacionEnRed = false;
-  @Input() mostrarDatosScotiabank = false;
+  @Input() mostrarPreguntaReferencia = false;
+  @Input() mostrarReferenciaInstitucion = false;
+  @Output() referenciaInstitucionChange = new EventEmitter<void>();
   @Output() continuar = new EventEmitter<void>();
   @Output() volver = new EventEmitter<void>();
 

@@ -236,7 +236,22 @@
           [class.invalid]="esInvalido('emailBanco')" />
         @if (esInvalido('emailBanco')) { <small>{{ mensajeCampo('emailBanco') }}</small> }
       </div>
-      @if (mostrarDatosScotiabank) {
+      @if (mostrarPreguntaReferencia) {
+      <div class="field">
+        <span>¿Tu cuenta requiere una referencia de institución?</span>
+        <div class="radio-choice inline-options" role="group" aria-label="¿Tu cuenta requiere una referencia de institución?">
+          <label [class.active]="form.get('requiereReferenciaInstitucion')?.value === true">
+            <input type="radio" [value]="true" formControlName="requiereReferenciaInstitucion" (change)="referenciaInstitucionChange.emit()">
+            <span>Sí</span>
+          </label>
+          <label [class.active]="form.get('requiereReferenciaInstitucion')?.value === false">
+            <input type="radio" [value]="false" formControlName="requiereReferenciaInstitucion" (change)="referenciaInstitucionChange.emit()">
+            <span>No</span>
+          </label>
+        </div>
+      </div>
+      }
+      @if (mostrarReferenciaInstitucion) {
       <div class="field">
         <label for="institutionReference">Referencia de institución <b>*</b></label>
         <input id="institutionReference" formControlName="institutionReference" required [class.invalid]="esInvalido('institutionReference')" />

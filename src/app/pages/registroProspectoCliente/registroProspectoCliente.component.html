@@ -579,7 +579,9 @@
             <app-step-liquidacion
               [form]="liquidacionForm"
               [opcionesPermitidas]="modoInterno ? null : tiposLiquidacionPermitidos"
-              [mostrarDatosScotiabank]="cuentaScotiabank"
+              [mostrarPreguntaReferencia]="cuentaExternaPublica"
+              [mostrarReferenciaInstitucion]="mostrarReferenciaInstitucion"
+              (referenciaInstitucionChange)="actualizarReferenciaInstitucion()"
               [asignacionEnRed]="true"
               [permitirVacio]="true"
               [tiposCuenta]="tiposCuenta"

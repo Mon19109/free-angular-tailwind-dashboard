@@ -338,6 +338,7 @@ private readonly correosVerificados: Record<string, {
     nombreBanco: ['', Validators.required],
     direccionBanco: ['', Validators.required],
     telefonoBanco: ['', [Validators.required, Validators.pattern(/^\d{10}$/)]],
+    requiereReferenciaInstitucion: [false],
     institutionReference: [''],
     aditionalPhone: [''],
     aditionalEmail: [''],
@@ -740,12 +741,28 @@ this.link = params.get('link') || pathLink;
     }
   }
 
-  get cuentaScotiabank(): boolean {
+  get cuentaExternaPublica(): boolean {
     const datos = this.liquidacionForm.getRawValue();
-    // idInstitution es una referencia opaca del catálogo público; el nombre viene de la misma búsqueda.
-    return !this.modoInterno && ['otros-bancos', 'otros-bancos-en-red'].includes(datos.cuentaFueraRed)
-      && datos.tipoCuenta === 'CLABE' && datos.idInstitution !== null
-      && /^SCOTIABANK(?:\s|$)/i.test(datos.nombreBanco.trim());
+    return !this.modoInterno && ['otros-bancos', 'otros-bancos-en-red'].includes(datos.cuentaFueraRed);
+  }
+
+  get mostrarReferenciaInstitucion(): boolean {
+    return this.cuentaExternaPublica && this.liquidacionForm.controls.requiereReferenciaInstitucion.value;
+  }
+
+  actualizarReferenciaInstitucion(): void {
+    if (this.modoInterno) return;
+    if (!this.liquidacionForm.controls.requiereReferenciaInstitucion.value) {
+      for (const campo of ['institutionReference', 'aditionalPhone', 'aditionalEmail', 'aditionalEmail2', 'aditionalEmail3'] as const) {
+        this.liquidacionForm.controls[campo].setValue('', { emitEvent: false });
+      }
+    }
+    for (const campo of ['institutionReference', 'aditionalEmail', 'aditionalEmail2', 'aditionalEmail3'] as const) {
+      const control = this.liquidacionForm.controls[campo];
+      control.setValidators(this.mostrarReferenciaInstitucion
+        ? [campo === 'institutionReference' ? Validators.required : Validators.email] : []);
+      control.updateValueAndValidity({ emitEvent: false });
+    }
   }
 
   continuarLiquidacion(): void {
@@ -767,14 +784,7 @@ this.link = params.get('link') || pathLink;
       return;
     }
     this.intentoGuardarLiquidacion = true;
-    if (!this.modoInterno) {
-      for (const campo of ['institutionReference', 'aditionalEmail', 'aditionalEmail2', 'aditionalEmail3'] as const) {
-        const control = this.liquidacionForm.controls[campo];
-        control.setValidators(this.cuentaScotiabank
-          ? [campo === 'institutionReference' ? Validators.required : Validators.email] : []);
-        control.updateValueAndValidity({ emitEvent: false });
-      }
-    }
+    this.actualizarReferenciaInstitucion();
     this.liquidacionForm.markAllAsTouched();
     if (this.liquidacionForm.invalid) {
       this.error = 'Completa los campos obligatorios (*) de liquidación y corrige los datos inválidos antes de continuar.';
@@ -835,7 +845,7 @@ this.link = params.get('link') || pathLink;
           ? { businessLine: `${datos.giro}|${datos.giroBeneficiario}` }
           : { businessActivity: `${datos.idActivity}|${datos.actividadBeneficiario}` }),
         typeAccount: tipo,
-        ...(this.cuentaScotiabank ? {
+        ...(this.mostrarReferenciaInstitucion ? {
           institutionReference: datos.institutionReference,
           aditionalPhone: datos.aditionalPhone,
           aditionalEmail: datos.aditionalEmail,
@@ -2223,8 +2233,10 @@ this.mensajeDocumentoPublico = '';
     //this.liquidacionForm.reset(estado?.datos, { emitEvent: false });
     this.liquidacionForm.reset({
   ...estado?.datos,
+  requiereReferenciaInstitucion: estado?.datos?.requiereReferenciaInstitucion === true || !!estado?.datos?.institutionReference,
   tipoCuenta: estado?.datos?.tipoCuenta || 'CLABE'
 }, { emitEvent: false });
+    this.actualizarReferenciaInstitucion();
     this.cuentaComercio = this.modoInterno ? estado?.cuenta ?? null : null;
     this.liquidacionConsultada = !!estado;
     this.liquidacionExistente = estado?.existente ?? false;
