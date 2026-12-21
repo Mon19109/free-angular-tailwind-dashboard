@@ -3306,8 +3306,6 @@ small {
 }
 
 .liquidation-section .seguimiento-bank-grid > .institution-question,
-.liquidation-section .seguimiento-bank-grid > .institution-reference,
-.liquidation-section .seguimiento-bank-grid > .bank-email:has(#emailBanco),
 .liquidation-section .seguimiento-bank-grid > .bank-additional-title {
   grid-column: 1 / -1;
 }
@@ -3409,4 +3407,54 @@ input.boton-actividad-dorado:not(.readonly-locked):not(:disabled):hover {
 
 input.boton-actividad-dorado.invalid {
   border-color: #ef4444 !important;
+}
+
+/* Contorno de opciones de liquidación en tema claro */
+
+:host-context(html:not(.dark))
+.registro-liquidation-top .radio-choice.inline-options label:not(.active),
+:host-context(html:not(.dark))
+.seguimiento-bank-grid .institution-question
+.radio-choice.inline-options label:not(.active) {
+  border: 1px solid #b8c3d3;
+  background: #ffffff;
+  color: #626c80;
+}
+
+/* Hover de opciones no seleccionadas */
+
+:host-context(html:not(.dark))
+.registro-liquidation-top .radio-choice.inline-options label:not(.active):hover,
+:host-context(html:not(.dark))
+.seguimiento-bank-grid .institution-question
+.radio-choice.inline-options label:not(.active):hover {
+  border-color: #efb33c;
+  background: #fff9ed;
+}
+
+/* Contorno de opciones seleccionadas */
+
+:host-context(html:not(.dark))
+.registro-liquidation-top .radio-choice.inline-options label.active,
+:host-context(html:not(.dark))
+.seguimiento-bank-grid .institution-question
+.radio-choice.inline-options label.active {
+  border: 1px solid #efb33c;
+}
+
+/* Tamaño compacto para los botones Sí y No */
+
+.seguimiento-bank-grid .institution-question
+.radio-choice.inline-options {
+  display: flex;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+}
+
+.seguimiento-bank-grid .institution-question
+.radio-choice.inline-options label {
+  flex: 0 1 120px;
+  min-width: 0;
+  box-sizing: border-box;
 }
