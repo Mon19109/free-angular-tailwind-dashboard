@@ -19,6 +19,9 @@ export class VoucherService {
   }
 
   obtenerVoucher(reference: string): Observable<VoucherResponse> {
-    return this.http.post<VoucherResponse>(`${this.bff}/voucher`, { reference }, { withCredentials: true });
+    return this.http.post<VoucherResponse>(this.bff, { reference }, {
+      withCredentials: true,
+      headers: { 'X-Portal-Request': '1' }
+    });
   }
 }
