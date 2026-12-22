@@ -30,8 +30,8 @@ export interface BusinessLinkResponse {
 @Injectable({ providedIn: 'root' })
 export class LinkNegocioService {
   private readonly http = inject(HttpClient);
-  private readonly orderUrl = '/api/link-negocio/order';
-  private readonly businessLinkUrl = '/api/link-negocio/businessLink';
+  private readonly orderUrl = '/api/linkNegocio/order';
+  private readonly businessLinkUrl = '/api/linkNegocio/businessLink';
 
 
   obtenerNegocio(sirioId: string): Observable<BusinessLinkResponse> {
@@ -86,7 +86,7 @@ export class LinkNegocioService {
       referenceThree: ''
     };
 
-    return this.http.post(this.orderUrl, payload).pipe(
+    return this.http.post(this.orderUrl, payload, { headers: { 'X-Portal-Request': '1' } }).pipe(
       map(response => ({ rows: response }))
     );
   }
