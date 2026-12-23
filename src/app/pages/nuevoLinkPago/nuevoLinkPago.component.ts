@@ -3,7 +3,7 @@ import { Component, OnInit, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
-import { NuevoLinkPagoService } from '../../services/nuevoLinkPago.service';
+import { NuevoLinkPagoService } from '../../services/nuevo-linkpago.service';
 
 interface CatalogOption {
   value: number | string;
