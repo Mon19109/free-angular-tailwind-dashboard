@@ -82,7 +82,7 @@ export interface ConsultaComerciosResponse {
 }
 
 // DTOs públicos definidos por comercios-read.service/adapters del BFF.
-export interface ComercioInformacionResponse { success: boolean; information: Record<string, unknown>; permissions?: { editInformation: boolean; editFields: string[]; editUnavailableCode?: string }; }
+export interface ComercioInformacionResponse { success: boolean; information: Record<string, unknown>; permissions?: { activeMaintenance?: boolean; editInformation: boolean; editFields: string[]; editUnavailableCode?: string }; }
 export interface ComercioPldResponse { success: boolean; pld: Array<{ rfc: string | null; nombre: string | null;
   fechaRegistro: string | null; coincidenciaListas: string | null; categoria: string | null; fuente: string | null }>; }
 export interface ProgresoRevisionMD {
@@ -90,6 +90,8 @@ export interface ProgresoRevisionMD {
   nodes: Array<{ref:string;name:string|null;pending:number[];documentationExempt?:boolean;requiresBankReview?:boolean;reviewVerified?:boolean}>;
 }
 export interface ComercioRevisionPermisos {
+  activeMaintenance?: boolean;
+  uploadDocuments?: boolean;
   uploadCostCatalog?: boolean;
   editInternalObservations?: boolean;
   editCostCatalogDate?: boolean;
@@ -221,6 +223,7 @@ export class ConsultaComerciosService {
   finalizarRevision = false
 ): Observable<{
   success: boolean;
+  activeMaintenance?: boolean;
   reviewProgress?: ProgresoRevisionMD;
   message?: string;
   statusChanged?: boolean;

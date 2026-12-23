@@ -136,6 +136,12 @@ export class RegistroClienteComponent {
 
    camposEdicionBff: string[] = [];
   private edicionAutorizadaBff = false;
+  private mantenimientoRefBff: string | null = null;
+  private cargaMantenimientoBff = false;
+  get mantenimientoActivoBff(): boolean {
+    return this.modoContextoBff && [10, 13].includes(Number(this.sesionPortal.getSessionValue('idPerfil')))
+      && !!this.nodoSeleccionado && this.mantenimientoRefBff === this.nodoSeleccionado;
+  }
   get mostrarEditarDatosNodo(): boolean {
     if (this.esPerfil12 || this.esPerfilConsulta11) return false;
     return this.modoContextoBff ? this.puedeVerRevisionDocumental : this.puedeEditarDatosNodo;
@@ -380,6 +386,7 @@ private get perfil12En19(): boolean {
 }
 
 get puedeEnviarCredenciales(): boolean {
+  if (this.mantenimientoActivoBff) return false;
   if (this.esPerfil12) return false;
   if (this.esPerfilConsulta11) return false;
 
@@ -766,6 +773,8 @@ enviarCredenciales(): void {
     this.mensajeCredenciales = '';
     this.errorCredenciales = '';
     this.edicionAutorizadaBff = false;
+    this.mantenimientoRefBff = null;
+    this.cargaMantenimientoBff = false;
     this.camposEdicionBff = [];
     this.guardandoDatosNodo = false;
     this.accesosRegistrados = false;
@@ -841,7 +850,8 @@ enviarCredenciales(): void {
           return;
         }
         const cuenta = respuesta.information;
-        if (!Object.values(cuenta).some(value => value !== null && value !== '' && value !== undefined)) {
+        this.mantenimientoRefBff = respuesta.permissions?.activeMaintenance === true ? nodeRef : null;
+        if (!this.mantenimientoActivoBff && !Object.values(cuenta).some(value => value !== null && value !== '' && value !== undefined)) {
           if (cambiosEsperados) this.mensajeActualizacionDatos = 'No fue posible confirmar el guardado mediante la consulta posterior.';
           this.errorCuentaComercio = 'No hay información general disponible para este nodo.';
           return;
@@ -856,7 +866,7 @@ enviarCredenciales(): void {
           typeof campo === 'string' && Object.hasOwn(this.datosForm.controls, campo) && (!privados.test(campo) || ['actividadId', 'giroId', 'locationID', 'locationIDComercial', 'locationIDRepresentante'].includes(campo)));
         // El BFF resuelve el catálogo; Angular sólo recibe la descripción.
         const tipoComercio = typeof cuenta['tipoComercio'] === 'string' && cuenta['tipoComercio'].trim()
-          ? cuenta['tipoComercio'] : 'No disponible';
+          ? cuenta['tipoComercio'] : this.mantenimientoActivoBff ? '' : 'No disponible';
         // La verificación nunca debe reutilizar la captura local como evidencia del GET.
         this.datosForm.reset({}, { emitEvent: false });
         this.pintarCuentaComercio(cuenta, tipoComercio);
@@ -883,8 +893,8 @@ enviarCredenciales(): void {
     });
   }
 
-  private consultarRelacionNodoBff(tipo: 'pld' | 'documentos', conservarCaptura = false): void {
-    if (this.esperarContextoBff(() => this.consultarRelacionNodoBff(tipo, conservarCaptura), false)) return;
+  private consultarRelacionNodoBff(tipo: 'pld' | 'documentos', conservarCaptura = false, confirmarMantenimiento = false): void {
+    if (this.esperarContextoBff(() => this.consultarRelacionNodoBff(tipo, conservarCaptura, confirmarMantenimiento), false)) return;
     const ref = this.contextoBff?.commerce.ref;
     const nodeRef = this.nodoSeleccionado;
     if (!ref || !nodeRef || !this.buscarNodo(this.arbolServicio, nodeRef)) return;
@@ -912,7 +922,7 @@ enviarCredenciales(): void {
         this.errorDocumentosProspecto = error?.status === 403
           ? 'No tienes autorización para consultar los documentos'
           : 'No fue posible consultar los documentos';
-        if (this.procesandoRevisionDocumental && this.modalRegistro.tipo !== 'error') {
+        if ((this.procesandoRevisionDocumental || confirmarMantenimiento) && this.modalRegistro.tipo !== 'error') {
           this.mostrarModalRegistro('error', 'Verificación pendiente', 'La operación respondió, pero no se pudo actualizar la revisión documental. Vuelve a consultar el comercio antes de repetirla.');
         }
       }
@@ -953,6 +963,7 @@ this.actaConsultada = '';
       this.permisosPerfil12 = null;
       if (this.nivelSeleccionado === 'caja') return;
       this.revisionPermitidaBff = false;
+      this.cargaMantenimientoBff = false;
       this.registroPermitidoBff = false;
       this.notificacionPermitidaBff = false;
       this.observacionesInternasCargadasBff = false;
@@ -998,6 +1009,8 @@ this.actaConsultada = '';
   this.actaConsultada = this.claveActa;
 }
           this.revisionPermitidaBff = respuesta.permissions?.reviewDocuments === true;
+          this.mantenimientoRefBff = respuesta.permissions?.activeMaintenance === true ? nodeRef : null;
+          this.cargaMantenimientoBff = respuesta.permissions?.uploadDocuments === true;
           this.permisosPerfil12 = { nodo: this.claveActa,
             upload: respuesta.permissions?.uploadCostCatalog === true,
             notes: respuesta.permissions?.editInternalObservations === true,
@@ -1014,6 +1027,10 @@ this.actaConsultada = '';
             || (respuesta.permissions?.sendObservations === false ? 'El BFF no ha autorizado el envío de observaciones para este nodo.' : '');
           this.documentosProspectoPorNodo[nodeRef] = this.documentosProspecto;
           this.cargandoDocumentosProspecto = false;
+          if (confirmarMantenimiento) {
+            if (this.mantenimientoActivoBff) this.mostrarModalRegistro('success', 'Cambios guardados', 'La revisión documental fue confirmada sin cambiar el estatus comercial.');
+            else this.mostrarModalRegistro('error', 'Verificación pendiente', 'Vuelve a consultar el comercio antes de repetir la operación.');
+          }
           this.consultarFechaCatalogo();
         }, error: fallo
       });
@@ -1367,10 +1384,11 @@ this.actaConsultada = '';
   return this.modoContextoBff && !this.documentacionInicialExenta && this.puedeVerRevisionDocumental && this.revisionPermitidaBff
     && !!this.nodoSeleccionado && !this.cargandoDocumentosProspecto
     && !this.guardandoRevisionDocumentos && !this.registrandoCliente
-    && !this.errorDocumentosProspecto && (this.documentosProspecto.length > 0 || (this.esPerfilConsulta11 && this.documentosBffConsultados));
+    && !this.errorDocumentosProspecto && (this.documentosProspecto.length > 0 || ((this.esPerfilConsulta11 || this.mantenimientoActivoBff) && this.documentosBffConsultados));
 }
 
   get puedeNotificarBff(): boolean {
+  if (this.mantenimientoActivoBff) return false;
   if (this.esPerfil12) return false;
 
   return this.modoContextoBff && this.nivelSeleccionado !== 'caja'
@@ -1403,6 +1421,7 @@ get puedeFinalizarDocumentosBff(): boolean {
 }
 
   get documentacionSoloConsulta(): boolean {
+  if (this.mantenimientoActivoBff) return !(this.puedeVerRevisionDocumental && (this.revisionPermitidaBff || this.cargaMantenimientoBff));
   if (this.esPerfil12) return !(this.perfil12En33 || this.perfil12En19);
 
   return this.modoContextoBff
@@ -1896,7 +1915,10 @@ get puedeFinalizarDocumentosBff(): boolean {
   }
 
   private pintarCuentaComercio(cuenta: Record<string, unknown>, tipoComercio: string): void {
-    if (!Object.keys(cuenta).length) return;
+    if (!Object.keys(cuenta).length && !this.mantenimientoActivoBff) return;
+    const datosParaMostrar = <T extends Record<string, unknown>>(values: T): Partial<T> =>
+      this.mantenimientoActivoBff ? values : this.valoresConContenido(values);
+    if (this.mantenimientoActivoBff && tipoComercio === 'No disponible') tipoComercio = '';
 
     this.descripcionRegimenFiscal = this.valorCuenta(cuenta, ['fiscalRegimeDescription']);
 
@@ -1926,7 +1948,7 @@ get puedeFinalizarDocumentosBff(): boolean {
 const nivelCuenta = this.valorCuenta(cuenta, ['nivelAfiliacion']);
 
 const nivel = this.modoContextoBff
-  ? (nivelCuenta || 'No disponible')
+  ? (this.mantenimientoActivoBff ? (nivelCuenta === 'No disponible' ? '' : nivelCuenta) : (nivelCuenta || 'No disponible'))
   : (
       niveles[Number(this.valorCuenta(cuenta, [
         'idAffiliationLevel',
@@ -1946,12 +1968,12 @@ this.comercioForm.patchValue(
   { emitEvent: false }
 );
 
-    this.datosForm.patchValue(this.valoresConContenido({
+    this.datosForm.patchValue(datosParaMostrar({
       actividadId: this.valorCuenta(cuenta, ['idActivity']),
       giroId: this.valorCuenta(cuenta, ['idBussinesLine']),
       tipoPersona,
       razonSocial,
-      nombreComercial: nombreComercial || razonSocial || (this.modoContextoBff
+      nombreComercial: this.mantenimientoActivoBff ? nombreComercial : nombreComercial || razonSocial || (this.modoContextoBff
         ? this.contextoSeleccionado.nombreComercial : this.comercioSeleccionado.nombreComercial),
       rfc,
       nombre,
@@ -1959,7 +1981,7 @@ this.comercioForm.patchValue(
       apellidoMaterno,
       curp: this.valorCuenta(cuenta, ['curp', 'CURP']),
       regimenFiscal: this.regimenFiscalDesdeCuenta(this.valorCuenta(cuenta, ['fiscalRegime', 'regimenFiscal'])),
-      actividad: this.valorCuenta(cuenta, ['activityDescription', 'actividad']) || this.valorCuenta(cuenta, ['idActivity']),
+      actividad: this.valorCuenta(cuenta, ['activityDescription', 'actividad']) || (this.mantenimientoActivoBff ? '' : this.valorCuenta(cuenta, ['idActivity'])),
      giroComercial: this.valorCuentaNoCero(
   cuenta,
   this.modoContextoBff
@@ -2150,6 +2172,9 @@ if (this.modoContextoBff) {
       if (valor !== undefined && valor !== null && String(valor).trim()) return String(valor).trim();
     }
 
+    // El DTO autorizado es plano: un dato ausente no se toma de otro contacto.
+    if (this.mantenimientoActivoBff) return '';
+
     for (const valor of Object.values(registro)) {
       if (this.esRegistroCuenta(valor)) {
         const encontrado = this.valorCuenta(valor, llaves);
@@ -2162,6 +2187,7 @@ if (this.modoContextoBff) {
 
   private valorCuentaNoCero(registro: Record<string, unknown>, llaves: string[]): string {
     const valor = this.valorCuenta(registro, llaves);
+    if (this.mantenimientoActivoBff) return valor;
     return valor && valor !== '0' ? valor : '';
   }
 
@@ -2808,6 +2834,7 @@ if (this.modoContextoBff) {
     const valor = this.normalizarTexto(this.valorCuenta(registro, ['personType', 'tipoPersona', 'typePerson']));
     if (['PF', 'FISICA', 'FÍSICA', 'PERSONA FISICA', 'PERSONA FÍSICA'].includes(valor)) return 'PF';
     if (['PM', 'MORAL', 'PERSONA MORAL'].includes(valor)) return 'PM';
+    if (this.mantenimientoActivoBff) return '';
     return rfc.length === 12 ? 'PM' : rfc.length === 13 ? 'PF' : '';
   }
 
@@ -3201,6 +3228,7 @@ if (this.modoContextoBff) {
   }
 
   get mostrarRegistrarClienteDocumentos(): boolean {
+    if (this.mantenimientoActivoBff) return false;
     if (this.esPerfil12 || this.esPerfilConsulta11) return false;
     if (this.esProspectoAdminBff) return this.revisionListaParaRegistrarBff;
     if (this.modoContextoBff) return this.puedeVerRevisionDocumental && this.registroPermitidoBff && this.esUltimoNodoSeleccionado;
@@ -3536,6 +3564,9 @@ continuarDocumentosPerfil12(): void {
   }
 
   get puedeSubirDocumentoBff(): boolean {
+   if (this.mantenimientoActivoBff) return this.cargaMantenimientoBff && this.documentosBffConsultados
+     && this.puedeVerRevisionDocumental && !this.errorDocumentosProspecto
+     && !this.cargandoDocumentosProspecto && !this.procesandoRevisionDocumental && !this.subiendoDocumento;
    
    if (this.esPerfil12) return this.perfil12En19 && this.permisosPerfil12?.upload === true
   && !this.cargandoCuentaComercio && !this.procesandoRevisionDocumental;
@@ -4156,7 +4187,7 @@ reintentarConsultaActa11(): void {
     if (!ref || this.registrandoCliente || !this.puedeRevisarDocumentosBff) return;
     const documents = this.documentosProspecto.filter(doc => !this.catalogoSoloConsultaPerfil10 || !this.esCatalogoCostos(doc))
       .map(doc => ({ ref: String(doc['ref'] ?? ''), status: this.estatusDocumentoParaEnvio(doc) }));
-    if ((!documents.length && !this.esPerfilConsulta11) || documents.length > 100 || documents.some(doc => !doc.ref || !['APPROVED', 'REJECTED', 'IN_REVIEW'].includes(doc.status))) return;
+    if ((!documents.length && !this.esPerfilConsulta11 && !this.mantenimientoActivoBff) || documents.length > 100 || documents.some(doc => !doc.ref || !['APPROVED', 'REJECTED', 'IN_REVIEW'].includes(doc.status))) return;
     const notes = this.observacionesInternasMesaDigital.trim();
     if (notes.length > 4096) { this.mensajeObservacionesCliente = 'Las observaciones no deben superar 4096 caracteres.'; return; }
     const generation = this.consultaCuentaActual;
@@ -4170,6 +4201,14 @@ reintentarConsultaActa11(): void {
         if (!vigente()) return;
         this.guardandoRevisionDocumentos = false;
         if (response?.success !== true) { this.mensajeObservacionesCliente = 'El guardado no fue confirmado.'; this.mostrarModalRegistro('error', 'Guardado no confirmado', this.mensajeObservacionesCliente); return; }
+        if (this.mantenimientoActivoBff) {
+          if (response.activeMaintenance !== true || response.statusChanged !== false) {
+            this.mostrarModalRegistro('error', 'Verificación pendiente', 'No fue posible confirmar la conservación del estatus comercial.');
+            return;
+          }
+          this.consultarRelacionNodoBff('documentos', false, true);
+          return;
+        }
         if(this.flujoRevisionMD) {
           if(!response.reviewProgress) { this.mensajeObservacionesCliente='La revisión no tiene una verificación documental completa.';this.mostrarModalRegistro('error','Verificación pendiente',this.mensajeObservacionesCliente);return; }
           this.progresoMD=response.reviewProgress;

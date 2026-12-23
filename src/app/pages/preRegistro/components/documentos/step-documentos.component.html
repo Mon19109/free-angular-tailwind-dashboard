@@ -149,7 +149,7 @@
 
     @if (mostrarAccionesAdministrativas && (!soloConsulta || mostrarObservacionesConsulta)) {
     <div class="mesa-observations">
-      @if (!accionesRestringidas) {
+      @if (!accionesRestringidas && !mantenimientoActivo) {
       <label>
         <span>Observaciones al Cliente</span>
        <textarea
@@ -162,7 +162,7 @@
 </textarea> 
       </label>
       }
-      <label [style.grid-column]="accionesRestringidas ? '1 / -1' : null">
+      <label [style.grid-column]="accionesRestringidas || mantenimientoActivo ? '1 / -1' : null">
         <span>Observaciones Internas</span>
        <textarea
   class="mesa-textarea-auto"
@@ -173,7 +173,7 @@
   (input)="observacionesInternasChange.emit($any($event.target).value)">
 </textarea>
       </label>
-      @if (!accionesRestringidas) {
+      @if (!accionesRestringidas && !mantenimientoActivo) {
       <label class="mesa-email-field">
         <span>Enviar por Email</span>
         <div class="mesa-email-control">
@@ -255,6 +255,7 @@
           <button type="button" class="button ghost" [disabled]="guardandoBorrador" (click)="guardarBorrador.emit()">Guardar comentarios internos</button>
         }
       } @else {
+      @if (!mantenimientoActivo) {
       <button
         type="button"
         class="button primary"
@@ -263,7 +264,9 @@
         <i class="fa-solid" [ngClass]="enviandoNotificacion ? 'fa-spinner fa-spin' : 'fa-envelope'"></i>
         {{ enviandoNotificacion ? 'Enviando...' : 'Enviar Notificación' }}
       </button>
+      }
       @if (!documentacionInicialExenta) {
+      @if (!mantenimientoActivo) {
       <button
         type="button"
         class="button ghost"
@@ -272,6 +275,7 @@
         <i class="fa-regular" [ngClass]="guardandoBorrador ? 'fa-hourglass-half' : 'fa-folder'"></i>
         {{ guardandoBorrador ? 'Guardando...' : 'Guardar Borrador' }}
       </button>
+      }
     
     @if (flujoRevisionMD) {
   @if (accionRevisionMD) {
