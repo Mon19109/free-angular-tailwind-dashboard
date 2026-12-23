@@ -11,7 +11,7 @@ export interface EditarLinkPagoResponse {
 @Injectable({ providedIn: 'root' })
 export class NuevoLinkPagoService {
   private readonly http = inject(HttpClient);
-  private readonly bff = '/api/nuevo-link-pago';
+  private readonly bff = '/api/nuevo-linkpago';
   private readonly options = { withCredentials: true };
 
   obtenerLink(referencia: string): Observable<unknown> {
