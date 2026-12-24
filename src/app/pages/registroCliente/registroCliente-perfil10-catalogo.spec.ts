@@ -12,7 +12,7 @@ describe('Catálogo de Costos por perfil', () => {
   let c: RegistroClienteComponent, http: HttpTestingController, perfil: number;
   beforeEach(() => {
     perfil = 10;
-    const params = new BehaviorSubject(convertToParamMap({ ref }));
+    const params = new BehaviorSubject(convertToParamMap({ ref, origen: 'dashboard' }));
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: params.value }, queryParamMap: params } }] });
     const auth = TestBed.inject(AuthService);

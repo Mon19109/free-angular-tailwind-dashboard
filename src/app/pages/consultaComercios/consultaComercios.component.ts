@@ -602,7 +602,12 @@ if (normalizado === 'PROSPECTO' || normalizado === 'PROSPECTOS') return 'Prospec
 
     if (accion === 'editarInformacion') {
       if (!this.puedeEditarInformacion || !comercio.ref) return;
-      this.router.navigate(['/registro_cliente'], { queryParams: { ref: comercio.ref } });
+      this.router.navigate(['/registro_cliente'], {
+  queryParams: {
+    ref: comercio.ref,
+    origen: 'consulta'
+  }
+});
       return;
     }
 

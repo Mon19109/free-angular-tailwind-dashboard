@@ -83,7 +83,9 @@
         <span>Nombre del Documento</span>
         <span>Estado</span>
         <span>Ver Archivo</span>
-        @if (mostrarAccionesAdministrativas && !accionesRestringidas) { <span>Validación</span> }
+       @if (mostrarAccionesAdministrativas && !accionesRestringidas && !soloConsulta) {
+  <span>Validación</span>
+}
       </div>
 
       @for (documento of documentos; track documento.numero; let i = $index) {
@@ -100,8 +102,8 @@
             (click)="verDocumento(documento)">
             <i class="fa-solid fa-file-arrow-down"></i> Ver
           </button>
-          @if (mostrarAccionesAdministrativas && !accionesRestringidas && !(mantenimientoActivo && soloConsulta)) {
-          <div class="mesa-switch" role="group" aria-label="Validación de documento">
+         @if (mostrarAccionesAdministrativas && !accionesRestringidas && !soloConsulta) {
+            <div class="mesa-switch" role="group" aria-label="Validación de documento">
             <button
               type="button"
               [disabled]="soloConsulta || !permitirRevision || esCatalogoSoloConsulta(documento)"
@@ -147,7 +149,7 @@
 
     }
 
-    @if (mostrarAccionesAdministrativas && (!soloConsulta || mostrarObservacionesConsulta)) {
+    @if (mostrarAccionesAdministrativas && (!soloConsulta || mostrarObservacionesConsulta) && !(accionesRestringidas && ocultarObservacionesInternas)) {
     <div class="mesa-observations">
       @if (!accionesRestringidas && !mantenimientoActivo) {
       <label>
@@ -162,17 +164,21 @@
 </textarea> 
       </label>
       }
-      <label [style.grid-column]="accionesRestringidas || mantenimientoActivo ? '1 / -1' : null">
-        <span>Observaciones Internas</span>
-       <textarea
-  class="mesa-textarea-auto"
-  cdkTextareaAutosize
-  [cdkAutosizeMinRows]="1"
-  [value]="observacionesInternas"
-  [readOnly]="soloConsulta || !(permitirRevision || permitirComentariosInternos)"
-  (input)="observacionesInternasChange.emit($any($event.target).value)">
-</textarea>
-      </label>
+
+    @if (!ocultarObservacionesInternas) {
+  <label [style.grid-column]="accionesRestringidas || mantenimientoActivo ? '1 / -1' : null">
+    <span>Observaciones Internas</span>
+    <textarea
+      class="mesa-textarea-auto"
+      cdkTextareaAutosize
+      [cdkAutosizeMinRows]="1"
+      [value]="observacionesInternas"
+      [readOnly]="soloConsulta || !(permitirRevision || permitirComentariosInternos)"
+      (input)="observacionesInternasChange.emit($any($event.target).value)">
+    </textarea>
+  </label>
+}
+
       @if (!accionesRestringidas && !mantenimientoActivo) {
       <label class="mesa-email-field">
         <span>Enviar por Email</span>
@@ -202,13 +208,13 @@
   cdkTextareaAutosize
   [cdkAutosizeMinRows]="2"
   [value]="actaConstitutiva"
-  [readOnly]="accionesRestringidas || (mantenimientoActivo && soloConsulta)"
+  [readOnly]="accionesRestringidas || soloConsulta || actaSoloLectura"
   [disabled]="guardandoActa"
   (input)="actaConstitutivaChange.emit($any($event.target).value)">
 </textarea>
 <div class="mesa-acta-actions">
-  @if (!accionesRestringidas && !(mantenimientoActivo && soloConsulta)) {
-  <button
+ @if (!accionesRestringidas && !soloConsulta && !actaSoloLectura) {
+    <button
     type="button"
     class="button primary"
     [disabled]="guardandoActa"
@@ -251,7 +257,7 @@
       }
 
       @if (accionesRestringidas) {
-        @if (permitirComentariosInternos) {
+        @if (permitirComentariosInternos && !ocultarObservacionesInternas) {
           <button type="button" class="button ghost" [disabled]="guardandoBorrador" (click)="guardarBorrador.emit()">Guardar comentarios internos</button>
         }
       } @else {

@@ -59,6 +59,7 @@ export class StepDocumentosComponent implements OnChanges {
   @Output() reintentarConsultaActa = new EventEmitter<void>();
   @Input() actaConstitutiva = '';
   @Input() guardandoActa = false;
+  @Input() actaSoloLectura = false;
   @Output() actaConstitutivaChange = new EventEmitter<string>();
   @Output() guardarActa = new EventEmitter<void>();
   @Input() observacionesCliente = '';
@@ -70,6 +71,7 @@ export class StepDocumentosComponent implements OnChanges {
   @Input() mensajeNotificacion = '';
   @Input() permitirEditarFechaCatalogo = false;
   @Input() catalogoSoloConsulta = false;
+  @Input() ocultarObservacionesInternas = false;
   esCatalogoSoloConsulta(documento: DocumentoRequerido): boolean {
     return this.catalogoSoloConsulta && (documento.numero === 17 || this.catalogosConFecha.includes(documento.archivoId || ''));
   }

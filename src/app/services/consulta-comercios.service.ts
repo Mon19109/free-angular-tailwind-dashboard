@@ -135,13 +135,13 @@ export class ConsultaComerciosService {
   private readonly sessionAuth = inject(AuthService);
   private readonly http = inject(HttpClient);
 
-  buscarComercios(filtros: ConsultaComerciosFiltros): Observable<ConsultaComerciosResponse> {
+  buscarComercios(filtros: ConsultaComerciosFiltros, modulo: 'consulta' | 'dashboard' = 'consulta'): Observable<ConsultaComerciosResponse> {
     // Lista explícita: nunca reenviar identificadores ni credenciales del consumidor.
     const body = {
       nameCommerce: filtros.nameCommerce ?? '', email: filtros.email ?? '',
       telefono: filtros.telefono ?? '', rfc: filtros.rfc ?? '', status: filtros.status ?? ''
     };
-    return this.http.post<ConsultaComerciosResponse>('/api/comercios/buscar', body, {
+    return this.http.post<ConsultaComerciosResponse>(modulo === 'dashboard' ? '/api/comercios/buscar-dashboard' : '/api/comercios/buscar', body, {
       withCredentials: true, headers: new HttpHeaders({ 'X-Portal-Request': '1' })
     });
   }

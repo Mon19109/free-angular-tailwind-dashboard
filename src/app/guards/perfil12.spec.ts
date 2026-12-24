@@ -83,20 +83,19 @@ describe('Perfil 12 documentos internos', () => {
     expect(c.documentosProspecto[0].status).toBe('IN_REVIEW');
     http.expectNone(req => req.method === 'PUT');
   });
-  it('comentarios envía exclusivamente notas, lista vacía y finalizarRevision false', () => {
+  it('comentarios ocultos no envían escrituras ni sobrescriben notas existentes', () => {
     spyOn(c as any,'consultarDocumentosProspecto');
     c.observacionesInternasMesaDigital = 'Nota interna'; c.guardarRevisionDocumentos();
-    const req = http.expectOne(req => req.method === 'PUT' && req.url.endsWith('/revision'));
-    expect(req.request.body).toEqual({documents:[],internalObservations:'Nota interna',finalizarRevision:false});
-    req.flush({success:true,statusChanged:false,idStatus:33});
-    expect((c as any).consultarDocumentosProspecto).toHaveBeenCalledTimes(1);
+    http.expectNone(req => req.method === 'PUT');
+    expect(c.observacionesInternasMesaDigital).toBe('Nota interna');
+    expect((c as any).consultarDocumentosProspecto).not.toHaveBeenCalled();
     http.expectNone(req => req.method === 'POST');
   });
-  it('respuesta tardía de comentarios no actualiza otro nodo', () => {
+  it('comentarios tampoco se envían después de cambiar de nodo', () => {
     const refresh = spyOn(c as any,'consultarDocumentosProspecto');
     c.observacionesInternasMesaDigital = 'Nota'; c.guardarRevisionDocumentos();
-    const req = http.expectOne(req => req.method === 'PUT' && req.url.endsWith('/revision'));
-    c.nodoSeleccionado = 'otra-sucursal';req.flush({success:true});expect(refresh).not.toHaveBeenCalled();
+    c.nodoSeleccionado = 'otra-sucursal'; c.guardarRevisionDocumentos();
+    http.expectNone(req => req.method === 'PUT'); expect(refresh).not.toHaveBeenCalled();
   });
 });
 

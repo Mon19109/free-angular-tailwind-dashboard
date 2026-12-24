@@ -10,7 +10,7 @@ import {StepDocumentosComponent} from '../preRegistro/components/documentos/step
 describe('Perfil 11 operaciones documentales',()=>{
  const ref='11111111-1111-4111-8111-111111111111';let c:RegistroClienteComponent,http:HttpTestingController;
  beforeEach(()=>{
-  const params=new BehaviorSubject(convertToParamMap({ref}));
+  const params=new BehaviorSubject(convertToParamMap({ref, origen:'dashboard'}));
   TestBed.configureTestingModule({providers:[provideHttpClient(),provideHttpClientTesting(),provideRouter([]),
    {provide:ActivatedRoute,useValue:{snapshot:{queryParamMap:params.value},queryParamMap:params}}]});
   const auth=TestBed.inject(AuthService);spyOn(auth,'getSessionValue').and.callFake(key=>key==='idPerfil'?'11':'3');

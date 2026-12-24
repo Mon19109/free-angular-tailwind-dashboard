@@ -142,9 +142,30 @@ export class RegistroClienteComponent {
     return this.modoContextoBff && [10, 11, 12, 13].includes(Number(this.sesionPortal.getSessionValue('idPerfil')))
       && !!this.nodoSeleccionado && this.mantenimientoRefBff === this.nodoSeleccionado;
   }
-  get mantenimientoSoloConsultaBff(): boolean {
-    return this.mantenimientoActivoBff && Number(this.sesionPortal.getSessionValue('idPerfil')) !== 10;
-  }
+  get esPerfil13(): boolean {
+  return Number(this.sesionPortal.getSessionValue('idPerfil')) === 13;
+}
+
+get origenConsultaComercios(): boolean {
+  return this.route.snapshot.queryParamMap.get('origen') !== 'dashboard';
+}
+
+get perfilSoloConsulta(): boolean {
+  const perfil = Number(this.sesionPortal.getSessionValue('idPerfil'));
+
+  return perfil === 13 ||
+    ([11, 12].includes(perfil) && (this.origenConsultaComercios || this.contextoBff?.capabilities?.['readOnlyInformation'] === true));
+}
+
+get mantenimientoSoloConsultaBff(): boolean {
+  return this.perfilSoloConsulta ||
+    (this.mantenimientoActivoBff &&
+      Number(this.sesionPortal.getSessionValue('idPerfil')) !== 10);
+}
+
+get ocultarObservacionesInternas(): boolean {
+  return this.esPerfil12 || this.mantenimientoSoloConsultaBff;
+}
   get mostrarEditarDatosNodo(): boolean {
     if (this.mantenimientoSoloConsultaBff) return false;
     if (this.esPerfil12 || this.esPerfilConsulta11) return false;
@@ -188,8 +209,10 @@ private get perfil12En19(): boolean {
 
 
 
-  get puedeComentarPerfil12(): boolean { return this.perfil12En33 && this.permisosPerfil12?.notes === true; }
-  get puedeEditarDatosNodo(): boolean {
+  get puedeComentarPerfil12(): boolean {
+  return false;
+}
+get puedeEditarDatosNodo(): boolean {
   if (this.mantenimientoSoloConsultaBff) return false;
   if (this.esPerfil12) return false;
   if (this.esPerfilConsulta11) return false;
@@ -382,8 +405,14 @@ private get perfil12En19(): boolean {
   get puedeVerRevisionDocumental(): boolean {
     const role = this.sesionPortal.getUserData()?.idRol;
     return this.modoContextoBff ? !this.renovandoContextoBff && !this.contextoIrrecuperable && this.sesionPortal.hasValidSession()
-      && (role === 2 || role === '2' || this.esPerfil12 || this.esPerfilConsulta11) : this.esMesaDigitalSesion;
-  }
+     && (
+  role === 2 ||
+  role === '2' ||
+  this.esPerfil12 ||
+  this.esPerfilConsulta11 ||
+  this.esPerfil13
+) : this.esMesaDigitalSesion;
+    }
 
    private todosNodosEnEstatus19(nodos: NodoRegistro[]): boolean {
   return nodos.length > 0 && nodos.every(nodo =>
@@ -393,6 +422,7 @@ private get perfil12En19(): boolean {
 }
 
 get puedeEnviarCredenciales(): boolean {
+  if (this.mantenimientoSoloConsultaBff) return false;
   if (this.mantenimientoActivoBff) return false;
   if (this.esPerfil12) return false;
   if (this.esPerfilConsulta11) return false;
@@ -999,9 +1029,10 @@ this.actaConsultada = '';
           this.documentosBffConsultados = true;
           this.documentosPendientesRevalidacion.delete(nodeRef);
           if (!conservarCaptura) ++this.versionDocumentosBff;
-          this.observacionesInternasCargadasBff = Object.hasOwn(respuesta, 'internalObservations')
+          this.observacionesInternasCargadasBff = !this.ocultarObservacionesInternas && Object.hasOwn(respuesta, 'internalObservations')
             && (respuesta.internalObservations === null || typeof respuesta.internalObservations === 'string');
-          if (!conservarCaptura) this.observacionesInternasMesaDigital = typeof respuesta.internalObservations === 'string' ? respuesta.internalObservations : '';
+          if (this.ocultarObservacionesInternas) this.observacionesInternasMesaDigital = '';
+          else if (!conservarCaptura) this.observacionesInternasMesaDigital = typeof respuesta.internalObservations === 'string' ? respuesta.internalObservations : '';
           this.progresoMD = respuesta.permissions?.reviewProgress ?? null;
           this.actaStatus = respuesta.permissions?.selectedCommerceStatus ?? null;
           this.padreExentoDocumentacionBff = respuesta.permissions?.documentationExempt === true;
@@ -1197,7 +1228,11 @@ this.actaConsultada = '';
         this.consultarRelacionNodoBff('documentos', true);
         this.contextoSinRecarga = result.commerce.ref + '/' + selected;
         void this.router.navigate([], { relativeTo: this.route, replaceUrl: true,
-          queryParams: { ref: result.commerce.ref, nodeRef: selected } }).catch(() => {
+          queryParams: {
+  ref: result.commerce.ref,
+  nodeRef: selected,
+  origen: this.origenConsultaComercios ? 'consulta' : 'dashboard'
+} }).catch(() => {
             this.mensajeObservacionesCliente = 'El contexto se recuperó, pero no fue posible actualizar la dirección de navegación.';
           });
       }),
@@ -1316,10 +1351,15 @@ this.actaConsultada = '';
     return Number(this.sesionPortal.getSessionValue('idRol')) === 6;
   }
 
-  get soloConsulta(): boolean { return !this.esMesaDigitalSesion; }
+  get soloConsulta(): boolean {
+  return this.mantenimientoSoloConsultaBff ||
+    !this.esMesaDigitalSesion;
+}
 
   get puedeCapturarLiquidacionConsulta(): boolean {
-    return this.esMesaDigitalSesion && !!this.nodeIDEdicion
+  if (this.mantenimientoSoloConsultaBff) return false;
+
+  return this.esMesaDigitalSesion && !!this.nodeIDEdicion
       && this.nivelSeleccionado !== 'caja' && !!this.cuentaNodoActual
       && !this.cargandoCuentaComercio && !this.errorCuentaComercio
       && !['NETWORK', 'OTHER_BANK', 'OTHER_BANK_AND_NETWORK'].includes(
@@ -1365,9 +1405,14 @@ this.actaConsultada = '';
     return this.pendienteRevisionEdicion && !!this.nodeIDEdicion;
   }
 
-  get mostrarCapturaFinalPendiente(): boolean {
-    return this.esEdicionPendiente && !this.esMesaDigitalSesion && !this.esCajaSesion && this.nivelSeleccionado !== 'caja';
-  }
+ get mostrarCapturaFinalPendiente(): boolean {
+  if (this.mantenimientoSoloConsultaBff) return false;
+
+  return this.esEdicionPendiente &&
+    !this.esMesaDigitalSesion &&
+    !this.esCajaSesion &&
+    this.nivelSeleccionado !== 'caja';
+}
 
   get capturaFinalHabilitada(): boolean {
     return this.mostrarCapturaFinalPendiente
@@ -1396,19 +1441,21 @@ this.actaConsultada = '';
 }
 
   get puedeNotificarBff(): boolean {
+  if (this.mantenimientoSoloConsultaBff) return false;
   if (this.mantenimientoActivoBff) return false;
   if (this.esPerfil12) return false;
-
   return this.modoContextoBff && this.nivelSeleccionado !== 'caja'
     && this.puedeVerRevisionDocumental && this.notificacionPermitidaBff
     && !!this.nodoSeleccionado && !this.cargandoDocumentosProspecto
     && !this.enviandoNotificacionMesaDigital;
 }
 
-  get mostrarObservacionesConsultaBff(): boolean {
-    return this.modoContextoBff && this.observacionesInternasCargadasBff
-      && !this.cargandoDocumentosProspecto && !this.errorDocumentosProspecto;
-  }
+ get mostrarObservacionesConsultaBff(): boolean {
+  if (this.ocultarObservacionesInternas) return false;
+
+  return this.modoContextoBff && this.observacionesInternasCargadasBff
+    && !this.cargandoDocumentosProspecto && !this.errorDocumentosProspecto;
+}
 get puedeFinalizarDocumentosBff(): boolean {
   if (this.mantenimientoSoloConsultaBff) return false;
   if (this.esPerfil12) return false;
@@ -3960,7 +4007,7 @@ if (
 private actaConsultada = '';
 private solicitudActa = 0;
   guardandoActa = false;
-  get actaBloqueada(): boolean {
+get actaBloqueada(): boolean {
   return this.guardandoActa ||
     this.cargandoActa ||
     this.actaConsultada !== this.claveActa;
@@ -3968,12 +4015,17 @@ private solicitudActa = 0;
   private get claveActa(): string { return `${this.contextoBff?.commerce.ref ?? ''}:${this.nodoSeleccionado}`; }
   get textoActa(): string { return this.textosActa[this.claveActa] ?? ''; }
   set textoActa(value: string) { this.textosActa[this.claveActa] = value; }
-  get mostrarActaConstitutiva(): boolean {
-   return this.modoContextoBff &&
-  this.actaNodo === this.claveActa &&
-  (this.actaPermitida || (this.esPerfil12 && this.actaStatus !== null && this.nivelSeleccionado !== 'caja'));
-  }
-
+ get mostrarActaConstitutiva(): boolean {
+  return this.modoContextoBff &&
+    this.actaNodo === this.claveActa &&
+    (
+      this.actaPermitida ||
+      (
+        (this.esPerfil12 || this.mantenimientoSoloConsultaBff) &&
+        this.nivelSeleccionado !== 'caja'
+      )
+    );
+}
 
 
 guardarInformacionActa(): void {

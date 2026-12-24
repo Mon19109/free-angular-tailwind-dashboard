@@ -75,7 +75,7 @@ describe('Filtro de pendientes de revisión', () => {
     component.nuevaPassword = component.confirmarPassword = 'FixtureOnly12!';
     component.guardarPassword();
     (component as any).consultarPasswordCaja(caja);
-    expect(router.navigate).toHaveBeenCalledOnceWith(['/registro_cliente'], { queryParams: { ref: 'ref-caja' } });
+    expect(router.navigate).toHaveBeenCalledOnceWith(['/registro_cliente'], { queryParams: { ref: 'ref-caja', origen: 'consulta' } });
     expect(service.consultarPasswordCaja).toHaveBeenCalledWith('ref-caja');
     expect(component.errorPassword).toContain('autorización no disponible');
     expect(recuperar.recuperarCuenta).not.toHaveBeenCalled();
@@ -138,7 +138,7 @@ describe('Filtro de pendientes de revisión', () => {
       const row = { ref: 'opaque', guid: 'private', nodeID: 'private', correo: 'private' } as any;
       component.ejecutarAccion('editarInformacion', row);
       if (role === 6) expect(router.navigate).not.toHaveBeenCalled();
-      else expect(router.navigate).toHaveBeenCalledOnceWith(['/registro_cliente'], { queryParams: { ref: 'opaque' } });
+      else expect(router.navigate).toHaveBeenCalledOnceWith(['/registro_cliente'], { queryParams: { ref: 'opaque', origen: 'consulta' } });
       expect(component.etiquetaInformacion(row)).toBe(role === 2 ? 'Editar Comercio' : 'Consultar Comercio');
     }
   });

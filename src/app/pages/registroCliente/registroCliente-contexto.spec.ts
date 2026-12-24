@@ -77,7 +77,8 @@ describe('Registro Cliente con contexto BFF', () => {
     http.expectNone(() => true);
   }));
 
-  it('tras renovar recarga el mismo comercio y nodo con referencias nuevas sin repetir escrituras', () => {
+  for (const origen of ['consulta', 'dashboard']) it(`tras renovar conserva origen ${origen}, comercio y nodo sin repetir escrituras`, () => {
+    Object.defineProperty(TestBed.inject(ActivatedRoute).snapshot, 'queryParamMap', { value: convertToParamMap({ ref, origen }), configurable: true });
     http.expectOne(`/api/comercios/${ref}/contexto`).flush(response());
     component.nodoSeleccionado = other;
     const freshRef = '33333333-3333-4333-8333-333333333333';
@@ -106,7 +107,7 @@ describe('Registro Cliente con contexto BFF', () => {
     renewal.flush({ success: true, commerce: { ref: freshRef }, selectedIndex: 1, referencesMap: { [ref]: freshRef, [other]: freshNode },
       tree: [{ ref: freshRef, levelType: 4, depth: 0 }, { ref: freshNode, levelType: 5, depth: 1 }] });
     expect(navigate).toHaveBeenCalledWith([], jasmine.objectContaining({ replaceUrl: true,
-      queryParams: { ref: freshRef, nodeRef: freshNode } }));
+      queryParams: { ref: freshRef, nodeRef: freshNode, origen } }));
     params.next(convertToParamMap({ ref: freshRef, nodeRef: freshNode }));
     http.expectNone(`/api/comercios/${freshRef}/contexto`);
     http.expectNone(`/api/comercios/${freshRef}/arbol`);
@@ -531,9 +532,10 @@ describe('Registro Cliente con contexto BFF', () => {
       auth.actualizarSesion({ success: true, authenticated: true, expiresAt: Date.now() + 60000, usuario: { idRol: role as any } });
       fixture.detectChanges();
       const group = fixture.nativeElement.querySelector('.mesa-switch');
-      expect(!!group).toBe(role === 2);
+      expect(!!group).toBe(role === 2 && !fixture.componentInstance.documentacionSoloConsulta);
       if (group) expect(group.querySelector('button').disabled).toBeTrue();
-      expect(fixture.nativeElement.querySelectorAll('.mesa-table-head > span').length).toBe(role === 2 ? 5 : 4);
+      expect(fixture.nativeElement.querySelectorAll('.mesa-table-head > span').length)
+        .toBe(role === 2 && !fixture.componentInstance.documentacionSoloConsulta ? 5 : 4);
       if (role !== 2) {
         expect(fixture.nativeElement.querySelector('.mesa-register-action')).toBeNull();
         expect(fixture.nativeElement.querySelector('.mesa-observations')).toBeNull();

@@ -316,7 +316,7 @@ private cargarTotalesPasos(): void {
     status: ''
   };
     this.ultimaBusqueda = { ...filtros };
-    this.consultaLista = this.consultaComerciosService.buscarComercios(filtros).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.consultaLista = this.consultaComerciosService.buscarComercios(filtros, 'dashboard').pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
     next: respuesta => {
       if (respuesta.success === false) {
         this.errorConsulta =
@@ -843,8 +843,11 @@ if (paso !== null) {
   ) return;
 
   this.router.navigate(['/registro_cliente'], {
-    queryParams: { ref: comercio.ref }
-  });
+  queryParams: {
+    ref: comercio.ref,
+    origen: 'dashboard'
+  }
+});
 
   return;
 }
@@ -1050,8 +1053,8 @@ if (paso !== null) {
     return this.accionesInternasHabilitadas && [2, 3, 4, 5].includes(this.obtenerIdRolSesion()) && comercio.nivel === 'Caja';
   }
 
- etiquetaInformacion(comercio: Comercio): string {
-  return this.esPerfil12 || Number(this.auth.getSessionValue('idPerfil')) === 11
+etiquetaInformacion(comercio: Comercio): string {
+  return this.esPerfil12 || this.esPerfilConsulta11 || this.esPerfil13
     ? 'Consultar Comercio'
     : this.esAdministradorSesion()
       ? 'Editar Comercio'
@@ -1079,6 +1082,10 @@ get esPerfil12(): boolean { return this.auth.hasValidSession() && Number(this.au
 get esPerfilConsulta11(): boolean {
   return this.auth.hasValidSession()
     && Number(this.auth.getSessionValue('idPerfil')) === 11;
+}
+get esPerfil13(): boolean {
+  return this.auth.hasValidSession() &&
+    Number(this.auth.getSessionValue('idPerfil')) === 13;
 }
 
   private esAdministradorSesion(): boolean {
