@@ -139,10 +139,14 @@ export class RegistroClienteComponent {
   private mantenimientoRefBff: string | null = null;
   private cargaMantenimientoBff = false;
   get mantenimientoActivoBff(): boolean {
-    return this.modoContextoBff && [10, 13].includes(Number(this.sesionPortal.getSessionValue('idPerfil')))
+    return this.modoContextoBff && [10, 11, 12, 13].includes(Number(this.sesionPortal.getSessionValue('idPerfil')))
       && !!this.nodoSeleccionado && this.mantenimientoRefBff === this.nodoSeleccionado;
   }
+  get mantenimientoSoloConsultaBff(): boolean {
+    return this.mantenimientoActivoBff && Number(this.sesionPortal.getSessionValue('idPerfil')) !== 10;
+  }
   get mostrarEditarDatosNodo(): boolean {
+    if (this.mantenimientoSoloConsultaBff) return false;
     if (this.esPerfil12 || this.esPerfilConsulta11) return false;
     return this.modoContextoBff ? this.puedeVerRevisionDocumental : this.puedeEditarDatosNodo;
   }
@@ -164,12 +168,14 @@ get esPerfilConsulta11(): boolean {
   
   
   private get perfil12En33(): boolean {
+    if (this.mantenimientoSoloConsultaBff) return false;
     return this.esPerfil12 && this.puedeVerRevisionDocumental && this.actaNodo === this.claveActa
       && this.permisosPerfil12?.nodo === this.claveActa && this.actaStatus === 33
       && this.documentosBffConsultados && !this.cargandoDocumentosProspecto && !this.errorDocumentosProspecto;
   }
 
 private get perfil12En19(): boolean {
+  if (this.mantenimientoSoloConsultaBff) return false;
   return this.esPerfil12
     && this.puedeVerRevisionDocumental
     && this.actaNodo === this.claveActa
@@ -184,6 +190,7 @@ private get perfil12En19(): boolean {
 
   get puedeComentarPerfil12(): boolean { return this.perfil12En33 && this.permisosPerfil12?.notes === true; }
   get puedeEditarDatosNodo(): boolean {
+  if (this.mantenimientoSoloConsultaBff) return false;
   if (this.esPerfil12) return false;
   if (this.esPerfilConsulta11) return false;
 
@@ -1379,6 +1386,7 @@ this.actaConsultada = '';
   codigoNotificacionBff = '';
 
   get puedeRevisarDocumentosBff(): boolean {
+  if (this.mantenimientoSoloConsultaBff) return false;
   if (this.esPerfil12) return false;
 
   return this.modoContextoBff && !this.documentacionInicialExenta && this.puedeVerRevisionDocumental && this.revisionPermitidaBff
@@ -1402,6 +1410,7 @@ this.actaConsultada = '';
       && !this.cargandoDocumentosProspecto && !this.errorDocumentosProspecto;
   }
 get puedeFinalizarDocumentosBff(): boolean {
+  if (this.mantenimientoSoloConsultaBff) return false;
   if (this.esPerfil12) return false;
 
   if (!this.modoContextoBff || this.renovandoContextoBff || this.contextoIrrecuperable
@@ -1421,6 +1430,7 @@ get puedeFinalizarDocumentosBff(): boolean {
 }
 
   get documentacionSoloConsulta(): boolean {
+  if (this.mantenimientoSoloConsultaBff) return true;
   if (this.mantenimientoActivoBff) return !(this.puedeVerRevisionDocumental && (this.revisionPermitidaBff || this.cargaMantenimientoBff));
   if (this.esPerfil12) return !(this.perfil12En33 || this.perfil12En19);
 
@@ -3564,6 +3574,7 @@ continuarDocumentosPerfil12(): void {
   }
 
   get puedeSubirDocumentoBff(): boolean {
+   if (this.mantenimientoSoloConsultaBff) return false;
    if (this.mantenimientoActivoBff) return this.cargaMantenimientoBff && this.documentosBffConsultados
      && this.puedeVerRevisionDocumental && !this.errorDocumentosProspecto
      && !this.cargandoDocumentosProspecto && !this.procesandoRevisionDocumental && !this.subiendoDocumento;
@@ -3828,6 +3839,7 @@ get catalogosConFecha(): string[] {
 }
 
 get puedeEditarFechaCatalogo(): boolean {
+  if (this.mantenimientoSoloConsultaBff) return false;
   if (this.esPerfilConsulta11 || this.catalogoSoloConsultaPerfil10) return false;
 
   return this.modoContextoBff
@@ -3965,6 +3977,7 @@ private solicitudActa = 0;
 
 
 guardarInformacionActa(): void {
+    if (this.mantenimientoSoloConsultaBff) return;
     if (this.esPerfil12) return;
     if (this.esperarContextoBff(() => this.guardarInformacionActa())) return;
   if (this.procesandoRevisionDocumental) return;

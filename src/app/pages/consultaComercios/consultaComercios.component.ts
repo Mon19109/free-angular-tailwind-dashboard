@@ -69,8 +69,12 @@ export class ConsultaComerciosComponent {
 
   // Temporal: habilitar solo después de migrar edición y caja al BFF.
   readonly accionesInternasHabilitadas = false;
-  get mostrarAcciones(): boolean { return [2, 3, 4, 5].includes(this.obtenerIdRolSesion()); }
-
+get mostrarAcciones(): boolean {
+  return this.auth.hasValidSession() && (
+    this.esPerfilSoloConsulta ||
+    [2, 3, 4, 5].includes(this.obtenerIdRolSesion())
+  );
+}
   constructor(
     private router: Router,
     private consultaComerciosService: ConsultaComerciosService,
@@ -626,7 +630,7 @@ if (normalizado === 'PROSPECTO' || normalizado === 'PROSPECTOS') return 'Prospec
   }
 
   abrirCambioPassword(): void {
-    if (!this.accionesInternasHabilitadas) return;
+   if (this.esPerfilSoloConsulta || !this.accionesInternasHabilitadas) return;
     if (!this.modalPassword) return;
 
     this.modalCambiarPassword = this.modalPassword;
@@ -703,7 +707,7 @@ if (normalizado === 'PROSPECTO' || normalizado === 'PROSPECTOS') return 'Prospec
   }
 
   guardarPassword(): void {
-    if (!this.accionesInternasHabilitadas) return;
+    if (this.esPerfilSoloConsulta || !this.accionesInternasHabilitadas) return;
     if (!this.modalCambiarPassword || !this.passwordValida || this.nuevaPassword !== this.confirmarPassword) return;
     if (!this.modalCambiarPassword.guid) {
       this.errorPassword = 'La caja no tiene guid para cambiar la contraseña.';
@@ -759,6 +763,11 @@ if (normalizado === 'PROSPECTO' || normalizado === 'PROSPECTOS') return 'Prospec
   get passwordValida(): boolean {
     return /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[$@!%*?&]).{12,}$/.test(this.nuevaPassword);
   }
+private get esPerfilSoloConsulta(): boolean {
+  return [11, 12, 13].includes(
+    Number(this.auth.getSessionValue('idPerfil'))
+  );
+}
 
   tieneAccionesDisponibles(comercio: Comercio): boolean {
     return (this.puedeEditarInformacion && !!comercio.ref)
@@ -768,31 +777,42 @@ if (normalizado === 'PROSPECTO' || normalizado === 'PROSPECTOS') return 'Prospec
   }
 
   puedeInactivar(comercio: Comercio): boolean {
-    const idRolSesion = this.obtenerIdRolSesion();
-    const idRolComercio = this.idRolPorNivel(comercio.nivel);
+  if (this.esPerfilSoloConsulta) return false;
 
-    return [2, 3, 4, 5].includes(idRolSesion) && !!idRolComercio && idRolComercio > idRolSesion;
-  }
+  const idRolSesion = this.obtenerIdRolSesion();
+  const idRolComercio = this.idRolPorNivel(comercio.nivel);
+
+  return [2, 3, 4, 5].includes(idRolSesion)
+    && !!idRolComercio
+    && idRolComercio > idRolSesion;
+}
 
   puedeDarBaja(): boolean {
-    return this.obtenerIdRolSesion() === 2;
-  }
+  if (this.esPerfilSoloConsulta) return false;
+
+  return this.obtenerIdRolSesion() === 2;
+}
 
   puedeConsultarPassword(comercio: Comercio): boolean {
-    return [2, 3, 4, 5].includes(this.obtenerIdRolSesion()) && comercio.nivel === 'Caja';
-  }
+  if (this.esPerfilSoloConsulta) return false;
 
-  etiquetaInformacion(comercio: Comercio): string {
-  return Number(this.auth.getSessionValue('idPerfil')) === 11
+  return [2, 3, 4, 5].includes(this.obtenerIdRolSesion())
+    && comercio.nivel === 'Caja';
+}
+
+ etiquetaInformacion(comercio: Comercio): string {
+  const perfil = Number(this.auth.getSessionValue('idPerfil'));
+
+  return [11, 12, 13].includes(perfil)
     ? 'Consultar Comercio'
     : this.esAdministradorSesion()
       ? 'Editar Comercio'
       : 'Consultar Comercio';
 }
 
- get puedeEditarInformacion(): boolean {
+get puedeEditarInformacion(): boolean {
   return this.auth.hasValidSession() && (
-    Number(this.auth.getSessionValue('idPerfil')) === 11 ||
+    this.esPerfilSoloConsulta ||
     [2, 3, 4, 5].includes(this.obtenerIdRolSesion())
   );
 }

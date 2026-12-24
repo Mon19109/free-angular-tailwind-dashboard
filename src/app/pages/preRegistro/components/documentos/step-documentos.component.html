@@ -100,7 +100,7 @@
             (click)="verDocumento(documento)">
             <i class="fa-solid fa-file-arrow-down"></i> Ver
           </button>
-          @if (mostrarAccionesAdministrativas && !accionesRestringidas) {
+          @if (mostrarAccionesAdministrativas && !accionesRestringidas && !(mantenimientoActivo && soloConsulta)) {
           <div class="mesa-switch" role="group" aria-label="Validación de documento">
             <button
               type="button"
@@ -202,12 +202,12 @@
   cdkTextareaAutosize
   [cdkAutosizeMinRows]="2"
   [value]="actaConstitutiva"
-  [readOnly]="accionesRestringidas"
+  [readOnly]="accionesRestringidas || (mantenimientoActivo && soloConsulta)"
   [disabled]="guardandoActa"
   (input)="actaConstitutivaChange.emit($any($event.target).value)">
 </textarea>
 <div class="mesa-acta-actions">
-  @if (!accionesRestringidas) {
+  @if (!accionesRestringidas && !(mantenimientoActivo && soloConsulta)) {
   <button
     type="button"
     class="button primary"

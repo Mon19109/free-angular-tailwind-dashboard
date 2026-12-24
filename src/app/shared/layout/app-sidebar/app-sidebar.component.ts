@@ -359,21 +359,30 @@ export class AppSidebarComponent {
 
   private actualizarMenu(): void {
     if (this.idPerfil === 12) {
-      this.menuSections = this.allMenuSections.map(section => ({ ...section,
-        items: section.items.filter(item => this.auth.hasValidSession() && item.access === 'dashboardPreregistroClientes')
-      })).filter(section => section.items.length > 0);
-      return;
-    }
+  this.menuSections = this.allMenuSections.map(section => ({
+    ...section,
+    items: section.items.filter(item =>
+      this.auth.hasValidSession() && (
+        item.access === 'dashboardPreregistroClientes' ||
+        item.access === 'consultaComercios'
+      )
+    )
+  })).filter(section => section.items.length > 0);
+  return;
+}
     if (this.idPerfil === 11) {
-      this.menuSections = this.allMenuSections.map(section => ({
-        ...section,
-        items: section.items.filter(item => this.auth.hasValidSession() && (
-          item.access === 'enviarInvitacionComercio'
-          || item.access === 'dashboardPreregistroClientes'
-        ))
-      })).filter(section => section.items.length > 0);
-      return;
-    }
+  this.menuSections = this.allMenuSections.map(section => ({
+    ...section,
+    items: section.items.filter(item =>
+      this.auth.hasValidSession() && (
+        item.access === 'enviarInvitacionComercio' ||
+        item.access === 'dashboardPreregistroClientes' ||
+        item.access === 'consultaComercios'
+      )
+    )
+  })).filter(section => section.items.length > 0);
+  return;
+}
 
     this.menuSections = this.allMenuSections.map(section => ({
       ...section,
