@@ -457,14 +457,17 @@
   </button>
 </div>
 <div
-  *ngIf="seccion.id === 'documentos' && esPerfilConsulta11 && origenConsultaComercios"
+  *ngIf="seccion.id === 'documentos' &&
+         (esPerfilConsulta11 || esPerfil13) &&
+         origenConsultaComercios &&
+         !esUltimoNodoSeleccionado"
   class="step-actions"
   style="display: flex; justify-content: flex-end; margin-top: 20px;">
 
   <button
     type="button"
     class="button primary"
-    (click)="continuarSeccion('liquidacion')">
+    (click)="seleccionarSiguienteNodoArbol()">
 
     Continuar
     <i class="fa-solid fa-arrow-right"></i>
