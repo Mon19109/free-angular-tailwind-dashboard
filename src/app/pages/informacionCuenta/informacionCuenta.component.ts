@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { OperacionesEmisionService } from '../../services/operacionesemision.service';
 import { SaldosService } from '../../services/saldos.service';
+import { InformacionCuentaService } from '../../services/informacion-cuenta.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { defer, finalize, Observable, Subscription } from 'rxjs';
 import { ProcessingOverlayComponent } from '../../shared/components/processing-overlay/processing-overlay.component';
@@ -17,6 +18,7 @@ import { SelectComponent } from '../../shared/components/form/select/select.comp
 export class InformacionCuentaComponent implements OnInit {
   private operacionesEmisionService = inject(OperacionesEmisionService);
   private saldosService = inject(SaldosService);
+  private informacionCuentaService = inject(InformacionCuentaService);
 
   private readonly changeDetector = inject(ChangeDetectorRef);
   readonly cargando = signal(false);
@@ -78,10 +80,11 @@ export class InformacionCuentaComponent implements OnInit {
   }
 
   cargarDatosIniciales(): void {
-    this.conCarga(this.operacionesEmisionService.obtenerConcentratorAccounts()).subscribe({
+    this.conCarga(this.informacionCuentaService.obtenerCuentas()).subscribe({
       next: (resp) => {
         this.cuentas = this.normalizarLista(resp, [
           'data',
+          'cuentas',
           'accounts',
           'concentratorAccounts',
           'accountList'

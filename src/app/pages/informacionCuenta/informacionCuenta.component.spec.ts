@@ -3,6 +3,7 @@ import { Subject, of } from 'rxjs';
 import { InformacionCuentaComponent } from './informacionCuenta.component';
 import { OperacionesEmisionService } from '../../services/operacionesemision.service';
 import { SaldosService } from '../../services/saldos.service';
+import { InformacionCuentaService } from '../../services/informacion-cuenta.service';
 
 describe('Información de cuenta', () => {
   let component: InformacionCuentaComponent;
@@ -10,6 +11,7 @@ describe('Información de cuenta', () => {
   let balance: Subject<any>;
   let saldos: jasmine.SpyObj<SaldosService>;
   let operations: jasmine.SpyObj<OperacionesEmisionService>;
+  let informacion: jasmine.SpyObj<InformacionCuentaService>;
 
   beforeEach(() => {
     entities = new Subject();
@@ -19,13 +21,15 @@ describe('Información de cuenta', () => {
     operations = jasmine.createSpyObj('OperacionesEmisionService', [
       'obtenerConcentratorAccounts', 'obtenerEntidades', 'obtenerCuentas'
     ]);
-    operations.obtenerConcentratorAccounts.and.returnValue(of([
+    informacion = jasmine.createSpyObj('InformacionCuentaService', ['obtenerCuentas']);
+    informacion.obtenerCuentas.and.returnValue(of({ cuentas: [
       { idSirio: 'EMI', name: 'CUENTA EMISIÓN', idbusinessModel: 1 },
       { idSirio: 'ADQ', name: 'CUENTA ADQUIRENTE', idbusinessModel: '2' }
-    ]));
+    ] }));
     operations.obtenerEntidades.and.returnValue(entities);
     TestBed.configureTestingModule({ imports: [InformacionCuentaComponent], providers: [
       { provide: OperacionesEmisionService, useValue: operations },
+      { provide: InformacionCuentaService, useValue: informacion },
       { provide: SaldosService, useValue: saldos }
     ] });
     component = TestBed.createComponent(InformacionCuentaComponent).componentInstance;
