@@ -31,8 +31,8 @@ describe('Filtros de Transacciones Adquirencia', () => {
     const blobUrl = spyOn(URL, 'createObjectURL').and.returnValue('blob:ticket');
     spyOn(window, 'setTimeout').and.returnValue(1);
     const click = spyOn(HTMLAnchorElement.prototype, 'click');
-    component.verTicket({ idOperation: 123, status: 'APROBADO', contextID: 99, terminalID: 77 } as any);
-    expect(service.verTicket).toHaveBeenCalledWith(jasmine.objectContaining({ context: 99, terminalId: 77 }));
+    component.verTicket({ idOperation: 123, authorizationId: 'other', authorizationRrcext: 'RRC', rrcext: 'other', status: 'APROBADO', contextID: 99, terminalID: 77 } as any);
+    expect(service.verTicket).toHaveBeenCalledWith(jasmine.objectContaining({ context: 99, terminalId: 77, authorizationId: 123, rrcext: 'RRC' }));
     expect(blobUrl).toHaveBeenCalled();
     expect((blobUrl.calls.mostRecent().args[0] as Blob).type).toBe('application/pdf');
     expect(click).toHaveBeenCalled();

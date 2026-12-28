@@ -902,9 +902,9 @@ export class TransaccionesAdquirenciaComponent implements OnInit, AfterViewInit 
 
     const ticketRequest = {
       terminalId: transaccion.terminalID ?? transaccion.terminalId ?? transaccion.idTerminal ?? this.sessionAuth.getSessionValue('idTerminal') ?? '',
-      rrcext: transaccion.rrcext ?? transaccion.authorizationRrcext ?? '',
+      rrcext: transaccion.authorizationRrcext ?? transaccion.rrcext ?? '',
       authorizationNumber: transaccion.authorizationNumber ?? '',
-      authorizationId: transaccion.authorizationId ?? transaccion.idOperation ?? '',
+      authorizationId: transaccion.idOperation ?? transaccion.authorizationId ?? '',
       user: this.sessionAuth.getSessionValue('mail') ?? '',
       context: transaccion.contextID ?? transaccion.context ?? transaccion.idContext ?? this.sessionAuth.getSessionValue('idContext') ?? ''
     };
