@@ -5,7 +5,7 @@ import { CommonModule } from '@angular/common';
 import { Component, ElementRef, OnInit, ViewChild, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
-import { debounceTime, distinctUntilChanged, forkJoin, map, of, timeout } from 'rxjs';
+import { debounceTime, distinctUntilChanged, timeout } from 'rxjs';
 import { ConsultaComercioApi, ConsultaComerciosService } from '../../services/consulta-comercios.service';
 import { StepDocumentosComponent } from '../preRegistro/components/documentos/step-documentos.component';
 import { DocumentoRequerido } from '../preRegistro/models/preregistro.models';
@@ -15,7 +15,7 @@ import { StepComercioComponent } from '../preRegistro/components/comercio/step-c
 import { PreRegistroService, TipoComercioCatalogo } from '../../services/preregistro.service';
 import { RegimenFiscalService } from '../../services/regimen-fiscal.service';
 import { ActivatedRoute } from '@angular/router';
-import { ArbolNodoApi, ArbolNodosService } from '../../services/arbol-nodos.service';
+import { ArbolNodoApi } from '../../services/arbol-nodos.service';
 import { AgregarNivelComercioService, AltaNivelComercioPayload } from '../../services/agregar-nivel-comercio.service';
 import { DocumentoPreregistroUpload, PreregistroDocumentosService } from '../../services/preregistro-documentos.service';
 
@@ -23,6 +23,7 @@ type NivelComercio = 'Sub Afiliado' | 'Entidad' | 'Sucursal' | 'Caja';
 type NivelNuevo = 'Sub Afiliado' | 'Entidad' | 'Sucursal' | 'Caja' | 'Referenciador';
 
 interface NodoComercio {
+  ref?: string;
   id: string;
   llave: string;
   nombre: string;
@@ -47,11 +48,10 @@ export class AgregarNivelComercioComponent implements OnInit {
   private readonly preRegistroService = inject(PreRegistroService);
   private readonly regimenFiscalService = inject(RegimenFiscalService);
   private readonly localidadesService = inject(LocalidadesService);
-  private readonly arbolNodosService = inject(ArbolNodosService);
   private readonly agregarNivelComercioService = inject(AgregarNivelComercioService);
   private readonly preregistroDocumentosService = inject(PreregistroDocumentosService);
   private readonly route = inject(ActivatedRoute);
-
+  private comercioRef = '';
   private readonly auth = inject(AuthService);
   get idRol() { return getSessionRole(this.auth); }
   cargando = false;
@@ -273,10 +273,13 @@ export class AgregarNivelComercioComponent implements OnInit {
     return this.nivelesDisponiblesPara(this.nodoSeleccionado);
   }
 
+
   get puedeContinuarSeleccion(): boolean {
-    return !!this.nodoSeleccionado && !!this.nivelNuevo
-      && this.nivelesDisponibles.includes(this.nivelNuevo);
-  }
+  return !!this.comercioRef
+    && !!this.nodoSeleccionado?.ref
+    && !!this.nivelNuevo
+    && this.nivelesDisponibles.includes(this.nivelNuevo);
+}
 
   get esCajaSeleccionada(): boolean {
     return this.nivelNuevo === 'Caja';
@@ -362,79 +365,55 @@ export class AgregarNivelComercioComponent implements OnInit {
     return this.nodoSeleccionado ? this.etiquetaNodo(this.nodoSeleccionado) : 'Selecciona un nodo';
   }
 
-  cargarArbolInicial(): void {
-    const nodeID = this.route.snapshot.queryParamMap.get('nodeID') || this.route.snapshot.queryParamMap.get('nodeId');
-    if (nodeID) {
-      this.cargarArbolPorNodeID(nodeID);
-      return;
-    }
+ cargarArbolInicial(): void {
+  const ref = this.route.snapshot.queryParamMap.get('ref');
 
-    this.cargando = true;
-    this.mensaje = '';
-    this.consultaComerciosService.buscarComercios({})
-      .pipe(timeout(45000))
-      .subscribe({
-        next: respuesta => {
-          const comercioRaiz = (respuesta.commerces ?? []).find(comercio => !this.esPendienteRevision(comercio) && (comercio.nodeID || comercio.contextID));
-          const raizNodeID = comercioRaiz?.nodeID || comercioRaiz?.contextID;
-          this.cargando = false;
-          if (raizNodeID) {
-            this.cargarArbolPorNodeID(raizNodeID, respuesta.commerces ?? []);
-            return;
-          }
-          this.arbol = this.construirArbol(respuesta.commerces ?? []);
-          if (!this.arbol.length) this.mensaje = 'No se encontraron comercios para agregar niveles.';
-        },
-        error: () => {
-          this.mensaje = 'No fue posible consultar el comercio inicial.';
-          this.cargando = false;
-        }
-      });
+  if (ref) {
+    this.cargarArbolPorRef(ref);
+    return;
   }
 
-  cargarArbolPorNodeID(nodeID: string | number, comercios?: ConsultaComercioApi[]): void {
-    this.cargandoArbol = true;
-    this.errorArbol = '';
-    forkJoin({
-      arbol: this.arbolNodosService.obtenerArbol(nodeID),
-      comercios: comercios ? of(comercios) : this.consultaComerciosService.buscarComercios({}).pipe(
-        map(respuesta => {
-          if (respuesta.success === false) throw new Error('No se pudo verificar el estatus de los comercios.');
-          return respuesta.commerces ?? [];
-        })
-      )
-    }).pipe(timeout(45000))
-      .subscribe({
-        next: respuesta => {
-          this.arbol = this.excluirPendientesDelArbol(this.nodosDesdeArbolApi(respuesta.arbol), respuesta.comercios);
-          this.cargandoArbol = false;
-          if (!this.arbol.length) this.errorArbol = 'No se encontraron nodos para este comercio.';
-        },
-        error: () => {
-          this.cargandoArbol = false;
-          this.errorArbol = 'No fue posible cargar el árbol del comercio.';
-        }
-      });
-  }
+  this.cargando = true;
+  this.mensaje = '';
+  this.comercioRef = '';
+  this.arbol = [];
 
-  cargarComercios(): void {
-    this.cargando = true;
-    this.mensaje = '';
-
-    this.consultaComerciosService.buscarComercios({})
-      .pipe(timeout(45000))
-      .subscribe({
+  this.consultaComerciosService.buscarComercios({})
+    .pipe(timeout(45000))
+    .subscribe({
       next: respuesta => {
-        this.arbol = this.construirArbol(respuesta.commerces ?? []);
-        if (!this.arbol.length) this.mensaje = 'No se encontraron comercios para agregar niveles.';
         this.cargando = false;
+
+        if (respuesta.success === false) {
+          this.mensaje = 'No fue posible consultar el comercio inicial.';
+          return;
+        }
+
+        const comercioRaiz = (respuesta.commerces ?? []).find(
+          comercio =>
+            !this.esPendienteRevision(comercio) &&
+            !!comercio.ref
+        );
+
+        if (comercioRaiz?.ref) {
+          this.cargarArbolPorRef(comercioRaiz.ref);
+          return;
+        }
+
+        this.mensaje = 'No se encontraron comercios para agregar niveles.';
       },
       error: () => {
-        this.mensaje = 'No fue posible consultar los comercios existentes.';
+        this.mensaje = 'No fue posible consultar el comercio inicial.';
         this.cargando = false;
       }
     });
-  }
+}
+
+
+
+ cargarComercios(): void {
+  this.cargarArbolInicial();
+}
 
   seleccionarNodo(nodo: NodoComercio): void {
     this.nodoSeleccionado = nodo;
@@ -610,7 +589,11 @@ export class AgregarNivelComercioComponent implements OnInit {
 
     this.enviando = true;
     this.mensaje = '';
-    this.agregarNivelComercioService.crearCaja(payload).subscribe({
+    this.agregarNivelComercioService.crearCaja(
+  payload,
+  this.comercioRef,
+  this.nodoSeleccionado?.ref ?? ''
+).subscribe({
       next: () => {
         this.enviando = false;
         this.enviado = true;
@@ -642,8 +625,12 @@ export class AgregarNivelComercioComponent implements OnInit {
     if (!this.nodoSeleccionado) return;
     this.enviando = true;
     this.mensaje = '';
-    this.agregarNivelComercioService.crearCaja(this.construirPayloadAlta()).subscribe({
-      next: () => {
+    this.agregarNivelComercioService.crearCaja(
+  this.construirPayloadAlta(),
+  this.comercioRef,
+  this.nodoSeleccionado?.ref ?? ''
+).subscribe({
+    next: () => {
         this.enviando = false;
         this.enviado = true;
         this.mensaje = `Caja "${this.comercioForm.controls.nombreCaja.value.trim()}" agregada correctamente a ${this.nodoSeleccionado?.nombre}.`;
@@ -826,8 +813,13 @@ export class AgregarNivelComercioComponent implements OnInit {
 
     this.enviando = true;
     this.mensaje = '';
-    this.agregarNivelComercioService.crearPorNivel(this.nivelNuevo, this.construirPayloadAlta()).subscribe({
-      next: response => {
+    this.agregarNivelComercioService.crearPorNivel(
+  this.nivelNuevo,
+  this.construirPayloadAlta(),
+  this.comercioRef,
+  this.nodoSeleccionado?.ref ?? ''
+).subscribe({
+    next: response => {
         const documentos = this.prepararDocumentosParaSubida(response);
         this.preregistroDocumentosService.subirDocumentos(documentos).subscribe({
           next: () => {
@@ -941,22 +933,77 @@ export class AgregarNivelComercioComponent implements OnInit {
     return nodosApi.map((nodo, index) => this.nodoDesdeArbolApi(nodo, index)).filter((nodo): nodo is NodoComercio => !!nodo);
   }
 
-  private nodoDesdeArbolApi(nodo: ArbolNodoApi, indice = 0): NodoComercio | null {
-    if (!nodo || typeof nodo !== 'object') return null;
-    const nivel = this.nivelDesdeArbolApi(nodo);
-    if (!nivel) return null;
-    const id = this.valorNodo(nodo, ['nodeID', 'nodeId', 'idNode', 'id', 'contextID', 'entityID', 'terminalID', 'terminalUserID']) || `nodo-${indice + 1}`;
+private nodoDesdeArbolApi(
+  nodo: ArbolNodoApi,
+  indice = 0
+): NodoComercio | null {
+  if (!nodo || typeof nodo !== 'object') return null;
 
-    return {
-      id,
-      llave: id,
-      nodeID: id,
-      entitySonID: this.valorNodo(nodo, ['idSirio', 'sirioId', 'entitySonID']),
-      nombre: this.valorNodo(nodo, ['name', 'nodeName', 'contextDescription', 'nameCommerce', 'businessName', 'tuName', 'description']) || id,
-      nivel,
-      hijos: this.hijosNodosArbol(nodo).map((hijo, index) => this.nodoDesdeArbolApi(hijo, index)).filter((hijo): hijo is NodoComercio => !!hijo)
-    };
-  }
+  const nivel = this.nivelDesdeArbolApi(nodo);
+  const ref = this.valorNodo(nodo, ['ref']);
+
+  if (!nivel || !ref) return null;
+
+  return {
+    ref,
+    id: ref,
+    llave: ref,
+    nombre: this.valorNodo(nodo, ['name']) || `Nodo ${indice + 1}`,
+    nivel,
+    hijos: this.hijosNodosArbol(nodo)
+      .map((hijo, index) => this.nodoDesdeArbolApi(hijo, index))
+      .filter((hijo): hijo is NodoComercio => !!hijo)
+  };
+}
+
+private cargarArbolPorRef(ref: string): void {
+  this.comercioRef = '';
+  this.arbol = [];
+  this.nodoSeleccionado = undefined;
+  this.nodoSeleccionadoId = '';
+  this.cargandoArbol = true;
+  this.errorArbol = '';
+
+  this.consultaComerciosService.consultarArbol(ref)
+    .pipe(timeout(45000))
+    .subscribe({
+      next: respuesta => {
+        this.cargandoArbol = false;
+
+        if (!respuesta.success || !Array.isArray(respuesta.tree)) {
+          this.errorArbol = 'No fue posible cargar el árbol del comercio.';
+          return;
+        }
+
+        const arbol = this.nodosDesdeArbolApi(respuesta.tree);
+
+        const pendientes = new Set(
+          respuesta.tree
+            .filter(nodo => Number(nodo.status) === 27)
+            .map(nodo => nodo.ref)
+        );
+
+        const filtrar = (nodos: NodoComercio[]): NodoComercio[] =>
+          nodos
+            .filter(nodo => !pendientes.has(nodo.ref ?? ''))
+            .map(nodo => ({
+              ...nodo,
+              hijos: filtrar(nodo.hijos)
+            }));
+
+        this.arbol = filtrar(arbol);
+        this.comercioRef = ref;
+
+        if (!this.arbol.length) {
+          this.errorArbol = 'No se encontraron nodos para este comercio.';
+        }
+      },
+      error: () => {
+        this.cargandoArbol = false;
+        this.errorArbol = 'No fue posible cargar el árbol del comercio.';
+      }
+    });
+}
 
   private arbolPlanoPorProfundidad(nodosApi: ArbolNodoApi[]): NodoComercio[] {
     const raiz: NodoComercio[] = [];
@@ -1195,7 +1242,6 @@ export class AgregarNivelComercioComponent implements OnInit {
     const nombreCaja = this.valorTexto(this.comercioForm.controls.nombreCaja.value);
     const tipoCaja = this.comercioForm.controls.tipoComercio.value;
     return {
-      parentNodeId: this.parentNodeIdSeleccionado(),
       nameCommerce: nombreCaja,
       name: nombreCaja,
       paternalSurname: '',
@@ -1215,7 +1261,6 @@ export class AgregarNivelComercioComponent implements OnInit {
     const esPersonaFisica = tipoPersona === 'PF';
 
     const payload: AltaNivelComercioPayload = {
-      parentNodeId: this.parentNodeIdSeleccionado(),
       nameCommerce: nombreComercio,
       businessName: esPersonaFisica ? '' : this.valorTexto(datos.razonSocial || nombreComercio),
       idBussinesLine: this.valorNumero(datos.mcc || datos.actividadId),
@@ -1294,9 +1339,6 @@ export class AgregarNivelComercioComponent implements OnInit {
     };
   }
 
-  private parentNodeIdSeleccionado(): number {
-    return this.valorNumero(this.nodoSeleccionado?.nodeID || this.nodoSeleccionado?.id || this.nodoSeleccionado?.llave);
-  }
 
   private prepararDocumentosParaSubida(response: unknown): DocumentoPreregistroUpload[] {
     const guid = this.extraerCommerceGuid(response);

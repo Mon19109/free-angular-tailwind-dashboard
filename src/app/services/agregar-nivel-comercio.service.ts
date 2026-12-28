@@ -1,13 +1,12 @@
 import { Injectable, inject } from '@angular/core';
-import { AuthService } from './auth.service';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Observable } from 'rxjs';
-import { environment } from '../environments/environments';
+import { Observable, throwError } from 'rxjs';
 
-export type NivelAltaComercio = 'Sub Afiliado' | 'Entidad' | 'Sucursal' | 'Caja';
+export type NivelAltaComercio =
+  'Sub Afiliado' | 'Entidad' | 'Sucursal' | 'Caja';
 
 export interface AltaNivelComercioPayload {
-  parentNodeId: number;
+  parentNodeId?: number;
   nameCommerce: string;
   businessName?: string;
   idBussinesLine?: number;
@@ -34,42 +33,94 @@ export interface AltaNivelComercioPayload {
 
 @Injectable({ providedIn: 'root' })
 export class AgregarNivelComercioService {
-  private readonly sessionAuth = inject(AuthService);
+
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = environment.api.KashpayCoreAPI;
 
-  crearSubAfiliado(payload: AltaNivelComercioPayload): Observable<unknown> {
-    return this.http.post(`${this.apiUrl}subAffiliation`, payload, { headers: this.headers() });
+  private readonly apiUrl = '/api/agregar-nivel-comercio';
+
+  private crearNivel(
+    tipo: 'subAffiliation' | 'entity' | 'branchOffice' | 'collaborator',
+    payload: AltaNivelComercioPayload,
+    ref: string,
+    nodeRef: string
+  ): Observable<unknown> {
+
+    const uuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+    if (!uuid.test(ref) || !uuid.test(nodeRef)) {
+      return throwError(
+        () => new Error('Referencia de comercio no válida')
+      );
+    }
+
+    const body = { ...payload };
+
+    delete body.parentNodeId;
+
+    return this.http.post(
+      `${this.apiUrl}/${encodeURIComponent(ref)}/nodos/${encodeURIComponent(nodeRef)}/${tipo}`,
+      body,
+      {
+        withCredentials: true,
+        headers: new HttpHeaders({
+          'X-Portal-Request': '1'
+        })
+      }
+    );
   }
 
-  crearEntidad(payload: AltaNivelComercioPayload): Observable<unknown> {
-    return this.http.post(`${this.apiUrl}entity`, payload, { headers: this.headers() });
+  crearSubAfiliado(
+    payload: AltaNivelComercioPayload,
+    ref: string,
+    nodeRef: string
+  ): Observable<unknown> {
+    return this.crearNivel('subAffiliation', payload, ref, nodeRef);
   }
 
-  crearSucursal(payload: AltaNivelComercioPayload): Observable<unknown> {
-    return this.http.post(`${this.apiUrl}branchOffice`, payload, { headers: this.headers() });
+  crearEntidad(
+    payload: AltaNivelComercioPayload,
+    ref: string,
+    nodeRef: string
+  ): Observable<unknown> {
+    return this.crearNivel('entity', payload, ref, nodeRef);
   }
 
-  crearCaja(payload: AltaNivelComercioPayload): Observable<unknown> {
-    return this.http.post(`${this.apiUrl}collaborator`, payload, { headers: this.headers() });
+  crearSucursal(
+    payload: AltaNivelComercioPayload,
+    ref: string,
+    nodeRef: string
+  ): Observable<unknown> {
+    return this.crearNivel('branchOffice', payload, ref, nodeRef);
   }
 
-  crearPorNivel(nivel: NivelAltaComercio, payload: AltaNivelComercioPayload): Observable<unknown> {
-    if (nivel === 'Sub Afiliado') return this.crearSubAfiliado(payload);
-    if (nivel === 'Entidad') return this.crearEntidad(payload);
-    if (nivel === 'Sucursal') return this.crearSucursal(payload);
-    return this.crearCaja(payload);
+  crearCaja(
+    payload: AltaNivelComercioPayload,
+    ref: string,
+    nodeRef: string
+  ): Observable<unknown> {
+    return this.crearNivel('collaborator', payload, ref, nodeRef);
   }
 
-  private headers(): HttpHeaders {
-    return new HttpHeaders({
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      Authorization: `Bearer ${this.obtenerToken()}`
-    });
-  }
+  crearPorNivel(
+    nivel: NivelAltaComercio,
+    payload: AltaNivelComercioPayload,
+    ref: string,
+    nodeRef: string
+  ): Observable<unknown> {
 
-  private obtenerToken(): string {
-    return this.sessionAuth.getToken() || '';
+    if (nivel === 'Sub Afiliado') {
+      return this.crearSubAfiliado(payload, ref, nodeRef);
+    }
+
+    if (nivel === 'Entidad') {
+      return this.crearEntidad(payload, ref, nodeRef);
+    }
+
+    if (nivel === 'Sucursal') {
+      return this.crearSucursal(payload, ref, nodeRef);
+    }
+
+    return this.crearCaja(payload, ref, nodeRef);
   }
 }
