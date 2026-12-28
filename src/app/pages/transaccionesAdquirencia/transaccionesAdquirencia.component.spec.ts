@@ -31,7 +31,7 @@ describe('Filtros de Transacciones Adquirencia', () => {
     const blobUrl = spyOn(URL, 'createObjectURL').and.returnValue('blob:ticket');
     spyOn(window, 'setTimeout').and.returnValue(1);
     const click = spyOn(HTMLAnchorElement.prototype, 'click');
-    component.verTicket({ idOperation: 123, authorizationId: 'other', authorizationRrcext: 'RRC', rrcext: 'other', status: 'APROBADO', contextID: 99, terminalID: 77 } as any);
+    component.verTicket({ idOperation: 123, authorizationId: 'other', authorizationRrcext: 'RRC', rrcext: 'other', status: 'APROBADO', transactiontype: 'Venta', contextID: 99, terminalID: 77 } as any);
     expect(service.verTicket).toHaveBeenCalledWith(jasmine.objectContaining({ context: 99, terminalId: 77, authorizationId: 123, rrcext: 'RRC' }));
     expect(blobUrl).toHaveBeenCalled();
     expect((blobUrl.calls.mostRecent().args[0] as Blob).type).toBe('application/pdf');
@@ -41,17 +41,28 @@ describe('Filtros de Transacciones Adquirencia', () => {
   it('rechaza un contenido que no sea PDF', () => {
     service.verTicket.and.returnValue(of({ voucher: btoa('no es pdf') }));
     const blobUrl = spyOn(URL, 'createObjectURL');
-    component.verTicket({ idOperation: 123, status: 'APROBADO' } as any);
+    component.verTicket({ idOperation: 123, status: 'APROBADO', transactiontype: 'Venta' } as any);
     expect(blobUrl).not.toHaveBeenCalled();
     expect(component.errorMessage()).toContain('inválido');
   });
 
   it('explica cuando la operacion no esta aprobada o su autorizacion caduco', () => {
     component.verTicket({ status: 'RECHAZADA' } as any);
-    expect(component.errorMessage()).toContain('transacciones aprobadas');
+    expect(component.errorMessage()).toContain('ventas y devoluciones aprobadas');
     service.verTicket.and.returnValue(throwError(() => ({ status: 403 })));
-    component.verTicket({ idOperation: 123, statusDescription: 'Aprobada' } as any);
+    component.verTicket({ idOperation: 123, statusDescription: 'Aprobada', transactiontype: 'Venta' } as any);
     expect(component.errorMessage()).toContain('Vuelve a consultar');
+  });
+
+  it('muestra ticket para ventas o devoluciones aprobadas y links pagados', () => {
+    for (const [transactiontype, status, expected] of [
+      ['Venta', 'Aprobada', true], ['Devolución', 'Aprobada', true],
+      ['Venta', 'Rechazada', false], ['Devolución', 'Pendiente', false],
+      ['Link de pago', 'Pagado', true], ['Link de pago', 'Aprobada', false],
+      ['Transferencia', 'Aprobada', false]
+    ] as const) {
+      expect(component.puedeVerTicket({ transactiontype, status } as any)).toBe(expected);
+    }
   });
 
   it('consulta los cinco servicios al iniciar y conserva el subafiliado de la sesion', () => {

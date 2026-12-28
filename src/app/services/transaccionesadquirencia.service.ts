@@ -41,6 +41,7 @@ export interface Transaccion {
   terminalName: string;
   terminalUserName: string;
   transactiontype: string;
+  transactionType?: string;
   entryMode: string;
   payEmail: string;
   payPhone: string;

@@ -214,9 +214,11 @@
                         <span class="status" [class.inactive]="!esEstatusAprobado(t)"></span>
                         {{ valor }}
                       } @else if ($index === 25) {
+                        @if (puedeVerTicket(t)) {
                         <button class="icon-btn" type="button" (click)="verTicket(t)" title="Ver ticket">
                           <i class="fa-regular fa-eye"></i>
                         </button>
+                        }
                       } @else if ($index === 26) {
                         @if (puedeAclarar(t)) {
                           <a class="aclaracion-action" [routerLink]="['/aclaraciones']"

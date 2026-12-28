@@ -881,6 +881,15 @@ export class TransaccionesAdquirenciaComponent implements OnInit, AfterViewInit 
     return this.normalizarTexto(this.obtenerEstatusTransaccion(transaccion)).includes('aprob');
   }
 
+  puedeVerTicket(transaccion: Transaccion): boolean {
+    const tipo = this.normalizarTexto(String(transaccion?.transactiontype ?? transaccion?.transactionType ?? ''));
+    if (tipo.includes('link') && tipo.includes('pago')) {
+      return [this.obtenerEstatusTransaccion(transaccion), transaccion?.statusSirio]
+        .some(estado => /^pagad[oa]$/.test(this.normalizarTexto(String(estado ?? '')).trim()));
+    }
+    return (tipo.includes('venta') || tipo.includes('devolucion')) && this.esEstatusAprobado(transaccion);
+  }
+
 
   private toNumber(value: string | number): number {
     if (value === null || value === undefined || value === '') return 0;
@@ -895,8 +904,8 @@ export class TransaccionesAdquirenciaComponent implements OnInit, AfterViewInit 
   }
   
   verTicket(transaccion: Transaccion) {
-    if (!this.esEstatusAprobado(transaccion)) {
-      this.mostrarErrorTicket('El ticket solo está disponible para transacciones aprobadas.');
+    if (!this.puedeVerTicket(transaccion)) {
+      this.mostrarErrorTicket('El ticket solo está disponible para ventas y devoluciones aprobadas o links de pago pagados.');
       return;
     }
 
