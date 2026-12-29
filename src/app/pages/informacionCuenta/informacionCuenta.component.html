@@ -21,15 +21,18 @@
       </div>
 
       <div class="filter-group">
-        <label>Entidad</label>
+        <label for="entidad-cuenta">Entidad</label>
 
-        <app-select
-          placeholder="Selecciona entidad"
-          [options]="entidadesOptions"
+        <select
+          id="entidad-cuenta"
           [value]="entidadSeleccionada"
-          className="form-control"
-          (valueChange)="seleccionarEntidad($event)"
-        />
+          class="h-11 min-h-11 w-full appearance-none rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 pr-11 text-sm shadow-theme-xs focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 form-control"
+          (change)="onEntidadChange($event)">
+          <option value="" disabled [selected]="!entidadSeleccionada">Selecciona entidad</option>
+          <option *ngFor="let entidad of entidades" [value]="obtenerValorEntidad(entidad)" [selected]="obtenerValorEntidad(entidad) === entidadSeleccionada">
+            {{ obtenerTextoEntidad(entidad) }}
+          </option>
+        </select>
       </div>
     </div>
   </article>
