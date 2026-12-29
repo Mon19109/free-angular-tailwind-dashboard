@@ -3701,7 +3701,9 @@ continuarDocumentosPerfil12(): void {
             this.mostrarModalRegistro('error', 'No se pudo completar la operación', this.mensajeCargaDocumento);
             return;
           }
-          this.mensajeCargaDocumento = 'Documento subido correctamente.';
+          this.mensajeCargaDocumento = this.esPerfil12
+  ? ''
+  : 'Documento subido correctamente.';
           this.mostrarModalRegistro('success', 'Documento cargado correctamente', 'El documento se subió correctamente y será revisado por el área correspondiente');
           this.consultarDocumentosProspecto();
         },
