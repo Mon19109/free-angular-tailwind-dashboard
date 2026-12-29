@@ -66,7 +66,7 @@
     }
     @if (estadoConsultaDocumentos === 'loading') { <p role="status">Consultando documentos...</p> }
     @if (estadoConsultaDocumentos === 'empty') { <p role="status">No hay documentos disponibles</p> }
-    @if (estadoConsultaDocumentos === null || estadoConsultaDocumentos === 'ready') {
+    @if (estadoConsultaDocumentos === null || estadoConsultaDocumentos === 'ready' || (estadoConsultaDocumentos === 'empty' && permitirCargaCatalogo)) {
     @if (!soloTablaDocumentos) {
     <div class="mesa-results">
       <span><i class="fa-solid fa-folder-open"></i> Documentos Totales: <strong>{{ documentos.length }}</strong></span>
@@ -102,6 +102,15 @@
             (click)="verDocumento(documento)">
             <i class="fa-solid fa-file-arrow-down"></i> Ver
           </button>
+          @if (permitirCargaCatalogo && !soloConsulta && documento.numero === 17) {
+            <div>
+              <input #archivoCatalogo type="file" accept=".xlsm" hidden
+                (change)="cargarCatalogo($event, documento)">
+              <button type="button" class="button secondary" [disabled]="subiendoDocumento"
+                (click)="archivoCatalogo.click()">{{ documento.archivoId ? 'Actualizar archivo' : 'Subir archivo' }}</button>
+              @if (mensajeCargaDocumento) { <p role="status">{{ mensajeCargaDocumento }}</p> }
+            </div>
+          }
          @if (mostrarAccionesAdministrativas && !accionesRestringidas && !soloConsulta) {
             <div class="mesa-switch" role="group" aria-label="Validación de documento">
             <button

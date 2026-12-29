@@ -88,6 +88,7 @@ export class StepDocumentosComponent implements OnChanges {
   @Output() volver = new EventEmitter<void>();
 
   @Input() permitirAgregarDocumento = false;
+  @Input() permitirCargaCatalogo = false;
   @Input() documentosDisponibles: DocumentoRequerido[] = [];
   @Input() subiendoDocumento = false;
   @Input() contextoDocumento = '';
@@ -137,6 +138,14 @@ export class StepDocumentosComponent implements OnChanges {
   cargarDocumentoNuevo(): void {
     if (!this.permitirAgregarDocumento || (this.soloConsulta && !this.cargaPublica) || this.subiendoDocumento || !this.archivoNuevo || !this.documentoNuevo) return;
     this.subirDocumento.emit({ archivo: this.archivoNuevo, documento: this.documentoNuevo });
+  }
+
+  cargarCatalogo(event: Event, documento: DocumentoRequerido): void {
+    const input = event.target as HTMLInputElement;
+    const archivo = input.files?.[0];
+    input.value = '';
+    if (!this.permitirCargaCatalogo || this.soloConsulta || this.subiendoDocumento || documento.numero !== 17 || !archivo) return;
+    this.subirDocumento.emit({ archivo, documento });
   }
 
   validacionesMesaDigital: Record<number, 'cumple' | 'no-cumple'> = {};

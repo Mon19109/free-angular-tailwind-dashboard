@@ -1574,7 +1574,11 @@ get puedeFinalizarDocumentosBff(): boolean {
 
   // Solo presentación: partición estable sin alterar documentos ni sus referencias.
   get documentosOrdenados(): DocumentoRequerido[] {
-    const documentos = this.documentosVisibles;
+    const documentos = [...this.documentosVisibles];
+    if (this.esPerfil12 && this.puedeSubirDocumentoBff && !documentos.some(documento => documento.numero === 17)) {
+      const catalogo = this.documentos.find(documento => documento.numero === 17);
+      if (catalogo) documentos.push(catalogo);
+    }
     const catalogos = new Set(this.documentosProspecto.filter(documento => this.esCatalogoCostos(documento))
       .map(documento => String(documento['ref'] || '')));
     const esCatalogo = (documento: DocumentoRequerido) => documento.numero === 17
@@ -3644,7 +3648,8 @@ continuarDocumentosPerfil12(): void {
       this.mensajeCargaDocumento = 'No se encontró el identificador del comercio para subir el documento.';
       return;
     }
-    if (!this.documentosDisponiblesParaSubir.some(item => item.numero === documento.numero)) return;
+    const cargaCatalogoPerfil12 = this.modoContextoBff && this.esPerfil12 && documento.numero === 17;
+    if (!cargaCatalogoPerfil12 && !this.documentosDisponiblesParaSubir.some(item => item.numero === documento.numero)) return;
     const esImagen = [5, 6, 7].includes(documento.numero);
     const extension = archivo.name.split('.').pop()?.toLowerCase() ?? '';
     const tipos: Record<string, string> = esImagen
