@@ -1,6 +1,13 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable, throwError } from 'rxjs';
+import { ArbolNodoApi } from './arbol-nodos.service';
+
+export interface ContextoAltaNivel {
+  success: boolean;
+  ref: string;
+  tree: (ArbolNodoApi & { ref: string; status: number | null })[];
+}
 
 export type NivelAltaComercio =
   'Sub Afiliado' | 'Entidad' | 'Sucursal' | 'Caja';
@@ -37,6 +44,12 @@ export class AgregarNivelComercioService {
   private readonly http = inject(HttpClient);
 
   private readonly apiUrl = '/api/agregar-nivel-comercio';
+
+  consultarContexto(): Observable<ContextoAltaNivel> {
+    return this.http.get<ContextoAltaNivel>(
+      `${this.apiUrl}/contexto`, { withCredentials: true }
+    );
+  }
 
   private crearNivel(
     tipo: 'subAffiliation' | 'entity' | 'branchOffice' | 'collaborator',

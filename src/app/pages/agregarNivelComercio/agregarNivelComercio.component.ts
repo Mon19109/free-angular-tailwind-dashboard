@@ -6,7 +6,7 @@ import { Component, ElementRef, OnInit, ViewChild, inject } from '@angular/core'
 import { FormsModule } from '@angular/forms';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
 import { debounceTime, distinctUntilChanged, timeout } from 'rxjs';
-import { ConsultaComercioApi, ConsultaComerciosService } from '../../services/consulta-comercios.service';
+import { ConsultaComercioApi } from '../../services/consulta-comercios.service';
 import { StepDocumentosComponent } from '../preRegistro/components/documentos/step-documentos.component';
 import { DocumentoRequerido } from '../preRegistro/models/preregistro.models';
 import { StepDatosComponent } from '../preRegistro/components/datos-generales/step-datos.component';
@@ -14,7 +14,6 @@ import { CodigoPostalLocalizacion, LocalidadesService } from '../../services/loc
 import { StepComercioComponent } from '../preRegistro/components/comercio/step-comercio.component';
 import { PreRegistroService, TipoComercioCatalogo } from '../../services/preregistro.service';
 import { RegimenFiscalService } from '../../services/regimen-fiscal.service';
-import { ActivatedRoute } from '@angular/router';
 import { ArbolNodoApi } from '../../services/arbol-nodos.service';
 import { AgregarNivelComercioService, AltaNivelComercioPayload } from '../../services/agregar-nivel-comercio.service';
 import { DocumentoPreregistroUpload, PreregistroDocumentosService } from '../../services/preregistro-documentos.service';
@@ -44,13 +43,12 @@ export class AgregarNivelComercioComponent implements OnInit {
   @ViewChild('inicioRegistro', { static: true }) private inicioRegistro!: ElementRef<HTMLElement>;
 
   private readonly fb = inject(FormBuilder);
-  private readonly consultaComerciosService = inject(ConsultaComerciosService);
   private readonly preRegistroService = inject(PreRegistroService);
   private readonly regimenFiscalService = inject(RegimenFiscalService);
   private readonly localidadesService = inject(LocalidadesService);
   private readonly agregarNivelComercioService = inject(AgregarNivelComercioService);
   private readonly preregistroDocumentosService = inject(PreregistroDocumentosService);
-  private readonly route = inject(ActivatedRoute);
+  private cargaArbolVersion = 0;
   private comercioRef = '';
   private readonly auth = inject(AuthService);
   get idRol() { return getSessionRole(this.auth); }
@@ -366,47 +364,8 @@ export class AgregarNivelComercioComponent implements OnInit {
   }
 
  cargarArbolInicial(): void {
-  const ref = this.route.snapshot.queryParamMap.get('ref');
-
-  if (ref) {
-    this.cargarArbolPorRef(ref);
-    return;
-  }
-
-  this.cargando = true;
   this.mensaje = '';
-  this.comercioRef = '';
-  this.arbol = [];
-
-  this.consultaComerciosService.buscarComercios({})
-    .pipe(timeout(45000))
-    .subscribe({
-      next: respuesta => {
-        this.cargando = false;
-
-        if (respuesta.success === false) {
-          this.mensaje = 'No fue posible consultar el comercio inicial.';
-          return;
-        }
-
-        const comercioRaiz = (respuesta.commerces ?? []).find(
-          comercio =>
-            !this.esPendienteRevision(comercio) &&
-            !!comercio.ref
-        );
-
-        if (comercioRaiz?.ref) {
-          this.cargarArbolPorRef(comercioRaiz.ref);
-          return;
-        }
-
-        this.mensaje = 'No se encontraron comercios para agregar niveles.';
-      },
-      error: () => {
-        this.mensaje = 'No fue posible consultar el comercio inicial.';
-        this.cargando = false;
-      }
-    });
+  this.cargarArbolSesion();
 }
 
 
@@ -956,7 +915,8 @@ private nodoDesdeArbolApi(
   };
 }
 
-private cargarArbolPorRef(ref: string): void {
+private cargarArbolSesion(): void {
+  const version = ++this.cargaArbolVersion;
   this.comercioRef = '';
   this.arbol = [];
   this.nodoSeleccionado = undefined;
@@ -964,13 +924,15 @@ private cargarArbolPorRef(ref: string): void {
   this.cargandoArbol = true;
   this.errorArbol = '';
 
-  this.consultaComerciosService.consultarArbol(ref)
+  this.agregarNivelComercioService.consultarContexto()
     .pipe(timeout(45000))
     .subscribe({
       next: respuesta => {
+        if (version !== this.cargaArbolVersion) return;
         this.cargandoArbol = false;
 
-        if (!respuesta.success || !Array.isArray(respuesta.tree)) {
+        if (!respuesta.success || !respuesta.ref || !Array.isArray(respuesta.tree)
+          || respuesta.tree[0]?.ref !== respuesta.ref) {
           this.errorArbol = 'No fue posible cargar el árbol del comercio.';
           return;
         }
@@ -992,13 +954,14 @@ private cargarArbolPorRef(ref: string): void {
             }));
 
         this.arbol = filtrar(arbol);
-        this.comercioRef = ref;
+        this.comercioRef = respuesta.ref;
 
         if (!this.arbol.length) {
           this.errorArbol = 'No se encontraron nodos para este comercio.';
         }
       },
       error: () => {
+        if (version !== this.cargaArbolVersion) return;
         this.cargandoArbol = false;
         this.errorArbol = 'No fue posible cargar el árbol del comercio.';
       }
