@@ -1,7 +1,6 @@
 import { fakeAsync, TestBed } from '@angular/core/testing';
 import { Subject, of } from 'rxjs';
 import { InformacionCuentaComponent } from './informacionCuenta.component';
-import { OperacionesEmisionService } from '../../services/operacionesemision.service';
 import { SaldosService } from '../../services/saldos.service';
 import { InformacionCuentaService } from '../../services/informacion-cuenta.service';
 
@@ -10,7 +9,6 @@ describe('Información de cuenta', () => {
   let entities: Subject<any>;
   let balance: Subject<any>;
   let saldos: jasmine.SpyObj<SaldosService>;
-  let operations: jasmine.SpyObj<OperacionesEmisionService>;
   let informacion: jasmine.SpyObj<InformacionCuentaService>;
 
   beforeEach(() => {
@@ -18,17 +16,13 @@ describe('Información de cuenta', () => {
     balance = new Subject();
     saldos = jasmine.createSpyObj('SaldosService', ['getSaldo']);
     saldos.getSaldo.and.returnValue(balance);
-    operations = jasmine.createSpyObj('OperacionesEmisionService', [
-      'obtenerConcentratorAccounts', 'obtenerEntidades', 'obtenerCuentas'
-    ]);
-    informacion = jasmine.createSpyObj('InformacionCuentaService', ['obtenerCuentas']);
+    informacion = jasmine.createSpyObj('InformacionCuentaService', ['obtenerCuentas', 'obtenerEntidades']);
     informacion.obtenerCuentas.and.returnValue(of({ cuentas: [
       { idSirio: 'EMI', name: 'CUENTA EMISIÓN', idbusinessModel: 1 },
       { idSirio: 'ADQ', name: 'CUENTA ADQUIRENTE', idbusinessModel: '2' }
     ] }));
-    operations.obtenerEntidades.and.returnValue(entities);
+    informacion.obtenerEntidades.and.returnValue(entities);
     TestBed.configureTestingModule({ imports: [InformacionCuentaComponent], providers: [
-      { provide: OperacionesEmisionService, useValue: operations },
       { provide: InformacionCuentaService, useValue: informacion },
       { provide: SaldosService, useValue: saldos }
     ] });
@@ -38,8 +32,7 @@ describe('Información de cuenta', () => {
   it('selecciona adquirente y consulta sus entidades sin mezclar emisión', fakeAsync(() => {
     component.ngOnInit();
     expect(component.cuentaSeleccionada).toBe('ADQ');
-    expect(operations.obtenerEntidades).toHaveBeenCalledWith('ADQ');
-    expect(operations.obtenerCuentas).not.toHaveBeenCalled();
+    expect(informacion.obtenerEntidades).toHaveBeenCalledWith('ADQ');
     expect(component.cargando()).toBeTrue();
     entities.next([{ type: 4, active: true, bundle: 'ADQ.1', bussinesName: 'Comercio' }]);
     entities.complete();
@@ -72,7 +65,7 @@ describe('Información de cuenta', () => {
   it('ignora entidades pendientes de una cuenta anterior', fakeAsync(() => {
     component.ngOnInit();
     const nuevasEntidades = new Subject<any>();
-    operations.obtenerEntidades.and.returnValue(nuevasEntidades);
+    informacion.obtenerEntidades.and.returnValue(nuevasEntidades);
     component.seleccionarCuenta('EMI');
     nuevasEntidades.next([{ type: 4, active: true, bundle: 'EMI.1' }]);
     nuevasEntidades.complete();

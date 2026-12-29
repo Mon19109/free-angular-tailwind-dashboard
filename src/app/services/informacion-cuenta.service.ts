@@ -9,4 +9,10 @@ export class InformacionCuentaService {
   obtenerCuentas(): Observable<unknown> {
     return this.http.get('/api/informacion-cuenta/cuentas', { withCredentials: true });
   }
+
+  obtenerEntidades(cuenta: string): Observable<unknown> {
+    return this.http.get('/api/informacion-cuenta/entidades', {
+      params: { fatherId: cuenta }, withCredentials: true
+    });
+  }
 }

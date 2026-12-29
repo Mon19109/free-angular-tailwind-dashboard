@@ -1,6 +1,5 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
-import { OperacionesEmisionService } from '../../services/operacionesemision.service';
 import { SaldosService } from '../../services/saldos.service';
 import { InformacionCuentaService } from '../../services/informacion-cuenta.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -16,7 +15,6 @@ import { SelectComponent } from '../../shared/components/form/select/select.comp
   styleUrls: ['./informacionCuenta.component.css']
 })
 export class InformacionCuentaComponent implements OnInit {
-  private operacionesEmisionService = inject(OperacionesEmisionService);
   private saldosService = inject(SaldosService);
   private informacionCuentaService = inject(InformacionCuentaService);
 
@@ -132,7 +130,7 @@ export class InformacionCuentaComponent implements OnInit {
     }
 
     this.entidadesRequest = this.conCarga(
-      this.operacionesEmisionService.obtenerEntidades(cuenta)
+      this.informacionCuentaService.obtenerEntidades(cuenta)
     ).subscribe({
       next: (resp) => {
         this.entidades = this.normalizarLista(resp, [
