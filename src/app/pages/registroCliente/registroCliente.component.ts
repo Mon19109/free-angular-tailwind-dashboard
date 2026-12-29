@@ -1574,18 +1574,42 @@ get puedeFinalizarDocumentosBff(): boolean {
 
   // Solo presentación: partición estable sin alterar documentos ni sus referencias.
   get documentosOrdenados(): DocumentoRequerido[] {
-    const documentos = [...this.documentosVisibles];
-    if (this.esPerfil12 && this.puedeSubirDocumentoBff && !documentos.some(documento => documento.numero === 17)) {
-      const catalogo = this.documentos.find(documento => documento.numero === 17);
-      if (catalogo) documentos.push(catalogo);
+  const documentos = [...this.documentosVisibles];
+
+  const catalogos = new Set(
+    this.documentosProspecto
+      .filter(documento => this.esCatalogoCostos(documento))
+      .map(documento => String(documento['ref'] || ''))
+  );
+
+  const esCatalogo = (documento: DocumentoRequerido): boolean =>
+    documento.numero === 17 ||
+    (!!documento.archivoId && catalogos.has(documento.archivoId));
+
+  if (this.esPerfil12 && this.puedeSubirDocumentoBff) {
+    const indice = documentos.findIndex(esCatalogo);
+
+    if (indice !== -1) {
+      documentos[indice] = {
+        ...documentos[indice],
+        numero: 17
+      };
+    } else if (catalogos.size === 0) {
+      const catalogo = this.documentos.find(
+        documento => documento.numero === 17
+      );
+
+      if (catalogo) {
+        documentos.push(catalogo);
+      }
     }
-    const catalogos = new Set(this.documentosProspecto.filter(documento => this.esCatalogoCostos(documento))
-      .map(documento => String(documento['ref'] || '')));
-    const esCatalogo = (documento: DocumentoRequerido) => documento.numero === 17
-      || (!!documento.archivoId && catalogos.has(documento.archivoId));
-    return [...documentos.filter(documento => !esCatalogo(documento)), ...documentos.filter(esCatalogo)];
   }
 
+  return [
+    ...documentos.filter(documento => !esCatalogo(documento)),
+    ...documentos.filter(esCatalogo)
+  ];
+}
   private esCatalogoCostos(documento: DocumentoProspectoApi): boolean {
     return documento.documentType === 'CAT_COSTOS' || String(documento.documentType) === '17'
       || this.normalizarTexto(String(documento['name'] ?? '')) === this.normalizarTexto('CATÁLOGO DE COSTOS');
