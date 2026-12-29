@@ -11,9 +11,18 @@ export function documentoAdicional(numero?: number) {
   return DOCUMENTOS_ADICIONALES.find(documento => documento.numero === numero);
 }
 
+export const FORMATOS_CATALOGO_COSTOS = [
+  { extension: 'xlsm', mime: 'application/vnd.ms-excel.sheet.macroenabled.12' },
+  { extension: 'xlsx', mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
+] as const;
+
+export const ACCEPT_CATALOGO_COSTOS = FORMATOS_CATALOGO_COSTOS
+  .map(formato => `.${formato.extension},${formato.mime}`).join(',');
+
 export function archivoAdicionalValido(archivo: File, numero: number): boolean {
   const tipo = documentoAdicional(numero);
-  return !!tipo && archivo.name.split('.').pop()?.toLowerCase() === tipo.extension
-    && (!archivo.type || archivo.type.toLowerCase() === tipo.mime.toLowerCase())
+  const formatos = numero === 17 ? FORMATOS_CATALOGO_COSTOS : tipo ? [tipo] : [];
+  return formatos.some(formato => archivo.name.split('.').pop()?.toLowerCase() === formato.extension
+    && (!archivo.type || archivo.type.toLowerCase() === formato.mime.toLowerCase()))
     && archivo.size > 0 && archivo.size <= 10 * 1024 * 1024;
 }

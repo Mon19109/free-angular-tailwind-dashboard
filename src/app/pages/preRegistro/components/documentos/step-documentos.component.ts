@@ -1,4 +1,4 @@
-import { documentoAdicional } from '../../../../shared/utils/documentos-adicionales';
+import { ACCEPT_CATALOGO_COSTOS, documentoAdicional } from '../../../../shared/utils/documentos-adicionales';
 import { Component, EventEmitter, Input, Output, OnChanges, SimpleChanges } from '@angular/core';
 import { DatePickerComponent } from '../../../../shared/components/form/date-picker/date-picker.component';
 import { CommonModule } from '@angular/common';
@@ -118,6 +118,7 @@ export class StepDocumentosComponent implements OnChanges {
   }
 
   get formatosDocumentoNuevo(): string {
+    if (this.documentoNuevo?.numero === 17) return ACCEPT_CATALOGO_COSTOS;
     const adicional = documentoAdicional(this.documentoNuevo?.numero);
     if (adicional) return `.${adicional.extension},${adicional.mime}`;
     return this.cargaPublica ? 'application/pdf,image/png,image/jpeg'
@@ -126,9 +127,16 @@ export class StepDocumentosComponent implements OnChanges {
   }
 
   get ayudaDocumentoNuevo(): string {
+    if (this.documentoNuevo?.numero === 17) return 'Formato XLSM o XLSX.';
     const adicional = documentoAdicional(this.documentoNuevo?.numero);
     return adicional ? `Formato ${adicional.extension.toUpperCase()}.`
       : 'PDF para documentos; PNG o JPG para imágenes.';
+  }
+
+  formatosArchivo(documento: DocumentoRequerido): string {
+    if (documento.numero === 17) return ACCEPT_CATALOGO_COSTOS;
+    return documento.nombre.toLowerCase().startsWith('imagen')
+      ? '.png,.jpg,.jpeg,image/png,image/jpeg' : '.pdf,application/pdf';
   }
 
   elegirArchivoNuevo(event: Event): void {

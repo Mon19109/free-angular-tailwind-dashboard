@@ -104,11 +104,10 @@
           </button>
           @if (permitirCargaCatalogo && !soloConsulta && documento.numero === 17) {
             <div>
-              <input #archivoCatalogo type="file" accept=".xlsm" hidden
+              <input #archivoCatalogo type="file" accept=".xlsm,.xlsx" hidden
                 (change)="cargarCatalogo($event, documento)">
               <button type="button" class="button secondary" [disabled]="subiendoDocumento"
                 (click)="archivoCatalogo.click()">{{ documento.archivoId ? 'Actualizar archivo' : 'Subir archivo' }}</button>
-              @if (mensajeCargaDocumento) { <p role="status">{{ mensajeCargaDocumento }}</p> }
             </div>
           }
          @if (mostrarAccionesAdministrativas && !accionesRestringidas && !soloConsulta) {
@@ -379,7 +378,7 @@
           <strong>{{ documento.nombre }} ({{ documento.nombre.toLowerCase().startsWith('imagen') ? 'PNG/JPG' : 'PDF' }})@if (documento.obligatorio) { <b>*</b> }</strong>
         </div>
         <label class="file-picker">
-          <input type="file" [accept]="documento.nombre.toLowerCase().startsWith('imagen') ? '.png,.jpg,.jpeg,image/png,image/jpeg' : '.pdf,application/pdf'"
+          <input type="file" [accept]="formatosArchivo(documento)"
             [disabled]="mismaDocumentacionEntidad"
             (change)="seleccionarArchivo.emit({ event: $event, documento })" />
           <span>{{ documento.archivo ? 'Cambiar archivo' : 'Seleccionar archivo' }}</span>

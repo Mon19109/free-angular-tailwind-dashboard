@@ -3681,7 +3681,7 @@ continuarDocumentosPerfil12(): void {
       : { pdf: 'application/pdf' };
     const adicional = documentoAdicional(documento.numero);
     if (adicional ? !archivoAdicionalValido(archivo, documento.numero) : (!tipos[extension] || (archivo.type && archivo.type !== tipos[extension]) || archivo.size <= 0 || archivo.size > 10 * 1024 * 1024)) {
-      this.mensajeCargaDocumento = `Selecciona un archivo ${adicional?.extension.toUpperCase() ?? (esImagen ? 'PNG o JPG' : 'PDF')} válido, de máximo 10 MB.`;
+      this.mensajeCargaDocumento = `Selecciona un archivo ${documento.numero === 17 ? 'XLSM o XLSX' : adicional?.extension.toUpperCase() ?? (esImagen ? 'PNG o JPG' : 'PDF')} válido, de máximo 10 MB.`;
       return;
     }
     if (this.modoContextoBff) {

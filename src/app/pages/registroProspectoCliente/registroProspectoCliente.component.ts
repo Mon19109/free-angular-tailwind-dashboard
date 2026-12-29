@@ -1,6 +1,6 @@
 import { LocalidadesService, CodigoPostalLocalizacion } from '../../services/localidades.service';
 import { RegimenFiscalService } from '../../services/regimen-fiscal.service';
-import { DOCUMENTOS_ADICIONALES, documentoAdicional, archivoAdicionalValido } from '../../shared/utils/documentos-adicionales';
+import { DOCUMENTOS_ADICIONALES, FORMATOS_CATALOGO_COSTOS, documentoAdicional, archivoAdicionalValido } from '../../shared/utils/documentos-adicionales';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Meta } from '@angular/platform-browser';
 import { CommonModule } from '@angular/common';
@@ -2028,7 +2028,7 @@ this.modalAccesos = nodo?.nombre || 'este comercio';
     if (!this.documentosCargaPublica.some(documento => documento.numero === event.documento.numero)) return;
     const adicional = documentoAdicional(event.documento.numero);
     if (adicional ? !archivoAdicionalValido(file, event.documento.numero) : (!file.size || file.size > 10 * 1024 * 1024 || !['application/pdf', 'image/png', 'image/jpeg'].includes(file.type))) {
-      if (adicional) { this.mensajeDocumentoPublico = `Selecciona un archivo ${adicional.extension.toUpperCase()} válido de hasta 10 MiB.`; return; }
+      if (adicional) { this.mensajeDocumentoPublico = `Selecciona un archivo ${event.documento.numero === 17 ? 'XLSM o XLSX' : adicional.extension.toUpperCase()} válido de hasta 10 MiB.`; return; }
       this.mensajeDocumentoPublico = 'Selecciona un PDF, PNG o JPEG de hasta 10 MiB.'; return;
     }
     const node = this.nodoSeleccionado, navigation = this.seguimientoVersion;
@@ -2036,14 +2036,14 @@ this.modalAccesos = nodo?.nombre || 'este comercio';
     this.modalDocumentoPublico = null;
     try {
       const bytes = new Uint8Array(await file.slice(0, 8).arrayBuffer());
-      const signature = adicional?.extension === 'xlsm' ? [80,75,3,4]
+      const signature = event.documento.numero === 17 ? [80,75,3,4]
         : adicional?.extension === 'pdf' || file.type === 'application/pdf' ? [37,80,68,70,45]
         : file.type === 'image/png' ? [137,80,78,71,13,10,26,10] : [255,216,255];
       if (!signature.every((value, i) => bytes[i] === value)) throw new Error('Invalid signature');
     } catch {
       this.modalDocumentoPublico = 'error';
       this.subiendoDocumentoPublico = false;
-      this.mensajeDocumentoPublico = adicional ? `El contenido del archivo no coincide con un ${adicional.extension.toUpperCase()} válido.` : 'El contenido del archivo no coincide con un PDF, PNG o JPEG válido.'; return;
+      this.mensajeDocumentoPublico = adicional ? `El contenido del archivo no coincide con un ${event.documento.numero === 17 ? 'XLSM o XLSX' : adicional.extension.toUpperCase()} válido.` : 'El contenido del archivo no coincide con un PDF, PNG o JPEG válido.'; return;
     }
     this.numeroDocumentoPublico = event.documento.numero;
     if (node !== this.nodoSeleccionado || navigation !== this.seguimientoVersion || !this.permiteCargaPublica) { this.subiendoDocumentoPublico = false; return; }
@@ -2085,6 +2085,39 @@ this.modalAccesos = nodo?.nombre || 'este comercio';
 
       if (!documentRef) {
         this.errorDocumentos = 'No fue posible identificar el documento.';
+        return;
+      }
+
+      const registro = this.documentosProspecto.find(item => item['ref'] === documentRef);
+      if (documento.numero === 17 || ['17', 'CAT_COSTOS'].includes(String(registro?.documentType))
+        || this.normalizar(documento.nombre) === this.normalizar('CATÁLOGO DE COSTOS')) {
+        const node = this.nodoSeleccionado, navigation = this.seguimientoVersion;
+        this.seguimientoProspectoService.descargarCatalogoNodo(node, documentRef).subscribe({
+          next: response => {
+            if (node !== this.nodoSeleccionado || navigation !== this.seguimientoVersion) return;
+            const archivo = response.body;
+            const mime = (response.headers.get('Content-Type') || archivo?.type || '').split(';')[0].trim().toLowerCase();
+            const formato = FORMATOS_CATALOGO_COSTOS.find(item => item.mime === mime);
+            if (!archivo?.size || !formato) { this.errorDocumentos = 'El archivo recibido no tiene un formato válido.'; return; }
+            const disposition = response.headers.get('Content-Disposition') || '';
+            let nombre = /filename\s*=\s*"([^"]+)"/i.exec(disposition)?.[1]
+              || /filename\s*=\s*([^;]+)/i.exec(disposition)?.[1]?.trim();
+            const encoded = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(disposition)?.[1];
+            if (encoded) { try { nombre = decodeURIComponent(encoded); } catch { /* Use the plain filename if present. */ } }
+            nombre = nombre?.split(/[\\/]/).pop()?.replace(/[\u0000-\u001f\u007f]/g, '') || `catalogo-costos.${formato.extension}`;
+            if (!nombre.toLowerCase().endsWith(`.${formato.extension}`)) {
+              this.errorDocumentos = 'El nombre y el formato del archivo recibido no coinciden.'; return;
+            }
+            const url = URL.createObjectURL(archivo);
+            const link = document.createElement('a');
+            link.href = url; link.download = nombre; link.click();
+            setTimeout(() => URL.revokeObjectURL(url), 60000);
+          },
+          error: () => {
+            if (node === this.nodoSeleccionado && navigation === this.seguimientoVersion)
+              this.errorDocumentos = 'No fue posible descargar el catálogo.';
+          }
+        });
         return;
       }
 

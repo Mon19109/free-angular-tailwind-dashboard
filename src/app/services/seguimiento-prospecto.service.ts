@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { SeguimientoNavigationService } from './seguimiento-navigation.service';
@@ -140,6 +140,13 @@ guardarDispersionEnRed(nodeRef: string): Observable<unknown> {
         ...options,
         responseType: 'blob' as const
       }
+    ));
+  }
+
+  descargarCatalogoNodo(nodeRef: string, documentRef: string): Observable<HttpResponse<Blob>> {
+    return this.navigation.request(options => this.http.get(
+      `/api/seguimiento-prospecto/nodos/${encodeURIComponent(nodeRef)}/documentos/${encodeURIComponent(documentRef)}/archivo`,
+      { ...options, responseType: 'blob' as const, observe: 'response' as const }
     ));
   }
 
