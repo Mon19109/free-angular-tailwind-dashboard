@@ -72,8 +72,8 @@ export class AgregarNivelComercioService {
     delete body.parentNodeId;
 
     return this.http.post(
-      `${this.apiUrl}/${encodeURIComponent(ref)}/nodos/${encodeURIComponent(nodeRef)}/${tipo}`,
-      body,
+      this.apiUrl,
+      { ref, nodeRef, tipo, payload: body },
       {
         withCredentials: true,
         headers: new HttpHeaders({
