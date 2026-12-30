@@ -127,8 +127,8 @@ export class StepDocumentosComponent implements OnChanges {
   }
 
   get ayudaDocumentoNuevo(): string {
-    if (this.documentoNuevo?.numero === 17) return 'Formato XLSM o XLSX.';
-    const adicional = documentoAdicional(this.documentoNuevo?.numero);
+   if (this.documentoNuevo?.numero === 17) return 'Formato XLSX.';
+   const adicional = documentoAdicional(this.documentoNuevo?.numero);
     return adicional ? `Formato ${adicional.extension.toUpperCase()}.`
       : 'PDF para documentos; PNG o JPG para imágenes.';
   }

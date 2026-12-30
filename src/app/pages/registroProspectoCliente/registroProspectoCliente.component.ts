@@ -2028,7 +2028,7 @@ this.modalAccesos = nodo?.nombre || 'este comercio';
     if (!this.documentosCargaPublica.some(documento => documento.numero === event.documento.numero)) return;
     const adicional = documentoAdicional(event.documento.numero);
     if (adicional ? !archivoAdicionalValido(file, event.documento.numero) : (!file.size || file.size > 10 * 1024 * 1024 || !['application/pdf', 'image/png', 'image/jpeg'].includes(file.type))) {
-      if (adicional) { this.mensajeDocumentoPublico = `Selecciona un archivo ${event.documento.numero === 17 ? 'XLSM o XLSX' : adicional.extension.toUpperCase()} válido de hasta 10 MiB.`; return; }
+     if (adicional) { this.mensajeDocumentoPublico = `Selecciona un archivo ${event.documento.numero === 17 ? 'XLSX' : adicional.extension.toUpperCase()} válido de hasta 10 MiB.`; return; }
       this.mensajeDocumentoPublico = 'Selecciona un PDF, PNG o JPEG de hasta 10 MiB.'; return;
     }
     const node = this.nodoSeleccionado, navigation = this.seguimientoVersion;
@@ -2043,7 +2043,7 @@ this.modalAccesos = nodo?.nombre || 'este comercio';
     } catch {
       this.modalDocumentoPublico = 'error';
       this.subiendoDocumentoPublico = false;
-      this.mensajeDocumentoPublico = adicional ? `El contenido del archivo no coincide con un ${event.documento.numero === 17 ? 'XLSM o XLSX' : adicional.extension.toUpperCase()} válido.` : 'El contenido del archivo no coincide con un PDF, PNG o JPEG válido.'; return;
+      this.mensajeDocumentoPublico = adicional ? `El contenido del archivo no coincide con un ${event.documento.numero === 17 ? 'XLSX' : adicional.extension.toUpperCase()} válido.` : 'El contenido del archivo no coincide con un PDF, PNG o JPEG válido.'; return;
     }
     this.numeroDocumentoPublico = event.documento.numero;
     if (node !== this.nodoSeleccionado || navigation !== this.seguimientoVersion || !this.permiteCargaPublica) { this.subiendoDocumentoPublico = false; return; }

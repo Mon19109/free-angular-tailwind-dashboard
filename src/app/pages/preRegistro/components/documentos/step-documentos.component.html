@@ -104,7 +104,7 @@
           </button>
           @if (permitirCargaCatalogo && !soloConsulta && documento.numero === 17) {
             <div>
-              <input #archivoCatalogo type="file" accept=".xlsm,.xlsx" hidden
+              <input #archivoCatalogo type="file" accept=".xlsx" hidden
                 (change)="cargarCatalogo($event, documento)">
               <button type="button" class="button secondary" [disabled]="subiendoDocumento"
                 (click)="archivoCatalogo.click()">{{ documento.archivoId ? 'Actualizar archivo' : 'Subir archivo' }}</button>
