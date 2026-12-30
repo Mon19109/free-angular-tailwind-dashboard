@@ -161,6 +161,9 @@
       <h2>Datos generales</h2>
     </div>
 
+    <p class="message" role="alert" *ngIf="datosForm.controls.giroId.invalid && datosForm.controls.giroId.touched">
+      Selecciona una familia del giro válida desde Búsqueda Avanzada.
+    </p>
     <app-step-datos
       [form]="datosForm"
       [campos]="camposDatosGenerales"

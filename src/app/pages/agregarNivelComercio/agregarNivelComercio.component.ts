@@ -151,6 +151,7 @@ export class AgregarNivelComercioComponent implements OnInit {
     actividad: [''],
     actividadId: [''],
     giroComercial: [''],
+    giroId: [''],
     descripcionGiro: [''],
     mcc: [''],
     correo: ['', [Validators.required, Validators.email]],
@@ -161,6 +162,7 @@ export class AgregarNivelComercioComponent implements OnInit {
     numeroExterior: ['', Validators.required],
     numeroInterior: [''],
     colonia: ['', Validators.required],
+    locationID: [''],
     localidad: [''],
     municipio: ['', Validators.required],
     entidadFederativa: ['', Validators.required],
@@ -184,6 +186,7 @@ export class AgregarNivelComercioComponent implements OnInit {
     numeroExteriorComercial: [''],
     numeroInteriorComercial: [''],
     coloniaComercial: [''],
+    locationIDComercial: [''],
     localidadComercial: [''],
     municipioComercial: [''],
     entidadFederativaComercial: [''],
@@ -232,6 +235,9 @@ export class AgregarNivelComercioComponent implements OnInit {
       this.actualizarValidadoresDatos();
     });
     this.datosForm.controls.tipoPersona.valueChanges.subscribe(() => this.actualizarValidadoresDatos());
+    this.datosForm.controls.giroComercial.valueChanges.subscribe(() => {
+      if (this.nivelNuevo === 'Entidad') this.datosForm.controls.giroId.setValue('');
+    });
     this.datosForm.controls.mismoDomicilio.valueChanges.subscribe(mismoDomicilio => {
       if (mismoDomicilio) {
         this.copiarDomicilioFiscal();
@@ -470,6 +476,7 @@ export class AgregarNivelComercioComponent implements OnInit {
         && campoMoralVisible
         || (esPersonaFisica && ['actividad', 'actividadId'].includes(nombre) && esCampoActivo)
         || (esPersonaMoral && ['giroComercial', 'descripcionGiro', 'mcc'].includes(nombre) && esCampoActivo)
+        || (this.nivelNuevo === 'Entidad' && esPersonaMoral && activos.has('giroComercial') && nombre === 'giroId')
         || (mostrarRepresentante && camposRepresentanteObligatorios.includes(nombre)));
       const validadores = this.validadoresDatosPorCampo(nombre, obligatorio);
 
@@ -494,6 +501,14 @@ export class AgregarNivelComercioComponent implements OnInit {
 
   private validadoresDatosPorCampo(nombre: string, requerido: boolean): ValidatorFn[] {
     const validadores: ValidatorFn[] = requerido ? [Validators.required] : [];
+    if (nombre === 'giroId' && requerido) {
+      validadores.push(control => {
+        const id = Number(control.value);
+        return Number.isSafeInteger(id) && id > 0
+          ? null
+          : { giroInvalido: true };
+      });
+    }
     if (nombre === 'rfc') {
       const longitudRfc = this.datosForm.controls.tipoPersona.value === 'PM' ? 12 : 13;
       validadores.push(Validators.maxLength(longitudRfc), this.rfcValidator());
@@ -605,13 +620,15 @@ export class AgregarNivelComercioComponent implements OnInit {
 
   seleccionarLocalidad(_: string, __: 'DF' | 'DC' | 'REP'): void {
     const addressType = __;
-    const localidades = addressType === 'DF' ? this.localidadesFiscal : this.localidadesComercial;
+    const localidades = addressType === 'DF' ? this.localidadesFiscal
+      : addressType === 'REP' ? this.localidadesRepresentante : this.localidadesComercial;
     const localidad = localidades.find(item => String(item.idLocalidad ?? item.locationID ?? '') === String(_));
     if (!localidad) return;
 
     if (addressType === 'DF') {
       this.datosForm.patchValue({
         colonia: localidad.colonia ?? localidad.district ?? '',
+        locationID: localidad.idLocalidad ?? localidad.locationID ?? '',
         localidad: localidad.municipio ?? localidad.location ?? '',
         municipio: localidad.municipio ?? localidad.municipality ?? '',
         entidadFederativa: localidad.estado ?? localidad.federativeEntity ?? '',
@@ -631,6 +648,7 @@ export class AgregarNivelComercioComponent implements OnInit {
 
     this.datosForm.patchValue({
       coloniaComercial: localidad.colonia ?? localidad.district ?? '',
+      locationIDComercial: localidad.idLocalidad ?? localidad.locationID ?? '',
       localidadComercial: localidad.municipio ?? localidad.location ?? '',
       municipioComercial: localidad.municipio ?? localidad.municipality ?? '',
       entidadFederativaComercial: localidad.estado ?? localidad.federativeEntity ?? '',
@@ -641,6 +659,9 @@ export class AgregarNivelComercioComponent implements OnInit {
     const cp = String(codigoPostal ?? '').trim();
     const esFiscal = addressType === 'DF';
     const esRepresentante = addressType === 'REP';
+    if (esFiscal) this.datosForm.controls.locationID.setValue('', { emitEvent: false });
+    else if (esRepresentante) this.datosForm.controls.locationIDRepresentante.setValue('', { emitEvent: false });
+    else this.datosForm.controls.locationIDComercial.setValue('', { emitEvent: false });
     if (!/^\d{5}$/.test(cp)) {
       if (esFiscal) this.localidadesFiscal = [];
       else if (esRepresentante) this.localidadesRepresentante = [];
@@ -706,6 +727,7 @@ export class AgregarNivelComercioComponent implements OnInit {
       numeroExteriorComercial: datos.numeroExterior,
       numeroInteriorComercial: datos.numeroInterior,
       coloniaComercial: datos.colonia,
+      locationIDComercial: datos.locationID,
       localidadComercial: datos.localidad,
       municipioComercial: datos.municipio,
       entidadFederativaComercial: datos.entidadFederativa,
@@ -724,6 +746,7 @@ export class AgregarNivelComercioComponent implements OnInit {
       numeroExteriorComercial: '',
       numeroInteriorComercial: '',
       coloniaComercial: '',
+      locationIDComercial: '',
       localidadComercial: '',
       municipioComercial: '',
       entidadFederativaComercial: '',
@@ -1226,8 +1249,8 @@ private cargarArbolSesion(): void {
     const payload: AltaNivelComercioPayload = {
       nameCommerce: nombreComercio,
       businessName: esPersonaFisica ? '' : this.valorTexto(datos.razonSocial || nombreComercio),
-      idBussinesLine: this.valorNumero(datos.mcc || datos.actividadId),
-      businessActivityCode: this.valorTexto(datos.mcc || datos.actividadId),
+      idBussinesLine: this.valorNumero(this.nivelNuevo === 'Entidad' ? datos.giroId : datos.mcc || datos.actividadId),
+      businessActivityCode: this.valorTexto(this.nivelNuevo === 'Entidad' ? datos.mcc : datos.mcc || datos.actividadId),
       bussinesLineDescription: this.valorTexto(datos.descripcionGiro || datos.giroComercial || datos.actividad),
       idActivity: this.valorNumero(datos.actividadId),
       email: this.valorTexto(datos.correo),
@@ -1283,7 +1306,7 @@ private cargarArbolSesion(): void {
       federativeEntity: this.valorTexto(comercial ? datos.entidadFederativaComercial : datos.entidadFederativa),
       betweenStreet: this.valorTexto(comercial ? datos.entreCalleComercial : datos.entreCalle) || 'ND',
       andStreet: this.valorTexto(comercial ? datos.yCalleComercial : datos.yCalle) || 'ND',
-      locationID: ''
+      locationID: this.nivelNuevo === 'Entidad' ? this.valorTexto(comercial ? datos.locationIDComercial : datos.locationID) : ''
     };
   }
 
@@ -1294,8 +1317,9 @@ private cargarArbolSesion(): void {
       exteriorNumber: this.valorTexto(datos.numeroExteriorRepresentante),
       interiorNumber: this.valorTexto(datos.numeroInteriorRepresentante),
       postalCode: this.valorTexto(datos.codigoPostalRepresentante),
-      suburb: this.valorTexto(datos.coloniaRepresentante) || null,
-      city: null,
+      ...(this.nivelNuevo === 'Entidad'
+        ? { district: this.valorTexto(datos.coloniaRepresentante) }
+        : { suburb: this.valorTexto(datos.coloniaRepresentante) || null, city: null }),
       municipality: this.valorTexto(datos.municipioRepresentante),
       state: this.valorTexto(datos.estadoRepresentante),
       idLocation: this.valorTexto(datos.locationIDRepresentante)
