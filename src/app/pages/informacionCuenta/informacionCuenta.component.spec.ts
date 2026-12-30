@@ -54,6 +54,17 @@ describe('Información de cuenta', () => {
     expect(component.entidadesOptions.map(entidad => entidad.value)).toEqual(['activa']);
   });
 
+  it('muestra entidades activas del catálogo de operaciones de emisión', () => {
+    component.ngOnInit();
+    entities.next({ rows: [
+      { account: 'EMI.SUB76', name: 'Entidad activa', idStatus: 0 },
+      { account: 'EMI.INACTIVA', name: 'Entidad inactiva', idStatus: 1 }
+    ] });
+    expect(component.entidadesOptions).toEqual([{ value: 'EMI.SUB76', label: 'EMI.SUB76 - Entidad activa' }]);
+    component.seleccionarEntidad('EMI.SUB76');
+    expect(saldos.getSaldo).toHaveBeenCalledWith('EMI.SUB76');
+  });
+
   it('muestra carga al consultar información y la cierra ante errores', fakeAsync(() => {
     component.seleccionarEntidad('ADQ.1');
     expect(component.cargando()).toBeTrue();

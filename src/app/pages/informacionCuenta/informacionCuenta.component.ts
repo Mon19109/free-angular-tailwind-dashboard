@@ -135,10 +135,12 @@ export class InformacionCuentaComponent implements OnInit {
       next: (resp) => {
         this.entidades = this.normalizarLista(resp, [
           'data',
+          'rows',
+          'content',
           'entities',
           'entityLevels',
           'items'
-        ]).filter(entidad => entidad?.type === 4 && entidad?.active === true && !this.esCuentaReserva(entidad));
+        ]).filter(entidad => this.esEntidadActiva(entidad) && !this.esCuentaReserva(entidad));
       },
       error: () => { this.errorCarga = 'No se pudieron cargar las entidades. Vuelve a seleccionar la cuenta.'; }
     });
@@ -197,6 +199,11 @@ export class InformacionCuentaComponent implements OnInit {
     return Number(modelo) === 2 || /adquir/i.test(this.obtenerTextoCuenta(cuenta));
   }
 
+  private esEntidadActiva(entidad: any): boolean {
+    if (entidad?.type === 4 && entidad?.active === true) return true;
+    return entidad?.idStatus === 0 && !!entidad?.account;
+  }
+
   obtenerValorCuenta(cuenta: any): string {
     const valor = cuenta?.idSirio || cuenta?.sirioId || cuenta?.id || cuenta?.bundle;
     return valor === null || valor === undefined ? '' : String(valor);
@@ -207,7 +214,7 @@ export class InformacionCuentaComponent implements OnInit {
   }
 
   obtenerValorEntidad(entidad: any): string {
-    const valor = entidad?.bundle || entidad?.idSirio || entidad?.sirioId || entidad?.id;
+    const valor = entidad?.bundle || entidad?.idSirio || entidad?.sirioId || entidad?.account || entidad?.id;
     return valor === null || valor === undefined ? '' : String(valor);
   }
 
