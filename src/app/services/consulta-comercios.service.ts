@@ -16,6 +16,7 @@ export interface ConsultaComercioApi {
   contract: boolean | null;
   affiliation: boolean | null;
   ref?: string;
+  referenced?: { name: string; sirioId: string } | null;
   displayId?: string;
   nivel?: string;
   jerarquia?: string;
@@ -109,13 +110,13 @@ export interface ComercioDocumentosResponse { success: boolean; internalObservat
 
 export interface ComercioArbolResponse {
   success: boolean;
-  tree: Array<{ ref: string; name: string | null; levelType: number; depth: number; status: number | null }>;
+  tree: Array<{ ref: string; name: string | null; levelType: number; depth: number; status: number | null; referenced?: { name: string; sirioId: string } | null }>;
 }
 
 export interface ComercioContexto {
   success: boolean;
   commerce: { ref: string; nameCommerce: string | null; businessName: string | null;
-    rfc: string | null; email: string | null; phoneNumber: string | null; status: string | null; nivel: string };
+    rfc: string | null; email: string | null; phoneNumber: string | null; status: string | null; nivel: string; referenced?: { name: string; sirioId: string } | null };
   navigation: { path: string; actionLabel: string };
   capabilities: Record<string, boolean>;
 }
