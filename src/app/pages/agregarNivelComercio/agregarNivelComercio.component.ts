@@ -98,7 +98,8 @@ export class AgregarNivelComercioComponent implements OnInit {
     'Sub Afiliado': [],
     Entidad: ['Empresa Grupo', 'Persona Física'],
     Sucursal: ['Sucursales de Grupo', 'Sucursal Persona Física', 'Sucursales Únicas'],
-    Caja: ['Caja con Tarjeta sólo Fondeo', 'Caja con Tarjeta SPEI', 'Cuenta Entidad', 'Cuenta Terminal', 'Cuenta Terminal Pin Rapido'],
+    //Caja: ['Caja con Tarjeta sólo Fondeo', 'Caja con Tarjeta SPEI', 'Cuenta Entidad', 'Cuenta Terminal', 'Cuenta Terminal Pin Rapido'],
+    Caja: ['Cuenta Terminal Pin Rapido'],
     Referenciador: ['Referenciador con Operación', 'Referenciador Administrador']
   };
   private readonly typeOfBusinessFallbackPorTipoComercio: Record<string, number> = {
