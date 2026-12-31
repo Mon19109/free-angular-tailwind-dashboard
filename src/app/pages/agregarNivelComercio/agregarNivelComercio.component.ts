@@ -1413,15 +1413,54 @@ private cargarArbolSesion(): void {
   }
 
   private nombreArchivoDocumento(guid: string, documento: DocumentoRequerido): string {
-    const extension = documento.archivo?.name.split('.').pop()?.toLowerCase() || 'pdf';
-    const nombre = documento.nombre
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-zA-Z0-9]+/g, '_')
-      .replace(/^_+|_+$/g, '')
-      .toLowerCase();
-    return `${guid}_${documento.numero}_${nombre}.${extension}`;
+  const sufijosPM: Record<number, string> = {
+    1: 'COMP_DOM',
+    2: 'ACTA_CONST',
+    3: 'INE',
+    4: 'CONTRATO',
+    5: 'IMGE',
+    6: 'IMGI',
+    7: 'IMGI2',
+    8: 'ESCRI',
+    9: 'PODER',
+    10: 'CONS',
+    11: 'EFIRMA',
+    12: 'INERL',
+    13: 'INETER'
+  };
+
+  const sufijosPF: Record<number, string> = {
+    1: 'COMP_DOM',
+    2: 'INE',
+    3: 'CONTRATO',
+    4: 'IMGE',
+    5: 'IMGI',
+    6: 'IMGI2',
+    7: 'CONS',
+    8: 'EFIRMA'
+  };
+
+  const esPersonaFisica =
+    this.datosForm.controls.tipoPersona.value === 'PF';
+
+  const sufijo = esPersonaFisica
+    ? sufijosPF[documento.numero]
+    : sufijosPM[documento.numero];
+
+  const mime = documento.archivo?.type;
+
+  const extension =
+    mime === 'application/pdf' ? 'pdf' :
+    mime === 'image/png' ? 'png' :
+    mime === 'image/jpeg' ? 'jpg' :
+    '';
+
+  if (!sufijo || !extension) {
+    throw new Error('Documento o formato no permitido');
   }
+
+  return `${guid}_${sufijo}.${extension}`;
+}
 
   private extraerCommerceGuid(response: unknown): string {
     if (!response || typeof response !== 'object') return '';
