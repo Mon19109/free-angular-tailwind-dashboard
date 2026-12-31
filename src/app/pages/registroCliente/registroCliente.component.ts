@@ -777,7 +777,10 @@ enviarCredenciales(): void {
   private consultaPldBff?: Subscription;
   private consultaDocumentosBff?: Subscription;
 
+  referenciadorDirecto: { name: string; sirioId: string } | null = null;
+
   private limpiarDetalleBff(): void {
+    this.referenciadorDirecto = null;
     if (this.esPerfilConsulta11 || this.esPerfil12) {
       this.actaPermitida = false;
       this.actaNodo = '';
@@ -857,6 +860,7 @@ enviarCredenciales(): void {
   }
 
   private consultarCuentaNodoBff(cambiosEsperados?: Record<string, unknown>): void {
+    this.referenciadorDirecto = null;
     if (this.esperarContextoBff(() => this.consultarCuentaNodoBff(cambiosEsperados), false)) return;
     const ref = this.contextoBff?.commerce.ref;
     const nodeRef = this.nodoSeleccionado;
@@ -887,6 +891,15 @@ enviarCredenciales(): void {
           return;
         }
         const cuenta = respuesta.information;
+        const referenced = cuenta['referenced'];
+        const nivel = this.buscarNodo(this.arbolServicio, nodeRef)?.levelType;
+        if (this.modoContextoBff && [4, 5].includes(Number(nivel)) && referenced && typeof referenced === 'object' && !Array.isArray(referenced)) {
+          const datos = referenced as Record<string, unknown>;
+          const clean = (value: unknown): string => typeof value === 'string' && !/[\u0000-\u001f\u007f]/.test(value) ? value.trim() : '';
+          const name = clean(datos['name']);
+          const sirioId = clean(datos['sirioId']);
+          this.referenciadorDirecto = name || sirioId ? { name, sirioId } : null;
+        }
         this.mantenimientoRefBff = respuesta.permissions?.activeMaintenance === true ? nodeRef : null;
         if (!this.mantenimientoActivoBff && !Object.values(cuenta).some(value => value !== null && value !== '' && value !== undefined)) {
           if (cambiosEsperados) this.mensajeActualizacionDatos = 'No fue posible confirmar el guardado mediante la consulta posterior.';
@@ -1717,6 +1730,7 @@ get puedeFinalizarDocumentosBff(): boolean {
   }
 
   private consultarCuentaComercio(sirioIdNodo?: string): void {
+    this.referenciadorDirecto = null;
     if (this.modoContextoBff) { this.consultarCuentaNodoBff(); return; }
     const sirioId = (sirioIdNodo || this.comercioSeleccionado.idComercio).trim();
     if (!sirioId) return;

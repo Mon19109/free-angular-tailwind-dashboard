@@ -113,6 +113,15 @@
 
       </div>
 
+      <div class="commerce-context-detail" *ngIf="referenciadorDirecto?.name">
+        <span class="commerce-context-label">REFERENCIADOR DIRECTO</span>
+        <span class="commerce-context-value">{{ referenciadorDirecto?.name }}</span>
+      </div>
+      <div class="commerce-context-detail" *ngIf="referenciadorDirecto?.sirioId">
+        <span class="commerce-context-label">ID SIRIO DEL REFERENCIADOR</span>
+        <span class="commerce-context-value commerce-context-sirio">{{ referenciadorDirecto?.sirioId }}</span>
+      </div>
+
     </div>
 
   </div>
