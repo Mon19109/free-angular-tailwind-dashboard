@@ -778,15 +778,11 @@ enviarCredenciales(): void {
   private consultaDocumentosBff?: Subscription;
 
   referenciadorDirecto: { name: string; sirioId: string } | null = null;
-  private referenciadoresPorNodo: Record<string, unknown> = {};
 
-  private mostrarReferenciadorNodoBff(nodeRef: string): void {
+  private mostrarReferenciadorNodoBff(nodeRef: string, referenced: unknown): void {
     this.referenciadorDirecto = null;
     const nodo = this.buscarNodo(this.arbolServicio, nodeRef);
     if (!this.modoContextoBff || ![4, 5].includes(Number(nodo?.levelType))) return;
-    const referenced = Object.hasOwn(this.referenciadoresPorNodo, nodeRef)
-      ? this.referenciadoresPorNodo[nodeRef]
-      : nodeRef === this.contextoBff?.commerce.ref ? this.contextoBff.commerce.referenced : null;
     if (!referenced || typeof referenced !== 'object' || Array.isArray(referenced)) return;
     const datos = referenced as Record<string, unknown>;
     const clean = (value: unknown): string => typeof value === 'string' && !/[\u0000-\u001f\u007f]/.test(value) ? value.trim() : '';
@@ -880,7 +876,6 @@ enviarCredenciales(): void {
     const ref = this.contextoBff?.commerce.ref;
     const nodeRef = this.nodoSeleccionado;
     if (!ref || !nodeRef || !this.buscarNodo(this.arbolServicio, nodeRef)) return;
-    this.mostrarReferenciadorNodoBff(nodeRef);
     if (cambiosEsperados) this.cambiosNoConfirmados = structuredClone(cambiosEsperados);
     this.consultaCuentaBff?.unsubscribe();
     this.limpiarBusquedasPostales();
@@ -907,6 +902,7 @@ enviarCredenciales(): void {
           return;
         }
         const cuenta = respuesta.information;
+        this.mostrarReferenciadorNodoBff(nodeRef, cuenta['referenced']);
         this.mantenimientoRefBff = respuesta.permissions?.activeMaintenance === true ? nodeRef : null;
         if (!this.mantenimientoActivoBff && !Object.values(cuenta).some(value => value !== null && value !== '' && value !== undefined)) {
           if (cambiosEsperados) this.mensajeActualizacionDatos = 'No fue posible confirmar el guardado mediante la consulta posterior.';
@@ -1796,7 +1792,6 @@ get puedeFinalizarDocumentosBff(): boolean {
       this.consultaArbolBff?.unsubscribe();
       this.limpiarDetalleBff();
       this.arbolServicio = [];
-      this.referenciadoresPorNodo = {};
       this.nodoSeleccionado = '';
       this.cargandoArbol = true;
       this.errorArbol = '';
@@ -1820,7 +1815,6 @@ get puedeFinalizarDocumentosBff(): boolean {
   status: node.status
 };
           });
-          this.referenciadoresPorNodo = Object.fromEntries(response.tree.map(node => [node.ref, node.referenced ?? null]));
           return this.arbolPlanoPorProfundidad(nodes);
         }), takeUntilDestroyed(this.destroyRef)
       ).subscribe({
