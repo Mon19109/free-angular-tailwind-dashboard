@@ -43,6 +43,9 @@ export class DashboardComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   get userName(): string { return this.auth.getUserData().userName || '-'; }
+  get affiliationNumber(): string {
+  return String(this.auth.getUserData().affiliationNumber ?? '').trim() || '-';
+}
   get mostrarSoloLogo(): boolean {
     return [8, 9, 11].includes(Number(this.auth.getUserData().idPerfil));
   }
