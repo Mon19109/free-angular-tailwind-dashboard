@@ -236,8 +236,28 @@ export class AgregarNivelComercioComponent implements OnInit {
     });
     this.datosForm.controls.tipoPersona.valueChanges.subscribe(() => this.actualizarValidadoresDatos());
     this.datosForm.controls.giroComercial.valueChanges.subscribe(() => {
-      if (this.nivelNuevo === 'Entidad') this.datosForm.controls.giroId.setValue('');
+      if (this.esAltaEntidadOSucursal) this.datosForm.controls.giroId.setValue('');
     });
+    this.datosForm.controls.actividad.valueChanges.subscribe(() => {
+      if (this.esAltaEntidadOSucursal) this.datosForm.controls.actividadId.setValue('');
+    });
+    for (const [cp, colonia, id] of [
+      ['codigoPostal', 'colonia', 'locationID'],
+      ['codigoPostalComercial', 'coloniaComercial', 'locationIDComercial'],
+      ['codigoPostalRepresentante', 'coloniaRepresentante', 'locationIDRepresentante']
+    ]) {
+      for (const campo of [cp, colonia]) this.datosForm.get(campo)?.valueChanges.subscribe(() => {
+        if (this.esAltaEntidadOSucursal) {
+          this.datosForm.get(id)?.setValue('', { emitEvent: false });
+          if (campo === cp) {
+            this.datosForm.get(colonia)?.setValue('', { emitEvent: false });
+            if (id === 'locationID') this.localidadesFiscal = [];
+            else if (id === 'locationIDComercial') this.localidadesComercial = [];
+            else this.localidadesRepresentante = [];
+          }
+        }
+      });
+    }
     this.datosForm.controls.mismoDomicilio.valueChanges.subscribe(mismoDomicilio => {
       if (mismoDomicilio) {
         this.copiarDomicilioFiscal();
@@ -287,6 +307,10 @@ export class AgregarNivelComercioComponent implements OnInit {
 
   get esCajaSeleccionada(): boolean {
     return this.nivelNuevo === 'Caja';
+  }
+
+  get esAltaEntidadOSucursal(): boolean {
+    return this.nivelNuevo === 'Entidad' || this.nivelNuevo === 'Sucursal';
   }
 
   get esCajaPinRapido(): boolean {
@@ -476,7 +500,11 @@ export class AgregarNivelComercioComponent implements OnInit {
         && campoMoralVisible
         || (esPersonaFisica && ['actividad', 'actividadId'].includes(nombre) && esCampoActivo)
         || (esPersonaMoral && ['giroComercial', 'descripcionGiro', 'mcc'].includes(nombre) && esCampoActivo)
-        || (this.nivelNuevo === 'Entidad' && esPersonaMoral && activos.has('giroComercial') && nombre === 'giroId')
+        || (this.esAltaEntidadOSucursal && esPersonaMoral && activos.has('giroComercial') && nombre === 'giroId')
+        || (this.esAltaEntidadOSucursal && esPersonaFisica && activos.has('actividad') && nombre === 'actividadId')
+        || (this.esAltaEntidadOSucursal && nombre === 'locationID' && activos.has('colonia'))
+        || (this.esAltaEntidadOSucursal && nombre === 'locationIDComercial' && activos.has('coloniaComercial'))
+        || (this.esAltaEntidadOSucursal && nombre === 'locationIDRepresentante' && mostrarRepresentante)
         || (mostrarRepresentante && camposRepresentanteObligatorios.includes(nombre)));
       const validadores = this.validadoresDatosPorCampo(nombre, obligatorio);
 
@@ -501,12 +529,12 @@ export class AgregarNivelComercioComponent implements OnInit {
 
   private validadoresDatosPorCampo(nombre: string, requerido: boolean): ValidatorFn[] {
     const validadores: ValidatorFn[] = requerido ? [Validators.required] : [];
-    if (nombre === 'giroId' && requerido) {
+    if (requerido && (nombre === 'giroId' || (this.esAltaEntidadOSucursal && ['actividadId', 'locationID', 'locationIDComercial', 'locationIDRepresentante'].includes(nombre)))) {
       validadores.push(control => {
         const id = Number(control.value);
         return Number.isSafeInteger(id) && id > 0
           ? null
-          : { giroInvalido: true };
+          : { identificadorInvalido: true, ...(nombre === 'giroId' ? { giroInvalido: true } : {}) };
       });
     }
     if (nombre === 'rfc') {
@@ -622,7 +650,19 @@ export class AgregarNivelComercioComponent implements OnInit {
     const addressType = __;
     const localidades = addressType === 'DF' ? this.localidadesFiscal
       : addressType === 'REP' ? this.localidadesRepresentante : this.localidadesComercial;
-    const localidad = localidades.find(item => String(item.idLocalidad ?? item.locationID ?? '') === String(_));
+    const campoColonia = addressType === 'DF' ? 'colonia' : addressType === 'DC' ? 'coloniaComercial' : 'coloniaRepresentante';
+    const campoId = addressType === 'DF' ? 'locationID' : addressType === 'DC' ? 'locationIDComercial' : 'locationIDRepresentante';
+    const coincidencias = localidades.filter(item => _ || !this.esAltaEntidadOSucursal
+      ? String(item.idLocalidad ?? item.locationID ?? '') === String(_)
+      : this.esAltaEntidadOSucursal && !!this.datosForm.get(campoColonia)?.value
+        && (item.colonia ?? item.district) === this.datosForm.get(campoColonia)?.value);
+    const candidata = coincidencias[0];
+    const localidad = !this.esAltaEntidadOSucursal ? candidata
+      : coincidencias.length === 1
+        && !(candidata.idLocalidad && candidata.locationID && String(candidata.idLocalidad) !== String(candidata.locationID))
+        && localidades.filter(item => (item.colonia ?? item.district) === (candidata.colonia ?? candidata.district)).length === 1
+        ? candidata : undefined;
+    if (this.esAltaEntidadOSucursal) this.datosForm.get(campoId)?.setValue('', { emitEvent: false });
     if (!localidad) return;
 
     if (addressType === 'DF') {
@@ -659,6 +699,8 @@ export class AgregarNivelComercioComponent implements OnInit {
     const cp = String(codigoPostal ?? '').trim();
     const esFiscal = addressType === 'DF';
     const esRepresentante = addressType === 'REP';
+    const campoCp = esFiscal ? 'codigoPostal' : esRepresentante ? 'codigoPostalRepresentante' : 'codigoPostalComercial';
+    const nivelConsulta = this.nivelNuevo;
     if (esFiscal) this.datosForm.controls.locationID.setValue('', { emitEvent: false });
     else if (esRepresentante) this.datosForm.controls.locationIDRepresentante.setValue('', { emitEvent: false });
     else this.datosForm.controls.locationIDComercial.setValue('', { emitEvent: false });
@@ -678,6 +720,13 @@ export class AgregarNivelComercioComponent implements OnInit {
 
     this.localidadesService.obtenerPorCodigoPostal(cp).subscribe({
       next: localidades => {
+        if (this.esAltaEntidadOSucursal) {
+          if (nivelConsulta !== this.nivelNuevo || this.datosForm.get(campoCp)?.value !== cp) return;
+          localidades = localidades.map(item => ({ ...item,
+            idLocalidad: item.idLocalidad ?? item.locationID,
+            colonia: item.colonia ?? item.district
+          }));
+        }
         if (esFiscal) {
           this.localidadesFiscal = localidades;
           this.cargandoLocalidadesFiscal = false;
@@ -689,6 +738,7 @@ export class AgregarNivelComercioComponent implements OnInit {
           this.cargandoLocalidadesComercial = false;
         }
 
+        if (this.esAltaEntidadOSucursal) return;
         const primera = localidades[0];
         if (!primera) return;
         const municipio = primera.municipio ?? primera.municipality ?? primera.location ?? '';
@@ -702,6 +752,7 @@ export class AgregarNivelComercioComponent implements OnInit {
         }
       },
       error: () => {
+        if (this.esAltaEntidadOSucursal && (nivelConsulta !== this.nivelNuevo || this.datosForm.get(campoCp)?.value !== cp)) return;
         if (esFiscal) {
           this.localidadesFiscal = [];
           this.cargandoLocalidadesFiscal = false;
@@ -1268,6 +1319,22 @@ private cargarArbolSesion(): void {
       commerceAddress: [this.construirDireccion('DF'), this.construirDireccion('DC')],
     };
 
+    if (this.esAltaEntidadOSucursal) {
+      if (esPersonaFisica) {
+        delete payload.idBussinesLine;
+        delete payload.businessActivityCode;
+        delete payload.bussinesLineDescription;
+        payload.idActivity = this.valorNumero(datos.actividadId);
+        payload.activityDescription = this.valorTexto(datos.actividad);
+      } else {
+        delete payload.idActivity;
+        payload.idBussinesLine = this.valorNumero(datos.giroId);
+        payload.businessLine = this.valorTexto(datos.giroComercial);
+        payload.bussinesLineDescription = this.valorTexto(datos.descripcionGiro);
+        payload.businessActivityCode = this.valorTexto(datos.mcc);
+      }
+    }
+
     payload.contacts = [
       ...(!esPersonaFisica ? [{
         type: 1,
@@ -1301,12 +1368,14 @@ private cargarArbolSesion(): void {
       extNum: this.valorTexto(comercial ? datos.numeroExteriorComercial : datos.numeroExterior),
       intNum: this.valorTexto(comercial ? datos.numeroInteriorComercial : datos.numeroInterior),
       district: this.valorTexto(comercial ? datos.coloniaComercial : datos.colonia),
-      location: this.valorTexto(comercial ? datos.localidadComercial : datos.localidad),
+      location: this.valorTexto(this.esAltaEntidadOSucursal
+        ? comercial ? datos.coloniaComercial : datos.colonia
+        : comercial ? datos.localidadComercial : datos.localidad),
       municipality: this.valorTexto(comercial ? datos.municipioComercial : datos.municipio),
       federativeEntity: this.valorTexto(comercial ? datos.entidadFederativaComercial : datos.entidadFederativa),
       betweenStreet: this.valorTexto(comercial ? datos.entreCalleComercial : datos.entreCalle) || 'ND',
       andStreet: this.valorTexto(comercial ? datos.yCalleComercial : datos.yCalle) || 'ND',
-      locationID: this.nivelNuevo === 'Entidad' ? this.valorTexto(comercial ? datos.locationIDComercial : datos.locationID) : ''
+      locationID: this.esAltaEntidadOSucursal ? this.valorTexto(comercial ? datos.locationIDComercial : datos.locationID) : ''
     };
   }
 
@@ -1317,7 +1386,7 @@ private cargarArbolSesion(): void {
       exteriorNumber: this.valorTexto(datos.numeroExteriorRepresentante),
       interiorNumber: this.valorTexto(datos.numeroInteriorRepresentante),
       postalCode: this.valorTexto(datos.codigoPostalRepresentante),
-      ...(this.nivelNuevo === 'Entidad'
+      ...(this.esAltaEntidadOSucursal
         ? { district: this.valorTexto(datos.coloniaRepresentante) }
         : { suburb: this.valorTexto(datos.coloniaRepresentante) || null, city: null }),
       municipality: this.valorTexto(datos.municipioRepresentante),

@@ -164,6 +164,9 @@
     <p class="message" role="alert" *ngIf="datosForm.controls.giroId.invalid && datosForm.controls.giroId.touched">
       Selecciona una familia del giro válida desde Búsqueda Avanzada.
     </p>
+    <p class="message" role="alert" *ngIf="esAltaEntidadOSucursal && ((datosForm.controls.actividadId.invalid && datosForm.controls.actividadId.touched) || (datosForm.controls.locationID.invalid && datosForm.controls.locationID.touched) || (datosForm.controls.locationIDComercial.invalid && datosForm.controls.locationIDComercial.touched) || (datosForm.controls.locationIDRepresentante.invalid && datosForm.controls.locationIDRepresentante.touched))">
+      Selecciona una actividad válida y las colonias requeridas desde sus catálogos. Si una colonia es ambigua, selecciona una opción con identificación única.
+    </p>
     <app-step-datos
       [form]="datosForm"
       [campos]="camposDatosGenerales"

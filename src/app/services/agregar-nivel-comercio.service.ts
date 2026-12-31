@@ -17,6 +17,8 @@ export interface AltaNivelComercioPayload {
   nameCommerce: string;
   businessName?: string;
   idBussinesLine?: number;
+  businessLine?: string;
+  activityDescription?: string;
   businessActivityCode?: string;
   bussinesLineDescription?: string;
   idActivity?: number;

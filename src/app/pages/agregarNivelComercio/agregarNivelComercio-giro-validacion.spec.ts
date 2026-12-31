@@ -50,10 +50,10 @@ describe('Alta Entidad: validación del identificador del giro', () => {
   });
 
   for (const nivel of ['Sub Afiliado', 'Sucursal', 'Caja'] as const) {
-    it(`no agrega requisitos para ${nivel}`, () => {
+    it(nivel === 'Sucursal' ? 'exige identificador de giro para Sucursal PM' : `no agrega requisitos para ${nivel}`, () => {
       c.nivelNuevo = nivel;
       c['actualizarValidadoresDatos']();
-      expect(c.datosForm.controls.giroId.valid).toBeTrue();
+      expect(c.datosForm.controls.giroId.valid).toBe(nivel !== 'Sucursal');
     });
   }
 });
